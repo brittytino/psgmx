@@ -3,6 +3,16 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/user_provider.dart';
 
+/// LoginScreen: Sign in with email and password
+/// 
+/// User flow:
+/// 1. Enters college email
+/// 2. Enters password
+/// 3. System authenticates via Supabase Auth
+/// 4. On success:
+///    - User profile is loaded
+///    - Roles are fetched from database
+///    - Navigate to Dashboard
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -10,66 +20,100 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
+class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
-  bool _isLoading = false;
-  String? _error;
-  late AnimationController _buttonAnimationController;
-  late Animation<double> _buttonScaleAnimation;
+  final _passwordController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _buttonAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    );
-    _buttonScaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
-      CurvedAnimation(parent: _buttonAnimationController, curve: Curves.easeInOut),
-    );
-  }
+  bool _isLoading = false;
+  bool _showPassword = false;
+  String? _emailError;
+  String? _passwordError;
+  String? _generalError;
 
   @override
   void dispose() {
     _emailController.dispose();
-    _buttonAnimationController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleLogin() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
+  /// Validate email format and domain
+  bool _validateEmail() {
     final email = _emailController.text.trim();
-    if (email.isEmpty || !email.endsWith('@psgtech.ac.in')) {
-      setState(() {
-        _isLoading = false;
-        _error = 'Please enter a valid @psgtech.ac.in email.';
-      });
+
+    if (email.isEmpty) {
+      setState(() => _emailError = 'Email is required');
+      return false;
+    }
+
+    if (!email.contains('@')) {
+      setState(() => _emailError = 'Enter a valid email');
+      return false;
+    }
+
+    if (!email.endsWith('@psgtech.ac.in')) {
+      setState(() => _emailError = 'Use your college email (@psgtech.ac.in)');
+      return false;
+    }
+
+    setState(() => _emailError = null);
+    return true;
+  }
+
+  /// Validate password field
+  bool _validatePassword() {
+    final password = _passwordController.text;
+
+    if (password.isEmpty) {
+      setState(() => _passwordError = 'Password is required');
+      return false;
+    }
+
+    setState(() => _passwordError = null);
+    return true;
+  }
+
+  /// Handle sign in
+  Future<void> _handleSignIn() async {
+    // Clear previous errors
+    setState(() => _generalError = null);
+
+    // Validate fields
+    final emailValid = _validateEmail();
+    final passwordValid = _validatePassword();
+
+    if (!emailValid || !passwordValid) {
       return;
     }
 
+    setState(() => _isLoading = true);
+
     try {
-      debugPrint('[LoginScreen] Sending magic link to: $email');
-      await Provider.of<UserProvider>(context, listen: false).sendLoginLink(email);
-      debugPrint('[LoginScreen] Magic link sent successfully');
-      if (mounted) {
-        context.go('/email_sent', extra: email);
-      }
+      final email = _emailController.text.trim().toLowerCase();
+      final password = _passwordController.text;
+
+      debugPrint('[LoginScreen] Signing in user: $email');
+
+      // Sign in via UserProvider
+      await Provider.of<UserProvider>(context, listen: false).signIn(
+        email: email,
+        password: password,
+      );
+
+      debugPrint('[LoginScreen] Sign in successful');
+
+      // Navigation is handled by auth state change listener in router
+      // User will be redirected to dashboard automatically
     } catch (e) {
-      debugPrint('[LoginScreen] Error sending magic link: $e');
+      debugPrint('[LoginScreen] Sign in error: $e');
       if (mounted) {
         setState(() {
-          _error = 'Failed to send magic link: ${e.toString()}';
+          _generalError = e.toString();
         });
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     }
   }
@@ -78,196 +122,206 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Sign In'),
+        centerTitle: true,
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Container(
-            height: MediaQuery.of(context).size.height - MediaQuery.of(context).padding.top,
-            constraints: BoxConstraints(maxWidth: isMobile ? double.infinity : 500),
+          child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: isMobile ? 24 : 40,
-              vertical: isMobile ? 24 : 40,
+              vertical: isMobile ? 32 : 40,
             ),
             child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Header with Icon
-                  Center(
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            colorScheme.primary,
-                            colorScheme.primary.withOpacity(0.7),
-                          ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    /// Header Section
+                    Center(
+                      child: Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colorScheme.primaryContainer,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colorScheme.primary.withOpacity(0.3),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.school_rounded,
-                        size: 45,
-                        color: colorScheme.onPrimary,
+                        child: Icon(
+                          Icons.lock_outline_rounded,
+                          size: 40,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 40),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Welcome Back',
+                      textAlign: TextAlign.center,
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Sign in to your PSG MCA Prep account',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.outline,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
 
-                  // Title
-                  Center(
-                    child: Column(
+                    /// Email Field
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'PSG Technology',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
+                          'College Email',
+                          style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w500,
                           ),
-                          textAlign: TextAlign.center,
                         ),
-                        Text(
-                          'MCA Placement Check',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.primary,
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _emailController,
+                          enabled: !_isLoading,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: InputDecoration(
+                            hintText: 'your.name@psgtech.ac.in',
+                            prefixIcon: Icon(Icons.email_outlined,
+                                color: colorScheme.outline),
+                            errorText: _emailError,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
-                          textAlign: TextAlign.center,
+                          onChanged: (_) {
+                            if (_emailError != null) _validateEmail();
+                          },
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 24),
 
-                  // Subtitle
-                  Center(
-                    child: Text(
-                      'Sign in to access your daily tasks and attendance.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 48),
-
-                  // Email Input
-                  TextField(
-                    controller: _emailController,
-                    enabled: !_isLoading,
-                    decoration: InputDecoration(
-                      labelText: 'College Email',
-                      hintText: 'example@psgtech.ac.in',
-                      prefixIcon: Icon(Icons.email_rounded, color: colorScheme.primary),
-                      helperText: 'Only @psgtech.ac.in domains are allowed',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: colorScheme.outline),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: colorScheme.primary, width: 2),
-                      ),
-                      filled: true,
-                      fillColor: colorScheme.surfaceContainer.withValues(alpha: 0.3),
-                    ),
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: _isLoading ? null : (_) => _handleLogin(),
-                  ),
-
-                  // Error Message
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: colorScheme.error.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: colorScheme.error.withOpacity(0.5)),
-                        ),
-                        child: Row(
+                    /// Password Field
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Icon(Icons.error_rounded, color: colorScheme.error, size: 20),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                _error!,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.error,
-                                ),
+                            Text(
+                              'Password',
+                              style: textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w500,
                               ),
+                            ),
+                            TextButton(
+                              onPressed: _isLoading
+                                  ? null
+                                  : () => context.go('/forgot_password'),
+                              child: const Text('Forgot?'),
                             ),
                           ],
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _passwordController,
+                          enabled: !_isLoading,
+                          obscureText: !_showPassword,
+                          decoration: InputDecoration(
+                            hintText: 'Enter your password',
+                            prefixIcon: Icon(Icons.lock_outline_rounded,
+                                color: colorScheme.outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _showPassword
+                                    ? Icons.visibility_rounded
+                                    : Icons.visibility_off_rounded,
+                                color: colorScheme.outline,
+                              ),
+                              onPressed: () {
+                                setState(
+                                    () => _showPassword = !_showPassword);
+                              },
+                            ),
+                            errorText: _passwordError,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onChanged: (_) {
+                            if (_passwordError != null) _validatePassword();
+                          },
+                        ),
+                      ],
                     ),
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 24),
 
-                  // Send Magic Link Button with Animation
-                  ScaleTransition(
-                    scale: _buttonScaleAnimation,
-                    child: FilledButton.icon(
-                      onPressed: _isLoading ? null : () {
-                        _buttonAnimationController.forward().then((_) {
-                          _buttonAnimationController.reverse();
-                          _handleLogin();
-                        });
-                      },
-                      icon: _isLoading
+                    /// General Error Message
+                    if (_generalError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _generalError!,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    /// Sign In Button
+                    FilledButton(
+                      onPressed: _isLoading ? null : _handleSignIn,
+                      child: _isLoading
                           ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation(colorScheme.onPrimary),
-                        ),
-                      )
-                          : Icon(Icons.mail_rounded, color: colorScheme.onPrimary),
-                      label: Text(
-                        _isLoading ? 'Sending...' : 'Send Magic Link',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: colorScheme.onPrimary,
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  colorScheme.onPrimary,
+                                ),
+                              ),
+                            )
+                          : const Text('Sign In'),
                     ),
-                  ),
+                    const SizedBox(height: 16),
 
-                  const SizedBox(height: 16),
-
-                  // Helper Text
-                  Center(
-                    child: Text(
-                      'We will send a secure sign-in link to your email.',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
+                    /// Sign Up Link
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'New user? ',
+                          style: textTheme.bodySmall,
+                        ),
+                        TextButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => context.go('/set_password'),
+                          child: const Text('Create Account'),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
