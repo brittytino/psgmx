@@ -23,6 +23,7 @@ CREATE INDEX IF NOT EXISTS idx_ecampus_ca_synced_at ON ecampus_ca_marks(synced_a
 ALTER TABLE ecampus_ca_marks ENABLE ROW LEVEL SECURITY;
 
 -- Student reads own row only
+DROP POLICY IF EXISTS "student_read_own_ca" ON ecampus_ca_marks;
 CREATE POLICY "student_read_own_ca"
     ON ecampus_ca_marks FOR SELECT
     USING (
@@ -30,6 +31,7 @@ CREATE POLICY "student_read_own_ca"
     );
 
 -- Placement rep / coordinator reads all rows
+DROP POLICY IF EXISTS "admin_read_all_ca" ON ecampus_ca_marks;
 CREATE POLICY "admin_read_all_ca"
     ON ecampus_ca_marks FOR SELECT
     USING (
