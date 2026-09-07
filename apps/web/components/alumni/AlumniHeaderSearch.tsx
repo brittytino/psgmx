@@ -33,6 +33,7 @@ export function AlumniHeaderSearch() {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<SearchResultItem[]>([])
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1)
   const containerRef = useRef<HTMLDivElement>(null)
 
   const performSearch = useCallback(
@@ -40,6 +41,7 @@ export function AlumniHeaderSearch() {
       const q = searchTerm.trim()
       if (!q) {
         setResults([])
+        setSelectedIndex(-1)
         setLoading(false)
         return
       }
@@ -108,6 +110,7 @@ export function AlumniHeaderSearch() {
         ]
 
         setResults(searchResults)
+        setSelectedIndex(-1)
       } catch {
         // Safe fallback
       } finally {
@@ -124,6 +127,7 @@ export function AlumniHeaderSearch() {
         void performSearch(query)
       } else {
         setResults([])
+        setSelectedIndex(-1)
       }
     }, 150)
     return () => clearTimeout(timer)
@@ -144,9 +148,22 @@ export function AlumniHeaderSearch() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       setIsOpen(false)
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (results.length > 0) {
+        setSelectedIndex((prev) => (prev < results.length - 1 ? prev + 1 : 0))
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (results.length > 0) {
+        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : results.length - 1))
+      }
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (query.trim()) {
+      if (selectedIndex >= 0 && results[selectedIndex]) {
+        setIsOpen(false)
+        router.push(results[selectedIndex].link)
+      } else if (query.trim()) {
         setIsOpen(false)
         router.push(`/alumni/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
       }
@@ -155,7 +172,10 @@ export function AlumniHeaderSearch() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (query.trim()) {
+    if (selectedIndex >= 0 && results[selectedIndex]) {
+      setIsOpen(false)
+      router.push(results[selectedIndex].link)
+    } else if (query.trim()) {
       setIsOpen(false)
       router.push(`/alumni/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
     }
@@ -206,6 +226,7 @@ export function AlumniHeaderSearch() {
             onClick={() => {
               setQuery('')
               setResults([])
+              setSelectedIndex(-1)
             }}
             aria-label="Clear search"
             className="p-1 rounded-full text-text-muted hover:text-text-main hover:bg-page-bg transition ml-1 shrink-0"
@@ -233,7 +254,7 @@ export function AlumniHeaderSearch() {
                     {loading ? 'Searching Department Brain…' : `${results.length} Matches Found`}
                   </span>
                   <span className="text-[10px] text-text-muted font-semibold flex items-center gap-1">
-                    Press <kbd className="px-1.5 py-0.5 rounded bg-white border text-[9px]">↵ Enter</kbd> for full view
+                    Use <kbd className="px-1 py-0.5 rounded bg-white border text-[9px]">↑</kbd><kbd className="px-1 py-0.5 rounded bg-white border text-[9px]">↓</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-white border text-[9px]">↵ Enter</kbd>
                   </span>
                 </div>
 
@@ -255,25 +276,39 @@ export function AlumniHeaderSearch() {
                     </div>
                   )}
 
-                  {results.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.link}
-                      onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-page-bg transition-colors group"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-page-bg flex items-center justify-center shrink-0 border border-border-light/60 group-hover:bg-white transition-colors">
-                        {getIcon(item.type)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-text-main truncate group-hover:text-primary-purple transition-colors">
-                          {item.title}
-                        </p>
-                        <p className="text-[10px] font-medium text-text-muted truncate mt-0.5">{item.subtitle}</p>
-                      </div>
-                      <ArrowRight className="w-3.5 h-3.5 text-text-muted opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
-                    </Link>
-                  ))}
+                  {results.map((item, idx) => {
+                    const isSelected = idx === selectedIndex
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.link}
+                        onClick={() => setIsOpen(false)}
+                        onMouseEnter={() => setSelectedIndex(idx)}
+                        className={`flex items-center gap-3 p-2.5 rounded-xl transition-colors group ${
+                          isSelected
+                            ? 'bg-primary-purple/10 border border-primary-purple/20'
+                            : 'hover:bg-page-bg'
+                        }`}
+                      >
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-border-light/60 transition-colors ${
+                          isSelected ? 'bg-white shadow-sm' : 'bg-page-bg group-hover:bg-white'
+                        }`}>
+                          {getIcon(item.type)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-xs font-bold truncate transition-colors ${
+                            isSelected ? 'text-primary-purple' : 'text-text-main group-hover:text-primary-purple'
+                          }`}>
+                            {item.title}
+                          </p>
+                          <p className="text-[10px] font-medium text-text-muted truncate mt-0.5">{item.subtitle}</p>
+                        </div>
+                        <ArrowRight className={`w-3.5 h-3.5 text-text-muted transition-all shrink-0 ${
+                          isSelected ? 'opacity-100 translate-x-0.5 text-primary-purple' : 'opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5'
+                        }`} />
+                      </Link>
+                    )
+                  })}
                 </div>
 
                 <div className="p-2.5 border-t border-border-light bg-page-bg/30">
