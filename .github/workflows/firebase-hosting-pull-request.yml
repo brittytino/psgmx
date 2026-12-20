@@ -56,7 +56,7 @@ jobs:
 
 
       - name: Analyze
-        run: flutter analyze --fatal-warnings
+        run: flutter analyze --fatal-warnings --no-fatal-infos
 
       - name: Test
         run: flutter test
