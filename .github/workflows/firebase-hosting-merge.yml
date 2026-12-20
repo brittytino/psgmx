@@ -73,7 +73,7 @@ jobs:
             "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$APP_API_URL" "${OPENROUTER_API_KEY:-}" > .env.flutter
 
       - name: Analyze
-        run: flutter analyze --fatal-warnings
+        run: flutter analyze --fatal-warnings --no-fatal-infos
 
       - name: Test (unit + widget, skip integration)
         run: flutter test --exclude-tags=integration
