@@ -49,7 +49,7 @@ interface GHRelease {
 async function getLatestRelease(): Promise<GHRelease | null> {
   try {
     const res = await fetch(
-      'https://api.github.com/repos/brittytino/psgmx/releases/latest',
+      'https://api.github.com/repos/brittytino/psgmx-placement-platform/releases/latest',
       {
         headers: {
           Accept: 'application/vnd.github+json',

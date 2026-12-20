@@ -302,7 +302,7 @@ class UpdateService extends ChangeNotifier {
     }
 
     if (url.isEmpty) {
-      url = 'https://github.com/brittytino/psgmx/releases/latest';
+      url = 'https://github.com/brittytino/psgmx-placement-platform/releases/latest';
     }
 
     try {

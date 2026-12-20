@@ -1534,6 +1534,6 @@ SET
     min_required_version = '5.0.0',
     force_update = false,
     update_message = 'PSGMX v5.1.0 is live! Review all 5 questions and answers in Daily 5, and explore 50+ unique company placement guides.',
-    github_release_url = 'https://github.com/brittytino/psgmx/releases/latest',
-    android_download_url = 'https://github.com/brittytino/psgmx/releases/latest',
+    github_release_url = 'https://github.com/brittytino/psgmx-placement-platform/releases/latest',
+    android_download_url = 'https://github.com/brittytino/psgmx-placement-platform/releases/latest',
     updated_at = now();
