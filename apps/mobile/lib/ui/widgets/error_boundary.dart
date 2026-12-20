@@ -38,7 +38,7 @@ ${stackTrace.length > 3000 ? '${stackTrace.substring(0, 3000)}...(truncated)' : 
     ''');
 
     final url =
-        'https://github.com/brittytino/psgmx/issues/new?title=$issueTitle&body=$issueBody';
+        'https://github.com/brittytino/psgmx-placement-platform/issues/new?title=$issueTitle&body=$issueBody';
 
     try {
       final uri = Uri.parse(url);

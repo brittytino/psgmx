@@ -421,7 +421,7 @@ Release outputs:
 - Flutter web package;
 - SHA-256 checksum manifest.
 
-The canonical release page is `https://github.com/brittytino/psgmx/releases/tag/v4.0.1`, marked as the latest GitHub release.
+The canonical release page is `https://github.com/brittytino/psgmx-placement-platform/releases/tag/v4.0.1`, marked as the latest GitHub release.
 
 ### Observability added
 

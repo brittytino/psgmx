@@ -28,7 +28,7 @@ psgmx/
 ### Getting Started
 
 ```bash
-git clone https://github.com/brittytino/psgmx.git
+git clone https://github.com/brittytino/psgmx-placement-platform.git
 cd psgmx
 
 # Mobile app

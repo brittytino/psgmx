@@ -9,7 +9,7 @@ const navLinks = {
     { label: 'Features', href: '#features' },
     { label: 'Access', href: '#access' },
     { label: 'Web App', href: '/app' },
-    { label: 'Android APK', href: 'https://github.com/brittytino/psgmx/releases' },
+    { label: 'Android APK', href: 'https://github.com/brittytino/psgmx-placement-platform/releases' },
   ],
   Platform: [
     { label: 'For Students', href: '/app' },
@@ -18,9 +18,9 @@ const navLinks = {
     { label: 'For Alumni', href: '/app' },
   ],
   Resources: [
-    { label: 'Help & Support', href: 'https://github.com/brittytino/psgmx/issues' },
-    { label: 'Release Notes', href: 'https://github.com/brittytino/psgmx/releases' },
-    { label: 'GitHub', href: 'https://github.com/brittytino/psgmx' },
+    { label: 'Help & Support', href: 'https://github.com/brittytino/psgmx-placement-platform/issues' },
+    { label: 'Release Notes', href: 'https://github.com/brittytino/psgmx-placement-platform/releases' },
+    { label: 'GitHub', href: 'https://github.com/brittytino/psgmx-placement-platform' },
   ],
   Legal: [
     { label: 'Privacy Policy', href: '/privacy' },
@@ -29,7 +29,7 @@ const navLinks = {
 };
 
 const socials = [
-  { icon: <Github className="w-4 h-4" />, href: 'https://github.com/brittytino/psgmx', label: 'GitHub' },
+  { icon: <Github className="w-4 h-4" />, href: 'https://github.com/brittytino/psgmx-placement-platform', label: 'GitHub' },
 ];
 
 export default function LandingFooter() {
