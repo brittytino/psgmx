@@ -6,7 +6,7 @@ Thank you for your interest in contributing! This guide will help you get starte
 
 **Tino Britty J**
 - GitHub: [@brittytino](https://github.com/brittytino)
-- Portfolio: [tinobritty.me](https://tinobritty.me)
+- Portfolio: [tinobritty.in](https://tinobritty.in)
 
 ## Getting Started
 

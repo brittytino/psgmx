@@ -134,7 +134,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
   **Maintained by Tino Britty J**
   <br>
-  [GitHub](https://github.com/brittytino) • [Portfolio](https://tinobritty.me)
+  [GitHub](https://github.com/brittytino) • [Portfolio](https://tinobritty.in)
   
   *Made with ❤️ for PSG Tech MCA*
 
