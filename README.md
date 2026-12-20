@@ -18,6 +18,11 @@
 
 ---
 
+<p align="center">
+  <img src="docs/images/psgmx-home.png" alt="PSGMX web app" width="860" />
+  <br /><sub>PSGMX web app: assistant home (the dashboards need a Supabase backend)</sub>
+</p>
+
 ## 📌 About PSGMX
 
 **PSGMX** is an enterprise-grade academic preparation, placement tracking, and alumni lineage platform custom-built for the MCA Department at PSG College of Technology. It connects active MCA cohorts with historical alumni across past graduating batches (19MX through 24MX and beyond), offering automated lineage mentorship, readiness analytics, and placement preparation tools.
