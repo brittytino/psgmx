@@ -21,7 +21,7 @@ interface GitHubRelease {
 export async function GET() {
   try {
     const res = await fetch(
-      'https://api.github.com/repos/brittytino/psgmx/releases/latest',
+      'https://api.github.com/repos/brittytino/psgmx-placement-platform/releases/latest',
       {
         headers: {
           Accept: 'application/vnd.github+json',

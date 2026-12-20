@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS app_config (
     latest_version        TEXT     NOT NULL DEFAULT '1.0.0',
     force_update          BOOLEAN  NOT NULL DEFAULT false,
     update_message        TEXT     DEFAULT 'A new version of PSGMX is available.',
-    github_release_url    TEXT     DEFAULT 'https://github.com/brittytino/psgmx/releases/latest',
+    github_release_url    TEXT     DEFAULT 'https://github.com/brittytino/psgmx-placement-platform/releases/latest',
     android_download_url  TEXT,
     ios_download_url      TEXT,
     emergency_block       BOOLEAN  NOT NULL DEFAULT false,

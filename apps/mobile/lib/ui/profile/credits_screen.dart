@@ -197,7 +197,7 @@ class CreditsScreen extends StatelessWidget {
             label: 'Found a problem?',
             value: 'Report it on GitHub',
             onTap: () => launchUrl(
-              Uri.parse('https://github.com/brittytino/psgmx/issues'),
+              Uri.parse('https://github.com/brittytino/psgmx-placement-platform/issues'),
               mode: LaunchMode.externalApplication,
             ),
           ),
