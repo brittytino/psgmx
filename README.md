@@ -29,6 +29,8 @@ The platform is structured as a unified monorepo consisting of:
 
 ---
 
+Design decisions and known gaps: [docs/DECISIONS.md](docs/DECISIONS.md).
+
 ## 📁 Repository Structure
 
 ```
