@@ -47,7 +47,7 @@ The Next.js web platform is used when something deliberate needs to happen:
 
 The latest Android APK is always available at:
 ```
-https://github.com/brittytino/psgmx/releases/latest
+https://github.com/brittytino/psgmx-placement-platform/releases/latest
 ```
 
 ## Domains

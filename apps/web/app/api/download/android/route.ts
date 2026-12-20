@@ -6,7 +6,7 @@
 // ============================================================
 import { NextResponse } from 'next/server'
 
-const GITHUB_REPO = 'brittytino/psgmx'
+const GITHUB_REPO = 'brittytino/psgmx-placement-platform'
 const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`
 

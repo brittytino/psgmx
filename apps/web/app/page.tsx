@@ -20,7 +20,7 @@ function generateResponse(text: string, history: Message[]): string {
   const lower = text.toLowerCase();
   
   if (lower.includes('download') || lower.includes('apk') || lower.includes('android') || lower.includes('install') || lower.includes('app')) {
-    return "You can experience the full power of PSGMX by downloading our native mobile app. It includes all features like the AI Mentor, Codebox, and Placement Tracking.\n\n**Android Users:**\nYou can download the latest APK directly from our GitHub releases page: https://github.com/brittytino/psgmx/releases\n\n**iOS Users:**\nWhile we don't have a native App Store app yet, you get a first-class PWA experience! Just open **app.psgmx.tech** in Safari, tap the Share icon at the bottom, and select **'Add to Home Screen'**. It functions exactly like a native app with full audio recording and offline support.";
+    return "You can experience the full power of PSGMX by downloading our native mobile app. It includes all features like the AI Mentor, Codebox, and Placement Tracking.\n\n**Android Users:**\nYou can download the latest APK directly from our GitHub releases page: https://github.com/brittytino/psgmx-placement-platform/releases\n\n**iOS Users:**\nWhile we don't have a native App Store app yet, you get a first-class PWA experience! Just open **app.psgmx.tech** in Safari, tap the Share icon at the bottom, and select **'Add to Home Screen'**. It functions exactly like a native app with full audio recording and offline support.";
   }
   if (lower.includes('ai') || lower.includes('mentor') || lower.includes('interview') || lower.includes('coach')) {
     return "The **AI Mentor** is your personal, voice-enabled interview coach built right into PSGMX.\n\nYou can practice Technical, HR, and Communication interviews using real-time audio. The AI listens to your voice responses, transcribes them, and provides incredibly detailed feedback, scoring, and suggestions for improvement—just like a real recruiter would. It's designed to build your confidence before actual placement drives.";
@@ -365,7 +365,7 @@ export default function LandingPage() {
           </div>
 
           <div className="pt-2 px-3 pb-4 border-t border-[#EBE5DE] mt-2">
-            <a href="https://github.com/brittytino/psgmx/releases" target="_blank" className="flex items-center justify-between px-3 py-3 hover:bg-[#F0EBE3] rounded-[16px] transition-all group">
+            <a href="https://github.com/brittytino/psgmx-placement-platform/releases" target="_blank" className="flex items-center justify-between px-3 py-3 hover:bg-[#F0EBE3] rounded-[16px] transition-all group">
               <div className="flex items-center gap-3">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="text-[#1E1B18]"><path d="M12 2C6.47 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0012 2z"/></svg>
                 <div>

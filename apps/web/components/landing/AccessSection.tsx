@@ -99,7 +99,7 @@ const platforms = [
     tagColor: '#5A8A2E',
     desc: 'Install the Android application for the mobile companion, notifications and locally cached study activity.',
     cta: 'Download APK',
-    ctaHref: 'https://github.com/brittytino/psgmx/releases',
+    ctaHref: 'https://github.com/brittytino/psgmx-placement-platform/releases',
     ctaStyle: 'bg-[#5A8A2E] text-white shadow-lg shadow-[#5A8A2E]/25 hover:bg-[#4A7225]',
     note: 'Latest release from GitHub',
     highlights: ['Native app', 'Background sync', 'Cached study work'],
