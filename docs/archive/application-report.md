@@ -213,11 +213,11 @@ The two supplied G1/G2 workbooks have been reconciled into 117 unique roster row
 
 The final missing identity is now recorded as:
 
-- **26MX331 — Nareshwaran J**
-- personal OTP email: `nareshwaran703@gmail.com`
-- college identity: `26mx331@psgtech.ac.in`
+- **NNMXNNN — Nareshwaran J**
+- personal OTP email: `[removed]`
+- college identity: `[removed]`
 
-Across 26MX, the verified roster contains 235 approved aliases: 117 college identities, 117 primary personal identities and one alternate personal identity. For example, `26mx301@psgtech.ac.in` is accepted automatically without creating a second account when that address becomes available.
+Across 26MX, the verified roster contains 235 approved aliases: 117 college identities, 117 primary personal identities and one alternate personal identity. For example, `[removed]` is accepted automatically without creating a second account when that address becomes available.
 
 The validated roster is installed by `16_seed_students_26mx.sql`. For later corrections or college-email updates, use **Members & Access → Import roster CSV** in the Placement Rep web console.
 
@@ -382,7 +382,7 @@ Scores are refreshed after meaningful Daily Five, task, placement-attendance and
 - Personal email is accepted only when it appears in the private roster alias table.
 - Unknown OTP requests return a generic response to limit email enumeration.
 - OTP requests have per-instance IP/email limits and a database-backed three-per-ten-minute control.
-- The 19 supplied faculty identities are seeded before OTP lookup. Dr. Ilayaraja N and Dr. Chitra A both retain HOD-level access so the current and former HOD workflows remain available.
+- The 19 supplied faculty identities are seeded before OTP lookup. [removed] and [removed] both retain HOD-level access so the current and former HOD workflows remain available.
 - Faculty can use normal emailed OTP. The shared test code `098765` is accepted only when the server explicitly sets `ALLOW_STATIC_OTP=true`; it is disabled by default in every environment and is never valid for students or alumni.
 - Mobile no longer reads the private whitelist before authentication.
 - Mobile no longer compiles the eCampus shared secret or the AI provider key.
@@ -540,9 +540,9 @@ The v4.0.1 release baseline contains:
 - 25MX as the active senior cohort and 26MX as the active junior cohort;
 - 117 unique 26MX students, all OTP-ready;
 - 235 approved 26MX email aliases with no missing 26MX login identity;
-- Nareshwaran J linked to both `nareshwaran703@gmail.com` and `26mx331@psgtech.ac.in`;
+- Nareshwaran J linked to both `[removed]` and `[removed]`;
 - deterministic `NNmxNNN@psgtech.ac.in` generation for every valid current or future MCA register number in the roster/import path;
-- 19 faculty/HOD roster identities, including current HOD Dr. Ilayaraja N and retained HOD access for Dr. Chitra A;
+- 19 faculty/HOD roster identities, including current HOD [removed] and retained HOD access for [removed];
 - graduated batch records for alumni enrollment and a batch-aware OTP onboarding API;
 - a single logical-profile resolver for personal and college authentication identities.
 

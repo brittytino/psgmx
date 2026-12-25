@@ -995,7 +995,7 @@ def _sync_single_rollno(rollno: str, password: str) -> tuple[dict, dict, dict, d
     """Sync one student end-to-end and return (attendance, cgpa, ca_marks, ca_timetable) payloads.
 
     Args:
-        rollno:   Student roll number (e.g. "25MX354").
+        rollno:   Student roll number (e.g. "NNMXNNN").
         password: Resolved eCampus login password – either a custom password set
                   by the student or the default DOB-derived value.  Use
                   ``_resolve_ecampus_password(rollno)`` to obtain this.
@@ -1298,7 +1298,7 @@ async def sync_ca_timetable(
     """Fetch the CA test timetable from eCampus and store it in the shared
     ``ca_timetable_global`` table.
 
-    Accepts optional JSON body: {"rollno": "25MX354", "password": "yourpass"}
+    Accepts optional JSON body: {"rollno": "NNMXNNN", "password": "yourpass"}
     If not provided, uses placement rep credentials from database.
     Requires X-Api-Secret header.
     """

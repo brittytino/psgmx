@@ -44,6 +44,36 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: placeholder
           NEXT_TELEMETRY_DISABLED: 1
 
+  installation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install the platform
+        run: |
+          ./placement.sh setup http://localhost:8080
+          printf 'SMTP_HOST=mailpit\nSMTP_PORT=1025\nEMAIL_FROM=placements@college.example\n' >> .env
+          docker compose --profile demo up -d --wait mailpit web
+      - name: Use it in a browser
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          SETUP_TOKEN=$(sed -n 's/^SETUP_TOKEN=//p' ../../.env) npm run test:e2e
+      - name: Back up and restore
+        run: |
+          ./placement.sh backup
+          ./placement.sh restore backups/*.tar --yes
+          ./placement.sh login-code student@college.example
+      - name: Logs
+        if: failure()
+        run: docker compose --profile demo logs --tail 100
+
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 15

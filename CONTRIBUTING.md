@@ -1,58 +1,45 @@
-# PSGMX — Open Source Contributing Guide
+# Contributing
 
-Welcome, contributor! This repository contains the source code for **PSGMX**, the official MCA educational ecosystem for PSG College of Technology.
+Thank you for helping. Small fixes can go straight to a pull request; for larger
+changes, please open an issue first.
 
-For detailed architecture documentation, contribution requirements, and coding guidelines, please refer to:
-👉 **[docs/contributing.md](docs/contributing.md)**
+## Run it for development
 
----
-
-## Quick Contribution Overview
-
-### 1. Monorepo Architecture
-
-```
-psgmx/
-├── apps/
-│   ├── mobile/          ← Flutter app (Dart) — Android & iOS student companion
-│   └── web/             ← Next.js 15 app (TypeScript) — Web platform & dashboards
-├── supabase/            ← PostgreSQL migrations, edge functions, and seed scripts
-├── data/
-│   └── historical/      ← Batch student & alumni rosters and placement datasets
-└── docs/                ← Architecture, batch lifecycle, & API documentation
-```
-
-### 2. Development Setup
+You need Node.js 22, Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development).
 
 ```bash
-# Clone the repository
-git clone https://github.com/psgmx/psgmx.git
-cd psgmx
-
-# 📱 Mobile App (Flutter)
-cd apps/mobile
-cp .env.flutter.example .env.flutter
-flutter pub get
-flutter run
-
-# 🌐 Web Platform (Next.js 15)
-cd apps/web
-cp .env.example .env
-npm install
-npm run dev
+supabase start                                  # database, with all migrations
+cp apps/web/.env.example apps/web/.env.local    # fill in the keys it printed
+cd apps/web && npm install && npm run dev
 ```
 
-### 3. Submitting Pull Requests
+Set `SETUP_TOKEN` to anything, `APP_ENCRYPTION_KEY` to 32 characters or more and
+`EMAIL_TRANSPORT=console` to see sign-in codes in the terminal. Then open
+<http://localhost:3000/setup>.
 
-1. Open a GitHub issue outlining your proposed change.
-2. Follow the branch naming convention:
-   - `feat/mobile/<description>` — Flutter feature
-   - `feat/web/<description>` — Next.js feature
-   - `fix/mobile/<description>` — Flutter fix
-   - `fix/web/<description>` — Next.js fix
-   - `db/<description>` — Database migration
-3. Run verification before creating a PR:
-   - Web: `npx tsc --noEmit && npm run build` (inside `apps/web`)
-   - Mobile: `flutter analyze` (inside `apps/mobile`)
+For the other parts see [`apps/mobile`](apps/mobile/README.md),
+[`supabase`](supabase/README.md) and [`services/ecampus`](services/ecampus/README.md).
 
-Thank you for contributing to PSGMX! 🚀
+## Check your change
+
+```bash
+cd apps/web && npm run typecheck && npm run lint && npm test && npm run build
+supabase/scripts/test-migrations.sh      # after changing the database
+```
+
+`apps/web/tests/e2e` has browser tests that follow a new installation. They need an
+empty one; its README explains how.
+
+## Rules
+
+- **No personal data and no college names**, also not in tests and screenshots. Use
+  `example.com`, `college.example` and invented names.
+- **Nothing hard-coded that a college may want to change.** Add a setting with a neutral
+  default: in `default_org_settings()` (new migration), `lib/settings/schema.ts` and
+  `lib/settings/form.ts`. Tests check that the three agree.
+- **Access rules belong in the database.** A new table needs policies and a check in
+  `supabase/tests`. A route that uses `supabaseAdmin` must check the caller itself.
+- Never edit a released migration. Servers have already applied it.
+- Outside services stay optional. Say when one is missing; do not make up results.
+
+By contributing you agree that your work is published under the [MIT licence](LICENSE).
