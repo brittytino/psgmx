@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Timer } from 'lucide-react'
 import { Button, Card, Field, Loading, Mascot, Notice, PageHeader, Progress, Stat, Tabs, useNotice } from '@/components/kit'
@@ -11,16 +12,24 @@ import { createClient } from '@/lib/supabase/client'
 
 type Level = 'easy' | 'medium' | 'hard'
 interface Report { correct_count: number; total_questions: number; resolved_revisit_count: number; by_difficulty: Record<Level, { correct: number; total: number }> }
+interface Reviewed extends PracticeQuestion { correct_option: number; selected_option: number | null }
 interface Sprint { id: string; questions: PracticeQuestion[]; endsAt: number }
 
 const MINUTES = [{ id: '5', label: '5 minutes' }, { id: '10', label: '10 minutes' }, { id: '20', label: '20 minutes' }] as const
 
 export default function SprintPage() {
+  return <Suspense fallback={<Loading />}><SprintContent /></Suspense>
+}
+
+function SprintContent() {
+  const params = useSearchParams()
   const supabase = useMemo(() => createClient(), [])
   const session = useSession()
   const { notice, failure, clear } = useNotice()
   const [topics, setTopics] = useState<string[]>([])
-  const [topic, setTopic] = useState('')
+  const [mistakes, setMistakes] = useState(0)
+  const [topic, setTopic] = useState(() => params.get('topic') ?? '')
+  const [review, setReview] = useState<Reviewed[]>([])
   const [minutes, setMinutes] = useState<(typeof MINUTES)[number]['id']>('5')
   const [sprint, setSprint] = useState<Sprint | null>(null)
   const [report, setReport] = useState<Report | null>(null)
@@ -32,9 +41,12 @@ export default function SprintPage() {
   useEffect(() => { latest.current = answers }, [answers])
 
   useEffect(() => {
-    void supabase.from('question_bank').select('topic').eq('is_active', true).limit(1000)
-      .then(({ data }) => setTopics([...new Set((data ?? []).map((row) => row.topic))].sort()))
-  }, [supabase])
+    void supabase.rpc('get_practice_overview').then(({ data }) => {
+      const overview = data as unknown as { mistakes: number; topics: Array<{ topic: string }> } | null
+      setTopics((overview?.topics ?? []).map((row) => row.topic))
+      setMistakes(overview?.mistakes ?? 0)
+    })
+  }, [supabase, report])
 
   async function start() {
     setBusy(true)
@@ -46,6 +58,7 @@ export default function SprintPage() {
       setAnswers({})
       setIndex(0)
       setReport(null)
+      setReview([])
       setSeconds(Number(minutes) * 60)
       setSprint({ id: attempt.id, questions: questions as unknown as PracticeQuestion[], endsAt: Date.now() + Number(minutes) * 60_000 })
     }
@@ -59,6 +72,8 @@ export default function SprintPage() {
     else {
       setReport(data as unknown as Report)
       setSprint(null)
+      const { data: answers } = await supabase.rpc('get_sprint_review', { p_attempt_id: attempt.id })
+      setReview((answers as unknown as Reviewed[] | null) ?? [])
     }
     setBusy(false)
   }, [supabase, session.id, failure])
@@ -106,7 +121,7 @@ export default function SprintPage() {
           <h1 className="mt-4 text-3xl">{report.correct_count} of {report.total_questions} right</h1>
           <p className="mt-2 max-w-md text-[15px] leading-6 text-text-muted">
             {report.resolved_revisit_count > 0 && `You solved ${report.resolved_revisit_count} you had wrong before. `}
-            {report.correct_count < report.total_questions ? 'Questions you missed come back in a later sprint.' : 'Nothing missed. Try a longer one next.'}
+            {report.correct_count < report.total_questions ? 'Read the answers below. Questions you missed come back until you know them.' : 'Nothing missed. Try a longer one next.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button onClick={() => setReport(null)}>Another sprint</Button>
@@ -116,6 +131,7 @@ export default function SprintPage() {
         <div className="grid grid-cols-3 gap-3">
           {(['easy', 'medium', 'hard'] as const).filter((level) => report.by_difficulty[level].total > 0).map((level) => <Stat key={level} label={topicName(level)} value={`${report.by_difficulty[level].correct}/${report.by_difficulty[level].total}`} />)}
         </div>
+        {review.length > 0 && <Card title="The answers"><div className="space-y-8">{[...review].sort((a, b) => Number(a.selected_option === a.correct_option) - Number(b.selected_option === b.correct_option)).map((entry) => <Question key={entry.id} question={entry} selected={entry.selected_option} correct={entry.correct_option} />)}</div></Card>}
       </>
     )
   }
@@ -123,13 +139,14 @@ export default function SprintPage() {
   if (busy) return <Loading label="Picking questions" />
   return (
     <>
-      <PageHeader title="Quick sprint" pose="jump" description="Pick a topic and a time. Questions start easy and get harder." />
+      <PageHeader title="Quick sprint" pose="jump" description="Pick a topic and a time. The questions fit your level and get harder on the way." />
       <Notice notice={notice} onClose={clear} />
       <Card>
         <div className="max-w-md space-y-6">
           <Field label="Topic">
             <select value={topic} onChange={(event) => setTopic(event.target.value)} className={`${inputClass} h-12`}>
               <option value="">A mix of everything</option>
+              {mistakes > 0 && <option value="mistakes">Questions I got wrong ({mistakes})</option>}
               {topics.map((name) => <option key={name} value={name}>{topicName(name)}</option>)}
             </select>
           </Field>

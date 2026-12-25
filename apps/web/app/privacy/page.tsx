@@ -11,11 +11,11 @@ export default async function PrivacyPage() {
 
 # What is stored
 
-Your name, register number, batch, role and email addresses, which come from the list your placement team keeps. What you do here: answers, code, exam results, attendance, recordings you make, and texts you write. Your profile, if you fill it in. A log of administrative changes.
+Your name, register number, batch, role and email addresses, which come from the list your placement team keeps. What you do here: answers, code, exam results, attendance, recordings you make, and texts you write. Your profile, if you fill it in: your marks, phone number and resume too. Which companies you apply to, and how it goes. Mock interviews with classmates and the feedback you give. A log of administrative changes.
 
 # Who can see it
 
-You see your own data. Placement representatives, coordinators and faculty see the data they need to do their work. What you publish is visible to other members with your name.
+You see your own data. Placement representatives, coordinators and faculty see the data they need to do their work. Your marks, resume and applications are for the placement team and faculty only, who may pass them to a company you apply to. Only the two of you see a mock interview. What you publish is visible to other members with your name.
 
 # Signing in
 

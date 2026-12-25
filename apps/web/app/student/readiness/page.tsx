@@ -6,11 +6,13 @@ import { Button, Card, EmptyState, Loading, Notice, PageHeader, Progress, useNot
 import { buttonClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
+import { topicName } from '@/components/student/Question'
 import { formatDate } from '@/lib/dates'
 import type { Feature, OrgSettings } from '@/lib/settings/schema'
 import { createClient } from '@/lib/supabase/client'
 
 interface Snapshot { score: number; computed_at: string; components_json: Record<string, unknown> }
+interface Topic { topic: string; answered: number; correct: number }
 interface Part { key: string; weight: keyof OrgSettings['scoring']; label: string; explain: string; next: string; href?: string; button?: string; feature?: Feature }
 
 // The database works these out; the weights come from Admin > Settings.
@@ -36,7 +38,10 @@ export default function ReadinessPage() {
   const { notice, failure, clear } = useNotice()
   const [history, setHistory] = useState<Snapshot[] | null>(null)
 
+  const [topics, setTopics] = useState<Topic[]>([])
+
   const load = useCallback(async () => {
+    void supabase.rpc('get_practice_overview').then(({ data: overview }) => setTopics((overview as unknown as { topics: Topic[] } | null)?.topics ?? []))
     const { data, error } = await supabase.from('readiness_scores').select('score, computed_at, components_json').eq('user_id', session.id).order('computed_at', { ascending: false }).limit(12)
     if (error) failure('Your progress could not be loaded. Check your connection and try again.')
     setHistory((data ?? []) as unknown as Snapshot[])
@@ -65,6 +70,8 @@ export default function ReadinessPage() {
     const value = latest.components_json?.[part.key]
     return value === null || value === undefined || !Number.isFinite(Number(value)) ? [] : [{ ...part, value: Math.max(0, Math.min(100, Math.round(Number(value)))) }]
   })
+  // Fewer than three answers say nothing about a topic.
+  const known = topics.filter((topic) => topic.answered >= 3).map((topic) => ({ ...topic, percent: Math.round((topic.correct / topic.answered) * 100) })).sort((a, b) => a.percent - b.percent)
   const focus = [...parts].sort((a, b) => a.value - b.value)[0]
 
   return (
@@ -98,6 +105,21 @@ export default function ReadinessPage() {
                   <span className="shrink-0 font-heading text-lg font-bold tabular-nums">{part.value}%</span>
                 </div>
                 <Progress value={part.value} label={part.label} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {known.length > 0 && (
+        <Card title="Your topics" description="Right answers in the last 60 days, weakest first. Tap one to practise it.">
+          <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+            {known.map((topic) => (
+              <li key={topic.topic}>
+                <Link href={`/student/train/sprint?topic=${encodeURIComponent(topic.topic)}`} className="block rounded-xl py-2.5 hover:bg-black/[.02]">
+                  <span className="mb-1.5 flex justify-between gap-3 text-sm"><span className="font-semibold text-text-main">{topicName(topic.topic)}</span><span className="tabular-nums text-text-muted">{topic.correct} of {topic.answered}</span></span>
+                  <Progress value={topic.percent} label={topicName(topic.topic)} />
+                </Link>
               </li>
             ))}
           </ul>

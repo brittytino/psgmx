@@ -262,3 +262,18 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Printing a resume: only the sheet, on one white page. */
+.resume-sheet a { color: inherit; text-decoration: none; }
+@media print {
+  @page { size: A4; margin: 14mm 15mm; }
+  .printing-resume, .printing-resume body { background: white; }
+  .printing-resume body * { visibility: hidden; }
+  .printing-resume body, .printing-resume body *:has(.resume-print) {
+    position: static !important; display: block !important; width: auto !important; max-width: none !important; height: auto !important;
+    max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; transform: none !important;
+  }
+  .printing-resume body *:has(.resume-print) > *:not(:has(.resume-print)):not(.resume-print) { display: none !important; }
+  .printing-resume .resume-print, .printing-resume .resume-print * { visibility: visible; }
+  .printing-resume .resume-print { display: block !important; height: auto !important; padding: 0 !important; border: 0 !important; font-size: 10.5pt !important; }
+}

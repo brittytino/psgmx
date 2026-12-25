@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { Button, Card, Field, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
 import { inputClass } from '@/components/styles'
 import PushCard from '@/components/app/PushCard'
@@ -57,7 +58,7 @@ export default function StudentSettingsPage() {
           <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={56} />
           <div className="min-w-0"><p className="truncate text-lg font-black">{profile.name}</p><p className="truncate text-sm text-text-muted">{profile.email}</p><p className="text-sm text-text-muted">{identity.register_number_label} {profile.reg_no}</p></div>
         </div>
-        <p className="mt-4 text-[13px] text-text-muted">These details come from the roster. Ask your placement team to correct them.</p>
+        <p className="mt-4 text-[13px] text-text-muted">These details come from the roster. Ask your placement team to correct them.{features.companies && <> Your marks are on the <Link href="/student/companies" className="font-bold text-brand-800 underline">Companies</Link> page.</>}</p>
       </Card>
       <form onSubmit={save} className="space-y-6">
         <Card title="Profile">

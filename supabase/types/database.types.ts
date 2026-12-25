@@ -958,43 +958,82 @@ export type Database = {
       }
       companies: {
         Row: {
+          announced_at: string | null
+          apply_by: string | null
+          apply_url: string | null
           batch_id: string
           created_at: string
           created_by: string | null
+          description: string | null
           eligibility: string | null
           id: string
+          kind: string
+          location: string | null
+          max_backlogs: number | null
+          min_degree: number | null
+          min_grade: number | null
+          min_tenth: number | null
+          min_twelfth: number | null
           name: string
           package_band: string | null
+          pay: number | null
           roles_offered: string[]
           rounds: Json
+          status: string
           updated_at: string
-          visit_date: string
+          visit_date: string | null
         }
         Insert: {
+          announced_at?: string | null
+          apply_by?: string | null
+          apply_url?: string | null
           batch_id: string
           created_at?: string
           created_by?: string | null
+          description?: string | null
           eligibility?: string | null
           id?: string
+          kind?: string
+          location?: string | null
+          max_backlogs?: number | null
+          min_degree?: number | null
+          min_grade?: number | null
+          min_tenth?: number | null
+          min_twelfth?: number | null
           name: string
           package_band?: string | null
+          pay?: number | null
           roles_offered?: string[]
           rounds?: Json
+          status?: string
           updated_at?: string
-          visit_date: string
+          visit_date?: string | null
         }
         Update: {
+          announced_at?: string | null
+          apply_by?: string | null
+          apply_url?: string | null
           batch_id?: string
           created_at?: string
           created_by?: string | null
+          description?: string | null
           eligibility?: string | null
           id?: string
+          kind?: string
+          location?: string | null
+          max_backlogs?: number | null
+          min_degree?: number | null
+          min_grade?: number | null
+          min_tenth?: number | null
+          min_twelfth?: number | null
           name?: string
           package_band?: string | null
+          pay?: number | null
           roles_offered?: string[]
           rounds?: Json
+          status?: string
           updated_at?: string
-          visit_date?: string
+          visit_date?: string | null
         }
         Relationships: [
           {
@@ -1358,6 +1397,70 @@ export type Database = {
           },
           {
             foreignKeyName: "defaulter_flags_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_applications: {
+        Row: {
+          applied_at: string
+          company_id: string
+          id: string
+          offer_pay: number | null
+          round: number
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          applied_at?: string
+          company_id: string
+          id?: string
+          offer_pay?: number | null
+          round?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          applied_at?: string
+          company_id?: string
+          id?: string
+          offer_pay?: number | null
+          round?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_applications_company_id_fkey"
+            columns: ["company_id"]
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_applications_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "drive_applications_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "drive_applications_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "drive_applications_user_id_fkey"
             columns: ["user_id"]
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -2910,6 +3013,106 @@ export type Database = {
           },
         ]
       }
+      mock_interviews: {
+        Row: {
+          asked_by: string
+          at: string
+          clear: number | null
+          confident: number | null
+          correct: number | null
+          created_at: string
+          done_at: string | null
+          good: string | null
+          id: string
+          improve: string | null
+          kind: string
+          partner_id: string
+          place: string | null
+          status: string
+        }
+        Insert: {
+          asked_by: string
+          at: string
+          clear?: number | null
+          confident?: number | null
+          correct?: number | null
+          created_at?: string
+          done_at?: string | null
+          good?: string | null
+          id?: string
+          improve?: string | null
+          kind: string
+          partner_id: string
+          place?: string | null
+          status?: string
+        }
+        Update: {
+          asked_by?: string
+          at?: string
+          clear?: number | null
+          confident?: number | null
+          correct?: number | null
+          created_at?: string
+          done_at?: string | null
+          good?: string | null
+          id?: string
+          improve?: string | null
+          kind?: string
+          partner_id?: string
+          place?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_interviews_asked_by_fkey"
+            columns: ["asked_by"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_asked_by_fkey"
+            columns: ["asked_by"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_asked_by_fkey"
+            columns: ["asked_by"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_asked_by_fkey"
+            columns: ["asked_by"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_partner_id_fkey"
+            columns: ["partner_id"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_partner_id_fkey"
+            columns: ["partner_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_partner_id_fkey"
+            columns: ["partner_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_partner_id_fkey"
+            columns: ["partner_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_reads: {
         Row: {
           dismissed_at: string | null
@@ -3379,6 +3582,97 @@ export type Database = {
           {
             foreignKeyName: "placement_log_entries_user_id_fkey"
             columns: ["user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      placement_profiles: {
+        Row: {
+          backlogs: number | null
+          degree: number | null
+          grade: number | null
+          phone: string | null
+          resume_url: string | null
+          tenth: number | null
+          twelfth: number | null
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          backlogs?: number | null
+          degree?: number | null
+          grade?: number | null
+          phone?: string | null
+          resume_url?: string | null
+          tenth?: number | null
+          twelfth?: number | null
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          backlogs?: number | null
+          degree?: number | null
+          grade?: number | null
+          phone?: string | null
+          resume_url?: string | null
+          tenth?: number | null
+          twelfth?: number | null
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "placement_profiles_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_verified_by_fkey"
+            columns: ["verified_by"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_verified_by_fkey"
+            columns: ["verified_by"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_verified_by_fkey"
+            columns: ["verified_by"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "placement_profiles_verified_by_fkey"
+            columns: ["verified_by"]
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -3965,6 +4259,49 @@ export type Database = {
           },
         ]
       }
+      resumes: {
+        Row: {
+          content: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resumes_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "resumes_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "resumes_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "resumes_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scheduled_attendance_dates: {
         Row: {
           batch_id: string | null
@@ -4032,6 +4369,7 @@ export type Database = {
       sprint_attempts: {
         Row: {
           accuracy_rate: number | null
+          answers: Json | null
           correct_count: number | null
           domain: string | null
           duration_minutes: number
@@ -4044,6 +4382,7 @@ export type Database = {
         }
         Insert: {
           accuracy_rate?: number | null
+          answers?: Json | null
           correct_count?: number | null
           domain?: string | null
           duration_minutes: number
@@ -4056,6 +4395,7 @@ export type Database = {
         }
         Update: {
           accuracy_rate?: number | null
+          answers?: Json | null
           correct_count?: number | null
           domain?: string | null
           duration_minutes?: number
@@ -4096,25 +4436,31 @@ export type Database = {
       sprint_revisit_queue: {
         Row: {
           added_at: string
+          due_on: string
           id: string
           question_id: string
           resolved_at: string | null
+          stage: number
           topic: string
           user_id: string
         }
         Insert: {
           added_at?: string
+          due_on?: string
           id?: string
           question_id: string
           resolved_at?: string | null
+          stage?: number
           topic: string
           user_id: string
         }
         Update: {
           added_at?: string
+          due_on?: string
           id?: string
           question_id?: string
           resolved_at?: string | null
+          stage?: number
           topic?: string
           user_id?: string
         }
@@ -5196,7 +5542,21 @@ export type Database = {
     }
     Functions: {
       _ecampus_encryption_key: { Args: never; Returns: string }
+      answer_mock_interview: {
+        Args: { p_answer: string; p_id: string }
+        Returns: undefined
+      }
       apply_streak_freeze: { Args: { p_user_id: string }; Returns: string }
+      apply_to_drive: { Args: { p_company_id: string }; Returns: undefined }
+      ask_mock_interview: {
+        Args: {
+          p_at: string
+          p_kind: string
+          p_partner_id: string
+          p_place: string
+        }
+        Returns: string
+      }
       assert_self_or_service: {
         Args: { p_user_id: string }
         Returns: undefined
@@ -5226,6 +5586,10 @@ export type Database = {
         Args: { p_batch_id: string; p_user_id: string }
         Returns: boolean
       }
+      check_marks: {
+        Args: { p_checked: boolean; p_user_ids: string[] }
+        Returns: number
+      }
       compute_readiness_score: { Args: { p_user_id: string }; Returns: number }
       current_user_id: { Args: never; Returns: string }
       daily_five_reminder_devices: {
@@ -5238,6 +5602,21 @@ export type Database = {
         }[]
       }
       default_org_settings: { Args: never; Returns: Json }
+      drive_counts: {
+        Args: { p_batch_id: string }
+        Returns: {
+          applied: number
+          company_id: string
+          selected: number
+        }[]
+      }
+      drive_problems: {
+        Args: {
+          p_company: Database["public"]["Tables"]["companies"]["Row"]
+          p_user_id: string
+        }
+        Returns: string[]
+      }
       feature_enabled: { Args: { p_feature: string }; Returns: boolean }
       generate_weekly_mock_exams: {
         Args: { p_week_start?: string }
@@ -5246,6 +5625,14 @@ export type Database = {
       get_batch_placement_teams: {
         Args: { p_batch_code?: string }
         Returns: Json
+      }
+      get_classmates: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+          squad: boolean
+        }[]
       }
       get_daily_five_completed_review: {
         Args: { p_user_id?: string }
@@ -5266,6 +5653,29 @@ export type Database = {
         Returns: {
           correct_option: number
           id: string
+        }[]
+      }
+      get_drive_applicants: {
+        Args: { p_company_id: string }
+        Returns: {
+          applied_at: string
+          backlogs: number
+          degree: number
+          email: string
+          grade: number
+          has_resume: boolean
+          name: string
+          offer_pay: number
+          phone: string
+          reg_no: string
+          resume_url: string
+          round: number
+          section: string
+          status: string
+          tenth: number
+          twelfth: number
+          user_id: string
+          verified: boolean
         }[]
       }
       get_ecampus_password: { Args: { p_reg_no: string }; Returns: string }
@@ -5391,6 +5801,7 @@ export type Database = {
           role_label: string
         }[]
       }
+      get_practice_overview: { Args: never; Returns: Json }
       get_public_settings: { Args: never; Returns: Json }
       get_question_bank_full: {
         Args: never
@@ -5413,8 +5824,20 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_sprint_review: { Args: { p_attempt_id: string }; Returns: Json }
       get_user_batch_id: { Args: { p_user_id: string }; Returns: string }
       get_user_team: { Args: { user_id: string }; Returns: string }
+      give_mock_feedback: {
+        Args: {
+          p_clear: number
+          p_confident: number
+          p_correct: number
+          p_good: string
+          p_id: string
+          p_improve: string
+        }
+        Returns: undefined
+      }
       grant_superadmin_by_email: {
         Args: { p_email: string; p_name?: string }
         Returns: string
@@ -5469,9 +5892,30 @@ export type Database = {
         }[]
       }
       manages_all_batches: { Args: { p_user_id: string }; Returns: boolean }
+      manages_placements: { Args: { p_batch_id: string }; Returns: boolean }
       moderate_collaboration_post: {
         Args: { p_hide: boolean; p_post_id: string }
         Returns: undefined
+      }
+      move_applicants: {
+        Args: {
+          p_action: string
+          p_company_id: string
+          p_offer_pay?: number
+          p_user_ids: string[]
+        }
+        Returns: number
+      }
+      my_drive_checks: {
+        Args: never
+        Returns: {
+          company_id: string
+          problems: string[]
+        }[]
+      }
+      note_answer: {
+        Args: { p_correct: boolean; p_question_id: string; p_user_id: string }
+        Returns: boolean
       }
       org_setting: {
         Args: { p_field: string; p_section: string }
@@ -5479,11 +5923,13 @@ export type Database = {
       }
       org_settings_effective: { Args: never; Returns: Json }
       permission_names: { Args: { p_key: string }; Returns: string[] }
+      placement_summary: { Args: { p_batch_id: string }; Returns: Json }
       pr_bulk_assign_mentors: { Args: { p_batch_id?: string }; Returns: Json }
       provision_profile: {
         Args: { p_auth_user_id: string; p_email: string; p_verified_at: string }
         Returns: string
       }
+      recent_question_ids: { Args: { p_user_id: string }; Returns: string[] }
       record_meaningful_experience: {
         Args: {
           p_event_key: string
@@ -5503,8 +5949,10 @@ export type Database = {
         Returns: boolean
       }
       rotate_batch_status: { Args: never; Returns: undefined }
+      round_details: { Args: { p_round: Json }; Returns: string }
       run_daily_maintenance: { Args: never; Returns: Json }
       send_birthday_notifications: { Args: never; Returns: number }
+      send_placement_reminders: { Args: never; Returns: number }
       set_admin_role: {
         Args: { p_enabled: boolean; p_role: string; p_user_id: string }
         Returns: Json
@@ -5575,6 +6023,17 @@ export type Database = {
           title: string
         }[]
       }
+      tell_user: {
+        Args: {
+          p_category: string
+          p_message: string
+          p_path: string
+          p_title: string
+          p_type: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       transfer_superadmin: {
         Args: { p_stay_as_admin?: boolean; p_to_user_id: string }
         Returns: undefined
@@ -5590,6 +6049,10 @@ export type Database = {
       user_has_permission: {
         Args: { p_key: string; p_user_id: string }
         Returns: boolean
+      }
+      withdraw_from_drive: {
+        Args: { p_company_id: string }
+        Returns: undefined
       }
     }
     Enums: {
@@ -5757,4 +6220,3 @@ export const Constants = {
     },
   },
 } as const
-

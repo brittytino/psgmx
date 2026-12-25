@@ -444,7 +444,7 @@ CREATE POLICY weekly_journeys_own ON public.weekly_journeys FOR SELECT TO authen
 CREATE POLICY superadmin_all ON public.whitelist TO authenticated USING (public.is_superadmin(public.current_user_id())) WITH CHECK (public.is_superadmin(public.current_user_id()));
 CREATE POLICY whitelist_batch_boundary ON public.whitelist AS RESTRICTIVE TO authenticated USING (public.can_access_batch(batch_id)) WITH CHECK (public.can_access_batch(batch_id));
 CREATE POLICY whitelist_manage ON public.whitelist TO authenticated USING (public.user_has_permission(public.current_user_id(), 'manage_members') AND public.can_manage_batch(public.current_user_id(), batch_id)) WITH CHECK (public.user_has_permission(public.current_user_id(), 'manage_members') AND public.can_manage_batch(public.current_user_id(), batch_id));
-CREATE POLICY whitelist_read_own ON public.whitelist FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM public.users u WHERE ((u.id = public.current_user_id()) AND (u.reg_no = whitelist.reg_no))))); -- -- PostgreSQL database dump complete --;
+CREATE POLICY whitelist_read_own ON public.whitelist FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM public.users u WHERE ((u.id = public.current_user_id()) AND (u.reg_no = whitelist.reg_no)))));
 
 -- whitelist_email_aliases
 CREATE POLICY superadmin_all ON public.whitelist_email_aliases TO authenticated USING (public.is_superadmin(public.current_user_id())) WITH CHECK (public.is_superadmin(public.current_user_id()));
@@ -531,6 +531,8 @@ DECLARE
         'compute_readiness_score(uuid)',
         'start_adaptive_sprint(uuid, text, smallint)',
         'submit_adaptive_sprint(uuid, uuid, jsonb)',
+        'get_practice_overview()',
+        'get_sprint_review(uuid)',
         'start_mock_exam(uuid)',
         'submit_exam_server_side(uuid, uuid, jsonb, integer, jsonb)',
         'get_question_bank_full()',

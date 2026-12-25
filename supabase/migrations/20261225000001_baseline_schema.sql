@@ -999,6 +999,7 @@ CREATE TABLE public.sprint_attempts (
     correct_count integer,
     total_questions integer,
     accuracy_rate numeric(4,3),
+    answers jsonb,
     CONSTRAINT sprint_attempts_duration_minutes_check CHECK (duration_minutes IN (5, 10, 20)),
     CONSTRAINT sprint_attempts_pkey PRIMARY KEY (id)
 );
@@ -1009,6 +1010,9 @@ CREATE TABLE public.sprint_revisit_queue (
     question_id uuid NOT NULL,
     topic text NOT NULL,
     added_at timestamp with time zone DEFAULT now() NOT NULL,
+    -- 0: not answered correctly yet. 1: once; it comes back on due_on to be sure.
+    stage smallint DEFAULT 0 NOT NULL,
+    due_on date DEFAULT CURRENT_DATE NOT NULL,
     resolved_at timestamp with time zone,
     CONSTRAINT sprint_revisit_queue_pkey PRIMARY KEY (id)
 );

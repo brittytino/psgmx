@@ -86,6 +86,133 @@ INSERT INTO public.daily_tasks (id, date, title, topic_type, batch_id) VALUES (t
 INSERT INTO public.placement_sessions (id, topic, session_datetime, session_type, batch_id) VALUES (test.uid('sess'), 'Session', now(), 'Other', test.uid('A'));
 
 -- ---------------------------------------------------------------------------
+-- Companies, marks, resumes and practice (undone at the end of the section)
+-- ---------------------------------------------------------------------------
+SAVEPOINT placements;
+INSERT INTO public.whitelist (email, name, reg_no, batch, batch_id, role_label, roles) VALUES
+    ('friend@test.invalid', 'Student C', 'TA004', '', test.uid('A'), 'Student', '{}');
+INSERT INTO auth.users (instance_id, id, aud, role, email, email_confirmed_at, created_at, updated_at)
+VALUES ('00000000-0000-0000-0000-000000000000', test.uid('friend'), 'authenticated', 'authenticated', 'friend@test.invalid', now(), now(), now());
+
+SELECT test.login('coord');
+SELECT test.allowed(format($$INSERT INTO public.companies (id, batch_id, name, status, apply_by, pay, min_grade, max_backlogs, rounds)
+    VALUES (%L, %L, 'Acme', 'open', now() + interval '1 day', 6, 7, 0, '[{"name": "Aptitude", "at": "2099-01-05T04:30:00Z", "place": "Lab 1"}, {"name": "Interview"}]')$$, test.uid('acme'), test.uid('A')), 'a coordinator publishes a company');
+SELECT test.allowed(format($$INSERT INTO public.companies (id, batch_id, name, status, pay) VALUES (%L, %L, 'Better', 'draft', 12)$$, test.uid('better'), test.uid('A')), 'or keeps one as a draft');
+SELECT test.denied(format($$INSERT INTO public.companies (batch_id, name) VALUES (%L, 'Other batch')$$, test.uid('B')), 'a coordinator adding a company to another batch');
+SELECT test.denied(format($$INSERT INTO public.companies (batch_id, name, apply_url) VALUES (%L, 'Bad link', 'javascript:alert(1)')$$, test.uid('A')), 'a dangerous link');
+RESET ROLE;
+SELECT test.ok((SELECT count(*) = 1 FROM public.notifications WHERE title = 'Acme is hiring' AND batch_id = test.uid('A')), 'the batch hears about it once');
+
+SELECT test.login('student');
+SELECT test.ok((SELECT array_agg(name) = ARRAY['Acme'] FROM public.companies), 'students see published companies only');
+SELECT test.ok((SELECT cardinality(problems) = 2 FROM public.my_drive_checks()), 'and what is missing in their profile');
+SELECT test.denied(format('SELECT public.apply_to_drive(%L)', test.uid('acme')), 'applying without marks');
+SELECT test.allowed(format($$INSERT INTO public.placement_profiles (user_id, grade, backlogs, verified_at) VALUES (%L, 6.5, 0, now())$$, test.uid('student')), 'a student enters marks');
+SELECT test.ok((SELECT verified_at IS NULL FROM public.placement_profiles), 'but cannot mark them as checked');
+SELECT test.ok((SELECT problems = ARRAY['You need 7 in CGPA; you have 6.5'] FROM public.my_drive_checks()), 'the reason is given in plain words');
+SELECT test.denied(format('SELECT public.apply_to_drive(%L)', test.uid('acme')), 'applying below the required grade');
+SELECT test.allowed('UPDATE public.placement_profiles SET grade = 8.2', 'correcting the grade');
+SELECT public.apply_to_drive(test.uid('acme'));
+SELECT test.ok((SELECT status = 'applied' FROM public.drive_applications), 'an eligible student applies');
+SELECT public.withdraw_from_drive(test.uid('acme'));
+SELECT public.apply_to_drive(test.uid('acme'));
+SELECT test.ok((SELECT status = 'applied' FROM public.drive_applications), 'can withdraw and apply again');
+SELECT test.denied($$UPDATE public.drive_applications SET status = 'selected'$$, 'a student selecting themselves');
+SELECT test.denied(format($$SELECT public.move_applicants(%L, ARRAY[%L]::uuid[], 'selected')$$, test.uid('acme'), test.uid('student')), 'or through the function');
+SELECT test.denied(format('SELECT * FROM public.get_drive_applicants(%L)', test.uid('acme')), 'a student reading who applied');
+SELECT test.ok((SELECT count(*) = 0 FROM public.drive_counts(test.uid('A'))), 'or counting them');
+SELECT test.denied(format('SELECT public.check_marks(ARRAY[%L]::uuid[], true)', test.uid('student')), 'a student checking marks');
+SELECT test.denied('SELECT public.send_placement_reminders()', 'a member sending reminders');
+SELECT test.allowed(format($$INSERT INTO public.resumes (user_id, content) VALUES (%L, '{"summary": "x"}')$$, test.uid('student')), 'a student saves a resume');
+RESET ROLE;
+
+SELECT test.login('junior');
+SELECT test.ok((SELECT count(*) = 0 FROM public.companies), 'another batch does not see the company');
+SELECT test.denied(format('SELECT public.apply_to_drive(%L)', test.uid('acme')), 'applying from another batch');
+SELECT test.ok((SELECT count(*) = 0 FROM public.get_classmates()), 'classmates come from the own batch only');
+RESET ROLE;
+SELECT test.login('friend');
+SELECT test.ok((SELECT count(*) = 0 FROM public.placement_profiles) AND (SELECT count(*) = 0 FROM public.resumes) AND (SELECT count(*) = 0 FROM public.drive_applications), 'classmates cannot read marks, resumes or applications');
+SELECT test.denied(format($$UPDATE public.resumes SET content = '{}' WHERE user_id = %L$$, test.uid('student')), 'or change them');
+RESET ROLE;
+
+SELECT test.login('coord');
+SELECT test.ok((SELECT count(*) = 1 FROM public.get_drive_applicants(test.uid('acme')) WHERE status = 'applied' AND has_resume), 'the placement team sees applicants');
+SELECT test.ok((SELECT applied = 1 FROM public.drive_counts(test.uid('A'))), 'and how many there are');
+SELECT test.ok(public.check_marks(ARRAY[test.uid('student')], true) = 1, 'and checks their marks');
+SELECT test.ok(public.move_applicants(test.uid('acme'), ARRAY[test.uid('student')], 'next') = 1, 'moves them to the first round');
+SELECT test.allowed(format($$UPDATE public.companies SET rounds = jsonb_set(rounds, '{0,place}', '"Lab 2"') WHERE id = %L$$, test.uid('acme')), 'changes the room');
+SELECT test.ok(public.move_applicants(test.uid('acme'), ARRAY[test.uid('student')], 'next') = 1 AND public.move_applicants(test.uid('acme'), ARRAY[test.uid('student')], 'next') = 0, 'there is no round after the last');
+SELECT test.ok(public.move_applicants(test.uid('acme'), ARRAY[test.uid('student')], 'selected') = 1, 'and records an offer');
+SELECT test.ok(public.placement_summary(test.uid('A')) @> '{"placed": 1, "offers": 1, "highest": 6}', 'the summary counts it');
+SELECT test.allowed(format($$UPDATE public.companies SET status = 'open' WHERE id = %L$$, test.uid('better')), 'publishing the draft');
+RESET ROLE;
+SELECT test.ok((SELECT array_agg(title ORDER BY title) = ARRAY['Acme: new details for Aptitude', 'Acme: you are through to Aptitude', 'Acme: you are through to Interview', 'Congratulations! Acme selected you']
+    FROM public.notifications WHERE target_user_id = test.uid('student')), 'the student hears about every step');
+SELECT test.ok((SELECT message = '5 Jan, 10:00, Lab 1.' FROM public.notifications WHERE title LIKE '%through to Aptitude'), 'with the time and place here');
+
+SELECT test.login('student');
+SELECT test.allowed('UPDATE public.placement_profiles SET phone = ''1''', 'changing the phone number');
+SELECT test.ok((SELECT verified_at IS NOT NULL FROM public.placement_profiles), 'keeps the marks checked');
+SELECT test.allowed('UPDATE public.placement_profiles SET grade = 9.9', 'changing marks');
+SELECT test.ok((SELECT verified_at IS NULL FROM public.placement_profiles), 'means they must be checked again');
+SELECT test.ok((SELECT problems = '{}' FROM public.my_drive_checks() WHERE company_id = test.uid('better')), 'someone with an offer may apply elsewhere by default');
+RESET ROLE;
+INSERT INTO public.org_settings (key, value) VALUES ('placements', '{"after_offer": "better", "better_times": 2.5}');
+SELECT test.login('student');
+SELECT test.ok((SELECT problems = ARRAY['You already have an offer. You can apply where the pay is 15 LPA or more'] FROM public.my_drive_checks() WHERE company_id = test.uid('better')), 'or only for better pay');
+RESET ROLE;
+UPDATE public.org_settings SET value = '{"after_offer": "stop", "show_results": false}' WHERE key = 'placements';
+SELECT test.login('student');
+SELECT test.denied(format('SELECT public.apply_to_drive(%L)', test.uid('better')), 'or not at all');
+SELECT test.ok(public.placement_summary(test.uid('A')) IS NULL, 'results can be kept from students');
+RESET ROLE;
+UPDATE public.companies SET status = 'open', apply_by = now() + interval '20 hours' WHERE id = test.uid('better');
+SELECT set_config('request.jwt.claims', '{"role": "service_role"}', true);
+SELECT test.ok(public.send_placement_reminders() >= 1, 'who can still apply is reminded in the evening');
+SELECT test.ok(EXISTS (SELECT 1 FROM public.notifications WHERE target_user_id = test.uid('friend') AND title = 'Better closes soon')
+    AND NOT EXISTS (SELECT 1 FROM public.notifications WHERE target_user_id = test.uid('student') AND title = 'Better closes soon'), 'but not who cannot');
+UPDATE public.companies SET apply_by = now() - interval '1 minute' WHERE id = test.uid('better');
+SELECT test.login('friend');
+SELECT test.denied(format('SELECT public.apply_to_drive(%L)', test.uid('better')), 'applying after the deadline');
+
+SELECT test.ok(public.ask_mock_interview(test.uid('student'), 'hr', now() + interval '1 day', 'Library') IS NOT NULL, 'asking a classmate for a mock interview');
+SELECT test.denied(format($$SELECT public.ask_mock_interview(%L, 'hr', now() + interval '1 day', '')$$, test.uid('junior')), 'asking someone from another batch');
+SELECT test.denied($$SELECT public.answer_mock_interview((SELECT id FROM public.mock_interviews), 'accepted')$$, 'accepting your own request');
+RESET ROLE;
+SELECT test.login('student');
+SELECT public.answer_mock_interview((SELECT id FROM public.mock_interviews), 'accepted');
+SELECT test.denied($$SELECT public.give_mock_feedback((SELECT id FROM public.mock_interviews), 3::smallint, 3::smallint, 3::smallint, 'ok', '')$$, 'feedback without words');
+SELECT public.give_mock_feedback((SELECT id FROM public.mock_interviews), 3::smallint, 4::smallint, 2::smallint, 'Clear examples', 'Speak a little slower');
+RESET ROLE;
+SELECT test.login('friend');
+SELECT test.ok((SELECT status = 'done' AND confident = 2 FROM public.mock_interviews), 'the classmate reads the feedback');
+RESET ROLE;
+SELECT test.login('rep');
+SELECT test.ok((SELECT count(*) = 0 FROM public.mock_interviews), 'and nobody else, not even the representative');
+RESET ROLE;
+
+-- Practice: mistakes come back, new questions come from different topics.
+SELECT test.login('friend');
+SELECT test.ok((SELECT count(*) = 5 AND count(DISTINCT topic) >= 3 FROM public.get_daily_five_questions(test.uid('friend'))), 'the Daily Five mixes topics');
+SELECT public.submit_daily_five_answers(test.uid('friend'), '{}');
+SELECT test.ok((public.get_practice_overview() ->> 'mistakes')::int = 5, 'missed questions go on the list of mistakes');
+SELECT test.ok((SELECT count(*) = 5 FROM public.start_adaptive_sprint(test.uid('friend'), 'mistakes', 5::smallint)), 'a sprint of only mistakes');
+RESET ROLE;
+SELECT set_config('test.answers', (SELECT jsonb_object_agg(q.id, q.correct_option)::text FROM public.sprint_attempts a JOIN public.question_bank q ON q.id = ANY (a.question_ids) WHERE a.user_id = test.uid('friend')), true);
+SELECT test.login('friend');
+SELECT test.ok((public.submit_adaptive_sprint(test.uid('friend'), (SELECT id FROM public.sprint_attempts), current_setting('test.answers')::jsonb) ->> 'resolved_revisit_count')::int = 5, 'answered correctly');
+SELECT test.ok((public.get_practice_overview() ->> 'mistakes')::int = 0, 'takes them off the list for now');
+SELECT test.ok(jsonb_array_length(public.get_sprint_review((SELECT id FROM public.sprint_attempts))) = 5, 'and the answers can be read afterwards');
+SELECT test.ok((SELECT count(DISTINCT difficulty) >= 2 FROM public.start_adaptive_sprint(test.uid('friend'), NULL, 20::smallint)), 'a sprint has more than one level');
+RESET ROLE;
+UPDATE public.sprint_revisit_queue SET due_on = CURRENT_DATE WHERE user_id = test.uid('friend');
+SELECT test.login('friend');
+SELECT test.ok((public.get_practice_overview() ->> 'mistakes')::int = 5, 'they come back once more a few days later');
+RESET ROLE;
+ROLLBACK TO SAVEPOINT placements;
+
+-- ---------------------------------------------------------------------------
 -- Not signed in
 -- ---------------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '{"role": "anon"}', true);

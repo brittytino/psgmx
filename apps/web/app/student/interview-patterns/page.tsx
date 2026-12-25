@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Badge, Button, EmptyState, Loading, Modal, Notice, PageHeader, SearchInput, useNotice } from '@/components/kit'
 import { inputClass } from '@/components/styles'
+import { ShareInterview } from '@/components/student/ShareInterview'
 import { createClient } from '@/lib/supabase/client'
 
 interface Pattern {
@@ -129,13 +130,14 @@ function Details({ pattern, onClose }: { pattern: Pattern; onClose: () => void }
 
 export default function InterviewPatternsPage() {
   const supabase = useMemo(() => createClient(), [])
-  const { notice, failure, clear } = useNotice()
+  const { notice, success, failure, clear } = useNotice()
   const [patterns, setPatterns] = useState<Pattern[] | null>(null)
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [batch, setBatch] = useState('')
   const params = useSearchParams()
   const [active, setActive] = useState<string | null>(null)
+  const [sharing, setSharing] = useState(false)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('interview_patterns')
@@ -149,7 +151,7 @@ export default function InterviewPatternsPage() {
 
   // The search in the header links to one story.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the address
-  useEffect(() => { setActive(params.get('id')) }, [params])
+  useEffect(() => { setActive(params.get('id')); if (params.get('q')) setQuery(params.get('q')!) }, [params])
 
   if (!patterns) return <Loading />
   const search = query.trim().toLowerCase()
@@ -161,7 +163,9 @@ export default function InterviewPatternsPage() {
 
   return (
     <>
-      <PageHeader title="Interview patterns" description="How companies interviewed your seniors, and what helped them prepare." />
+      <PageHeader title="Interview patterns" description="How companies interviewed your seniors, and what helped them prepare.">
+        <Button onClick={() => setSharing(true)}>Share my interview</Button>
+      </PageHeader>
       <Notice notice={notice} onClose={clear} />
       {notice?.tone === 'error' && !patterns.length && <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>}
       {!patterns.length && !notice && <EmptyState title="No stories yet" pose="work">When seniors share their interviews, you can read them here.</EmptyState>}
@@ -191,6 +195,7 @@ export default function InterviewPatternsPage() {
         </ul>
       )}
       {patterns.length > 0 && !found.length && <EmptyState title="Nothing found" action={<Button variant="secondary" onClick={() => { setQuery(''); setType(''); setBatch('') }}>Show all</Button>}>Try another company or topic.</EmptyState>}
+      {sharing && <ShareInterview onClose={() => setSharing(false)} onSent={() => { setSharing(false); success('Thank you! Faculty reads it first, then juniors can find it.') }} />}
       {open && <Details pattern={open} onClose={() => setActive(null)} />}
     </>
   )

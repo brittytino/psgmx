@@ -94,6 +94,9 @@ SELECT '{
     "hod": "Head of Department"
   },
   "features": {
+    "companies": true,
+    "resume": true,
+    "mock_interviews": true,
     "daily_five": true,
     "tasks": true,
     "codebox": true,
@@ -126,6 +129,14 @@ SELECT '{
     "privacy_policy": "",
     "terms_of_use": "",
     "community_disclaimer": "Community information only. This is not an official placement drive; confirm every opportunity with your placement office."
+  },
+  "placements": {
+    "grade_label": "CGPA",
+    "pay_unit": "LPA",
+    "after_offer": "open",
+    "better_times": 1.5,
+    "checked_marks_only": false,
+    "show_results": true
   },
   "scoring": {
     "session_attendance": 30,
@@ -258,6 +269,10 @@ BEGIN
                 THEN 'must be a list of domains like college.edu, in lower case'
             WHEN v_field = 'coordinator_scope' AND v_text NOT IN ('batch', 'all')
                 THEN 'must be "batch" or "all"'
+            WHEN v_field = 'after_offer' AND v_text NOT IN ('open', 'better', 'stop')
+                THEN 'must be "open", "better" or "stop"'
+            WHEN v_field = 'better_times' AND v_text::numeric NOT BETWEEN 1 AND 10
+                THEN 'must be from 1 to 10'
             WHEN v_field = 'coordinator_permissions' AND NOT v_value <@ (public.default_org_settings() #> '{roles,coordinator_permissions}')
                 THEN 'contains an unknown permission'
             WHEN p_section = 'scoring' AND v_text::numeric NOT BETWEEN 0 AND 100
@@ -1209,7 +1224,12 @@ BEGIN
     FOR v_question IN SELECT id, correct_option FROM public.question_bank WHERE id = ANY (v_attempt.question_ids) LOOP
         v_total := v_total + 1;
         v_answer := p_answers ->> v_question.id::text;
-        IF v_answer ~ '^[0-3]$' AND v_answer::integer = v_question.correct_option THEN v_correct := v_correct + 1; END IF;
+        IF v_answer ~ '^[0-3]$' AND v_answer::integer = v_question.correct_option THEN
+            v_correct := v_correct + 1;
+            PERFORM public.note_answer(v_actor, v_question.id, true);
+        ELSE
+            PERFORM public.note_answer(v_actor, v_question.id, false);
+        END IF;
     END LOOP;
     IF v_total = 0 THEN RAISE EXCEPTION 'Today''s questions are no longer available'; END IF;
     v_accuracy := v_correct::numeric / v_total;
@@ -1767,7 +1787,7 @@ DECLARE
   v_attempt public.daily_five_attempts%ROWTYPE;
   v_question_ids UUID[];
   v_seed FLOAT;
-  v_score NUMERIC;
+  v_accuracy NUMERIC;
   v_difficulty TEXT;
 BEGIN
   IF auth.uid() IS NULL OR v_actor IS NULL OR v_actor <> p_user_id THEN
@@ -1784,20 +1804,31 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT score INTO v_score FROM public.readiness_scores
-  WHERE user_id = v_actor ORDER BY computed_at DESC LIMIT 1;
-  v_difficulty := CASE WHEN COALESCE(v_score, 0) < 45 THEN 'easy'
-                       WHEN v_score < 75 THEN 'medium' ELSE 'hard' END;
+  -- The level follows how many the student got right lately.
+  SELECT avg(accuracy_rate) INTO v_accuracy FROM (
+    SELECT accuracy_rate FROM public.daily_five_attempts
+    WHERE user_id = v_actor AND submitted_at IS NOT NULL ORDER BY attempt_date DESC LIMIT 5) lately;
+  v_difficulty := CASE WHEN COALESCE(v_accuracy, 0) < 0.55 THEN 'easy'
+                       WHEN v_accuracy < 0.85 THEN 'medium' ELSE 'hard' END;
   v_seed := (('x' || substr(md5(v_actor::TEXT || CURRENT_DATE::TEXT), 1, 8))::bit(32)::BIGINT::FLOAT / 2147483647.0) - 1.0;
   PERFORM setseed(v_seed);
 
-  SELECT array_agg(qid) INTO v_question_ids FROM (
-    SELECT q.id AS qid
-    FROM public.question_bank q
-    WHERE q.is_active
-    ORDER BY (q.difficulty = v_difficulty) DESC, random()
-    LIMIT 5
-  ) selected;
+  -- Up to two that were wrong before, then new ones from different topics.
+  SELECT array_agg(due.id) INTO v_question_ids FROM (
+    SELECT q.id FROM public.sprint_revisit_queue r JOIN public.question_bank q ON q.id = r.question_id AND q.is_active
+    WHERE r.user_id = v_actor AND r.resolved_at IS NULL AND r.due_on <= CURRENT_DATE
+    ORDER BY r.due_on, r.added_at LIMIT 2
+  ) due;
+  v_question_ids := COALESCE(v_question_ids, '{}');
+  SELECT v_question_ids || COALESCE(array_agg(fresh.id), '{}') INTO v_question_ids FROM (
+    SELECT ranked.id FROM (
+      SELECT q.id, row_number() OVER (PARTITION BY q.topic
+               ORDER BY q.id IN (SELECT * FROM public.recent_question_ids(v_actor)), (q.difficulty = v_difficulty) DESC, random()) AS place
+      FROM public.question_bank q WHERE q.is_active AND q.id <> ALL (v_question_ids)
+    ) ranked
+    ORDER BY ranked.place, random()
+    LIMIT 5 - cardinality(v_question_ids)
+  ) fresh;
   IF COALESCE(array_length(v_question_ids, 1), 0) < 5 THEN
     RAISE EXCEPTION 'At least five active questions are required';
   END IF;
@@ -2069,6 +2100,61 @@ BEGIN
 END;
 $$;
 
+-- Keeps the list of mistakes. A wrong answer puts the question on it. A right one
+-- brings it back once more after four days, and then takes it off. Returns
+-- whether the question had been wrong before.
+CREATE OR REPLACE FUNCTION public.note_answer(p_user_id uuid, p_question_id uuid, p_correct boolean) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+    IF p_correct THEN
+        UPDATE public.sprint_revisit_queue
+        SET resolved_at = CASE WHEN stage = 1 THEN now() END, stage = 1, due_on = CURRENT_DATE + 4
+        WHERE user_id = p_user_id AND question_id = p_question_id AND resolved_at IS NULL AND (stage = 0 OR due_on <= CURRENT_DATE);
+        RETURN FOUND;
+    END IF;
+    INSERT INTO public.sprint_revisit_queue (user_id, question_id, topic, due_on)
+    SELECT p_user_id, q.id, q.topic, CURRENT_DATE + 1 FROM public.question_bank q WHERE q.id = p_question_id
+    ON CONFLICT (user_id, question_id) WHERE resolved_at IS NULL DO UPDATE SET stage = 0, due_on = CURRENT_DATE + 1;
+    RETURN false;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.recent_question_ids(p_user_id uuid) RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    SELECT unnest(question_ids) FROM public.daily_five_attempts WHERE user_id = p_user_id AND attempt_date > CURRENT_DATE - 60
+    UNION SELECT unnest(question_ids) FROM public.sprint_attempts WHERE user_id = p_user_id AND started_at > now() - INTERVAL '60 days';
+$$;
+
+-- The caller's own practice: mistakes that wait, and how each topic goes.
+CREATE OR REPLACE FUNCTION public.get_practice_overview() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    WITH me AS (SELECT public.current_user_id() AS id), answered AS (
+        SELECT q.topic, (a.answers ->> q.id::text) = q.correct_option::text AS correct
+        FROM (
+            SELECT question_ids, answers FROM public.daily_five_attempts, me WHERE user_id = me.id AND submitted_at > now() - INTERVAL '60 days'
+            UNION ALL
+            SELECT question_ids, answers FROM public.sprint_attempts, me WHERE user_id = me.id AND submitted_at > now() - INTERVAL '60 days' AND answers IS NOT NULL
+        ) a CROSS JOIN LATERAL unnest(a.question_ids) AS qid JOIN public.question_bank q ON q.id = qid
+    )
+    SELECT jsonb_build_object(
+        'mistakes', (SELECT count(*) FROM public.sprint_revisit_queue r JOIN public.question_bank q ON q.id = r.question_id AND q.is_active, me
+                     WHERE r.user_id = me.id AND r.resolved_at IS NULL AND (r.stage = 0 OR r.due_on <= CURRENT_DATE)),
+        'topics', COALESCE((SELECT jsonb_agg(jsonb_build_object('topic', b.topic, 'answered', COALESCE(t.answered, 0), 'correct', COALESCE(t.correct, 0)) ORDER BY b.topic)
+            FROM (SELECT DISTINCT topic FROM public.question_bank WHERE is_active) b
+            LEFT JOIN (SELECT topic, count(*) AS answered, count(*) FILTER (WHERE correct) AS correct FROM answered GROUP BY topic) t USING (topic)), '[]'::jsonb));
+$$;
+
+-- Questions of a finished sprint with the right answers, for its owner.
+CREATE OR REPLACE FUNCTION public.get_sprint_review(p_attempt_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'id', q.id, 'question_text', q.question_text, 'options', q.options, 'correct_option', q.correct_option,
+        'selected_option', CASE WHEN a.answers ->> q.id::text ~ '^[0-3]$' THEN (a.answers ->> q.id::text)::integer END,
+        'topic', q.topic, 'difficulty', q.difficulty) ORDER BY array_position(a.question_ids, q.id)), '[]'::jsonb)
+    FROM public.sprint_attempts a JOIN public.question_bank q ON q.id = ANY (a.question_ids)
+    WHERE a.id = p_attempt_id AND a.user_id = public.current_user_id() AND a.submitted_at IS NOT NULL;
+$$;
+
 CREATE OR REPLACE FUNCTION public.start_adaptive_sprint(p_user_id uuid, p_domain text, p_duration_minutes smallint) RETURNS TABLE(id uuid, question_text text, options jsonb, topic text, difficulty text)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = public
@@ -2079,6 +2165,8 @@ DECLARE
   v_remaining INTEGER;
   v_question_ids UUID[];
   v_attempt_id UUID;
+  v_accuracy NUMERIC;
+  v_easy NUMERIC; v_medium NUMERIC; v_hard NUMERIC;
 BEGIN
   IF public.current_user_id() IS NULL OR public.current_user_id() != p_user_id THEN
     RAISE EXCEPTION 'Not authenticated as this user';
@@ -2089,33 +2177,44 @@ BEGIN
 
   v_question_count := CASE p_duration_minutes WHEN 5 THEN 5 WHEN 10 THEN 10 ELSE 18 END;
 
-  -- Prioritise open revisit-queue questions (same domain if one was picked)
-  -- so a wrong concept genuinely resurfaces, per PRD 4.2.
-  SELECT array_agg(qid) INTO v_revisit_ids FROM (
-    SELECT rq.question_id AS qid
+  -- Questions that were wrong before come back: at most half of a sprint, or all
+  -- of it when the student asks for their mistakes (domain 'mistakes').
+  SELECT array_agg(sub.id) INTO v_revisit_ids FROM (
+    SELECT q.id
     FROM public.sprint_revisit_queue rq
-    JOIN public.question_bank q ON q.id = rq.question_id
+    JOIN public.question_bank q ON q.id = rq.question_id AND q.is_active
     WHERE rq.user_id = p_user_id AND rq.resolved_at IS NULL
-      AND (p_domain IS NULL OR q.topic = p_domain)
-      AND q.is_active = true
-    ORDER BY rq.added_at
-    LIMIT v_question_count
+      AND (rq.due_on <= CURRENT_DATE OR (p_domain = 'mistakes' AND rq.stage = 0))
+      AND (p_domain IS NULL OR p_domain = 'mistakes' OR q.topic = p_domain)
+    ORDER BY rq.due_on, rq.added_at
+    LIMIT CASE WHEN p_domain = 'mistakes' THEN v_question_count ELSE v_question_count / 2 END
   ) sub;
+  v_revisit_ids := COALESCE(v_revisit_ids, '{}');
 
-  v_remaining := v_question_count - COALESCE(array_length(v_revisit_ids, 1), 0);
+  IF p_domain IS DISTINCT FROM 'mistakes' THEN
+    v_remaining := v_question_count - cardinality(v_revisit_ids);
+    -- The mix of levels follows the last sprints, so a sprint is neither too
+    -- easy nor hopeless. Weights are the chance of each level to be picked.
+    SELECT avg(accuracy_rate) INTO v_accuracy FROM (
+      SELECT accuracy_rate FROM public.sprint_attempts
+      WHERE user_id = p_user_id AND submitted_at IS NOT NULL AND (p_domain IS NULL OR domain = p_domain)
+      ORDER BY submitted_at DESC LIMIT 5) lately;
+    SELECT w.easy, w.medium, w.hard INTO v_easy, v_medium, v_hard FROM (VALUES
+      (0.55, 6, 3, 1), (0.8, 2, 5, 3), (1.01, 1, 3, 6)) AS w(below, easy, medium, hard)
+    WHERE COALESCE(v_accuracy, 0.5) < w.below ORDER BY w.below LIMIT 1;
 
-  SELECT array_agg(qid) INTO v_question_ids FROM (
-    SELECT q.id AS qid
-    FROM public.question_bank q
-    WHERE q.is_active = true
-      AND (p_domain IS NULL OR q.topic = p_domain)
-      AND (v_revisit_ids IS NULL OR q.id != ALL(v_revisit_ids))
-    -- Escalate recall -> application: easy first, then medium, then hard.
-    ORDER BY CASE q.difficulty WHEN 'easy' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, random()
-    LIMIT v_remaining
-  ) sub;
+    SELECT array_agg(sub.id) INTO v_question_ids FROM (
+      SELECT q.id
+      FROM public.question_bank q
+      WHERE q.is_active AND (p_domain IS NULL OR q.topic = p_domain) AND q.id <> ALL (v_revisit_ids)
+      ORDER BY q.id IN (SELECT * FROM public.recent_question_ids(p_user_id)),
+               -ln(1 - random()) / CASE q.difficulty WHEN 'easy' THEN v_easy WHEN 'medium' THEN v_medium ELSE v_hard END
+      LIMIT v_remaining
+    ) sub;
+  END IF;
 
-  v_question_ids := COALESCE(v_revisit_ids, ARRAY[]::UUID[]) || COALESCE(v_question_ids, ARRAY[]::UUID[]);
+  SELECT array_agg(q.id ORDER BY CASE q.difficulty WHEN 'easy' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, random()) INTO v_question_ids
+  FROM public.question_bank q WHERE q.id = ANY (v_revisit_ids || COALESCE(v_question_ids, '{}'));
 
   IF v_question_ids IS NULL OR array_length(v_question_ids, 1) IS NULL THEN
     RAISE EXCEPTION 'No active questions found for this domain';
@@ -2182,7 +2281,6 @@ DECLARE
   v_medium_correct INTEGER := 0; v_medium_total INTEGER := 0;
   v_hard_correct INTEGER := 0; v_hard_total INTEGER := 0;
   v_resolved_count INTEGER := 0;
-  v_updated INTEGER;
   v_accuracy NUMERIC;
 BEGIN
   IF public.current_user_id() IS NULL OR public.current_user_id() != p_user_id THEN
@@ -2209,17 +2307,9 @@ BEGIN
       ELSIF v_question.difficulty = 'medium' THEN v_medium_correct := v_medium_correct + 1;
       ELSE v_hard_correct := v_hard_correct + 1; END IF;
 
-      -- Resolve this question in the revisit queue if it was there.
-      UPDATE public.sprint_revisit_queue
-      SET resolved_at = now()
-      WHERE user_id = p_user_id AND question_id = v_question.id AND resolved_at IS NULL;
-      GET DIAGNOSTICS v_updated = ROW_COUNT;
-      v_resolved_count := v_resolved_count + v_updated;
+      IF public.note_answer(p_user_id, v_question.id, true) THEN v_resolved_count := v_resolved_count + 1; END IF;
     ELSE
-      -- Wrong (or skipped) — enters the revisit queue if not already open.
-      INSERT INTO public.sprint_revisit_queue (user_id, question_id, topic)
-      SELECT p_user_id, v_question.id, q.topic FROM public.question_bank q WHERE q.id = v_question.id
-      ON CONFLICT (user_id, question_id) WHERE resolved_at IS NULL DO NOTHING;
+      PERFORM public.note_answer(p_user_id, v_question.id, false);
     END IF;
 
     IF v_question.difficulty = 'easy' THEN v_easy_total := v_easy_total + 1;
@@ -2230,7 +2320,7 @@ BEGIN
   v_accuracy := CASE WHEN v_total > 0 THEN v_correct_count::NUMERIC / v_total ELSE 0 END;
 
   UPDATE public.sprint_attempts SET
-    submitted_at = now(), correct_count = v_correct_count, total_questions = v_total, accuracy_rate = v_accuracy
+    submitted_at = now(), correct_count = v_correct_count, total_questions = v_total, accuracy_rate = v_accuracy, answers = p_answers
   WHERE id = p_attempt_id;
 
   INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, metadata)

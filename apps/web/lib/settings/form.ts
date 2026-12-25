@@ -4,8 +4,11 @@ export interface SettingField {
   key: string
   label: string
   hint?: string
-  type?: 'text' | 'textarea' | 'list' | 'number' | 'color' | 'image' | 'toggle' | 'email' | 'url'
+  type?: 'text' | 'textarea' | 'list' | 'number' | 'color' | 'image' | 'toggle' | 'email' | 'url' | 'choice'
   placeholder?: string
+  options?: Array<{ value: string; label: string }>
+  /** Of a number; whole numbers if missing. */
+  step?: number
   min?: number
   max?: number
 }
@@ -72,6 +75,9 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     section: 'features', title: 'Features', description: 'Switch off what you do not use. Its pages and menu entries disappear; nothing is deleted.',
     fields: [
+      { key: 'companies', label: 'Companies', hint: 'Visits, who may apply, rounds and results.', type: 'toggle' },
+      { key: 'resume', label: 'Resume builder', type: 'toggle' },
+      { key: 'mock_interviews', label: 'Mock interviews', hint: 'Classmates interview each other with a list of questions.', type: 'toggle' },
       { key: 'daily_five', label: 'Daily Five', hint: 'Five quick questions a day.', type: 'toggle' },
       { key: 'tasks', label: 'Daily tasks', type: 'toggle' },
       { key: 'codebox', label: 'CodeBox', hint: 'Coding practice. Needs a code runner under Integrations.', type: 'toggle' },
@@ -102,6 +108,21 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'headline', label: 'Headline' },
       { key: 'subheadline', label: 'Introduction', type: 'textarea' },
       { key: 'cta_label', label: 'Button text' },
+    ],
+  },
+  {
+    section: 'placements', title: 'Companies and offers', description: 'Your college’s rules for applying. The app applies them for everyone in the same way.',
+    fields: [
+      { key: 'after_offer', label: 'After someone has an offer', type: 'choice', options: [
+        { value: 'open', label: 'They may apply anywhere' },
+        { value: 'better', label: 'Only where the pay is clearly better' },
+        { value: 'stop', label: 'They may not apply any more' },
+      ] },
+      { key: 'better_times', label: 'Clearly better means this many times the offer', type: 'number', min: 1, max: 10, step: 0.1 },
+      { key: 'grade_label', label: 'Name of the grade', hint: 'For example CGPA, GPA or Percentage.' },
+      { key: 'pay_unit', label: 'Unit of the pay', hint: 'For example LPA or USD a year.' },
+      { key: 'checked_marks_only', label: 'Only checked marks count', hint: 'Students can apply once your team has checked the marks they entered.', type: 'toggle' },
+      { key: 'show_results', label: 'Show results to students', hint: 'How many are placed, and the highest and median pay. Never names.', type: 'toggle' },
     ],
   },
   {

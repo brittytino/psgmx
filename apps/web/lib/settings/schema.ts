@@ -43,6 +43,9 @@ export interface OrgSettings {
     hod: string
   }
   features: {
+    companies: boolean
+    resume: boolean
+    mock_interviews: boolean
     daily_five: boolean
     tasks: boolean
     codebox: boolean
@@ -75,6 +78,14 @@ export interface OrgSettings {
     privacy_policy: string
     terms_of_use: string
     community_disclaimer: string
+  }
+  placements: {
+    grade_label: string
+    pay_unit: string
+    after_offer: string
+    better_times: number
+    checked_marks_only: boolean
+    show_results: boolean
   }
   scoring: {
     session_attendance: number
@@ -143,6 +154,9 @@ export const DEFAULT_SETTINGS: OrgSettings = {
     hod: 'Head of Department',
   },
   features: {
+    companies: true,
+    resume: true,
+    mock_interviews: true,
     daily_five: true,
     tasks: true,
     codebox: true,
@@ -177,6 +191,7 @@ export const DEFAULT_SETTINGS: OrgSettings = {
     community_disclaimer:
       'Community information only. This is not an official placement drive; confirm every opportunity with your placement office.',
   },
+  placements: { grade_label: 'CGPA', pay_unit: 'LPA', after_offer: 'open', better_times: 1.5, checked_marks_only: false, show_results: true },
   scoring: { session_attendance: 30, daily_streak: 20, task_completion: 20, daily_accuracy: 15, leetcode: 15 },
   messages: {
     email_from_name: '',
@@ -212,6 +227,11 @@ const FEATURE_ROUTES: Array<[prefix: string, feature: Feature]> = [
   ['/student/squads', 'squads'],
   ['/student/lineage', 'lineage'],
   ['/student/fyp', 'fyp'],
+  ['/student/companies', 'companies'],
+  ['/student/resume', 'resume'],
+  ['/student/mock-interviews', 'mock_interviews'],
+  ['/admin/companies', 'companies'],
+  ['/faculty/companies', 'companies'],
   ['/student/recovery-hub', 'recovery_hub'],
   ['/student/announcements', 'announcements'],
   ['/alumni/lineage', 'lineage'],

@@ -1,5 +1,6 @@
 import {
   Activity, Award, BarChart3, BookOpen, BrainCircuit, Briefcase, Building2, CalendarCheck, CalendarClock, CheckSquare,
+  FileText, MessageCircleQuestion,
   ClipboardCheck, ClipboardList, Code2, Flame, Folder, GraduationCap, Home, Inbox, LayoutDashboard, LibraryBig, LifeBuoy,
   ListTodo, Megaphone, MessagesSquare, Mic, Palette, PenLine, Plug, Route, ScrollText, ShieldCheck, Target, Timer,
   UserCog, UserRoundCog, Users, UsersRound, type LucideIcon,
@@ -35,6 +36,9 @@ const NAVIGATION: Record<Portal, NavGroup[]> = {
       { name: 'Attendance', href: '/admin/attendance', icon: ClipboardCheck, permission: 'mark_preparation_participation' },
       { name: 'Squads and mentors', href: '/admin/squads', icon: Users, permission: 'configure_teams' },
     ] },
+    { title: 'Placements', items: [
+      { name: 'Companies', href: '/admin/companies', icon: Briefcase, permission: 'manage_company_records' },
+    ] },
     { title: 'Programme', items: [
       { name: 'Daily tasks', href: '/admin/tasks', icon: CheckSquare, permission: 'publish_quests' },
       { name: 'Sessions', href: '/admin/sessions', icon: CalendarClock, permission: 'schedule_preparation_sessions' },
@@ -52,19 +56,24 @@ const NAVIGATION: Record<Portal, NavGroup[]> = {
     ] },
   ],
   student: [
-    { title: 'Practise', items: [
+    { title: 'Placements', items: [
       { name: 'Today', href: '/student', icon: Home },
+      { name: 'Companies', href: '/student/companies', icon: Briefcase },
+      { name: 'My resume', href: '/student/resume', icon: FileText },
+      { name: 'Mock interviews', href: '/student/mock-interviews', icon: MessageCircleQuestion },
+      { name: 'Interview patterns', href: '/student/interview-patterns', icon: Building2 },
+    ] },
+    { title: 'Practise', items: [
       { name: 'Daily Five', href: '/student/train', icon: Flame },
       { name: 'Quick sprint', href: '/student/train/sprint', icon: Timer },
       { name: 'CodeBox', href: '/student/codebox', icon: Code2 },
       { name: 'Speaking', href: '/student/train/communication', icon: Mic },
       { name: 'Mock exams', href: '/student/exams', icon: ClipboardList },
+      { name: 'My progress', href: '/student/readiness', icon: Award },
     ] },
     { title: 'Learn', items: [
-      { name: 'My progress', href: '/student/readiness', icon: Award },
-      { name: 'AI Senior', href: '/student/ai-senior', icon: BrainCircuit },
-      { name: 'Interview patterns', href: '/student/interview-patterns', icon: Building2 },
       { name: 'Knowledge Brain', href: '/student/knowledge-brain', icon: BookOpen },
+      { name: 'AI Senior', href: '/student/ai-senior', icon: BrainCircuit },
       { name: 'Final-year project', href: '/student/fyp', icon: Folder },
     ] },
     { title: 'Together', items: [
@@ -90,6 +99,7 @@ const NAVIGATION: Record<Portal, NavGroup[]> = {
       { name: 'Support plans', href: '/faculty/recovery-hub', icon: Target },
     ] },
     { title: 'Reports', items: [
+      { name: 'Companies', href: '/faculty/companies', icon: Briefcase },
       { name: 'Analytics', href: '/faculty/analytics', icon: BarChart3 },
       { name: 'Announcements', href: '/faculty/announcements', icon: Megaphone },
     ] },
@@ -129,8 +139,8 @@ export function navigationFor(portal: Portal, session: PortalSession, settings: 
 
 /** The bar at the bottom of a phone, most useful first; the rest is under "More". */
 const TABS: Record<Portal, Array<[href: string, name: string]>> = {
-  admin: [['/admin', 'Home'], ['/admin/members', 'Members'], ['/admin/tasks', 'Tasks'], ['/admin/announcements', 'News'], ['/admin/sessions', 'Sessions'], ['/admin/reports', 'Reports']],
-  student: [['/student', 'Today'], ['/student/train', 'Daily Five'], ['/student/codebox', 'Code'], ['/student/squads', 'Squad'], ['/student/exams', 'Exams'], ['/student/readiness', 'Progress']],
+  admin: [['/admin', 'Home'], ['/admin/companies', 'Companies'], ['/admin/members', 'Members'], ['/admin/tasks', 'Tasks'], ['/admin/announcements', 'News'], ['/admin/sessions', 'Sessions'], ['/admin/reports', 'Reports']],
+  student: [['/student', 'Today'], ['/student/companies', 'Companies'], ['/student/train', 'Daily Five'], ['/student/codebox', 'Code'], ['/student/squads', 'Squad'], ['/student/exams', 'Exams'], ['/student/readiness', 'Progress']],
   faculty: [['/faculty', 'Home'], ['/faculty/students', 'Students'], ['/faculty/assessment-studio', 'Exams'], ['/faculty/mentorship', 'Mentoring'], ['/faculty/analytics', 'Reports']],
   alumni: [['/alumni', 'Home'], ['/alumni/lineage', 'Juniors'], ['/alumni/contribute', 'Share'], ['/alumni/community-board', 'Community'], ['/alumni/journey', 'Journey']],
 }

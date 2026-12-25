@@ -12,7 +12,7 @@ describe('the student menu', () => {
   const items = groups.flatMap((group) => group.items)
 
   it('puts four entries in the phone bar', () => {
-    expect(tabsFor('student', groups).map(({ name }) => name)).toEqual(['Today', 'Daily Five', 'Code', 'Squad'])
+    expect(tabsFor('student', groups).map(({ name }) => name)).toEqual(['Today', 'Companies', 'Daily Five', 'Code'])
   })
 
   it('fills the bar with the next entry when a feature is off', () => {
@@ -20,7 +20,7 @@ describe('the student menu', () => {
     settings.features.codebox = false
     const less = navigationFor('student', student, settings)
     expect(less.flatMap((group) => group.items).map(({ href }) => href)).not.toContain('/student/codebox')
-    expect(tabsFor('student', less).map(({ name }) => name)).toEqual(['Today', 'Daily Five', 'Squad', 'Exams'])
+    expect(tabsFor('student', less).map(({ name }) => name)).toEqual(['Today', 'Companies', 'Daily Five', 'Squad'])
   })
 
   it('marks one entry, the most specific', () => {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight, ClipboardList, Code2, Flame, Mic, Snowflake, Timer } from 'lucide-react'
 import { Button, Card, Loading, Mascot, Notice, PageHeader, Progress, Stat, useNotice } from '@/components/kit'
+import { buttonClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import { Question, type PracticeQuestion } from '@/components/student/Question'
@@ -44,12 +45,15 @@ export default function DailyFivePage() {
   const [index, setIndex] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [mistakes, setMistakes] = useState(0)
 
   const load = useCallback(async () => {
-    const [response, { data: progress }] = await Promise.all([
+    const [response, { data: progress }, { data: overview }] = await Promise.all([
       fetch('/api/student/daily-five', { cache: 'no-store' }).catch(() => null),
       supabase.from('daily_five_streaks').select('current_streak, longest_streak, freezes_remaining, last_completed_date').eq('user_id', session.id).maybeSingle(),
+      supabase.rpc('get_practice_overview'),
     ])
+    setMistakes((overview as unknown as { mistakes: number } | null)?.mistakes ?? 0)
     const body = await response?.json().catch(() => null)
     setStreak(progress)
     setFailed(!response?.ok)
@@ -113,7 +117,7 @@ export default function DailyFivePage() {
 
   return (
     <>
-      <PageHeader title="Daily Five" description="Five questions a day, picked for your level. It takes about five minutes.">
+      <PageHeader title="Daily Five" description="Five questions a day from different topics, picked for your level. It takes about five minutes.">
         {questions.length > 0 && <Button onClick={() => { clear(); setIndex(0) }} className="h-12 px-6">Start today’s five</Button>}
         {failed && <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>}
       </PageHeader>
@@ -136,6 +140,10 @@ export default function DailyFivePage() {
           <Stat icon={Flame} label="Current streak" value={days(missed ? 0 : current)} />
           <Stat label="Best streak" value={days(streak?.longest_streak ?? 0)} />
         </div>
+      )}
+
+      {mistakes > 0 && today?.completed && (
+        <Card title={`${mistakes} ${mistakes === 1 ? 'question' : 'questions'} to try again`} description="You got these wrong. Solving them is the fastest way to improve." actions={<Link href="/student/train/sprint?topic=mistakes" className={buttonClass()}>Try again</Link>}>{null}</Card>
       )}
 
       {review.length > 0 && (

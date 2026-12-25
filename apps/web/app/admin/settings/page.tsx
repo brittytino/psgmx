@@ -107,7 +107,9 @@ function SettingInput({ field, value, fallback, onChange }: { field: SettingFiel
     case 'textarea':
       return <Field label={field.label} hint={field.hint} className="sm:col-span-2"><textarea rows={String(value).length > 300 ? 14 : 4} value={String(value)} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} className={inputClass} /></Field>
     case 'number':
-      return <Field label={field.label} hint={field.hint}><input type="number" required min={field.min} max={field.max} value={Number.isNaN(value) ? '' : Number(value)} onChange={(event) => onChange(event.target.valueAsNumber)} className={inputClass} /></Field>
+      return <Field label={field.label} hint={field.hint}><input type="number" required min={field.min} max={field.max} step={field.step ?? 1} value={Number.isNaN(value) ? '' : Number(value)} onChange={(event) => onChange(event.target.valueAsNumber)} className={inputClass} /></Field>
+    case 'choice':
+      return <Field label={field.label} hint={field.hint}><select value={String(value)} onChange={(event) => onChange(event.target.value)} className={inputClass}>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
     case 'list':
       return <ListInput field={field} value={value as string[]} onChange={onChange} />
     case 'color':

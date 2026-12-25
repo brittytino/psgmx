@@ -30,6 +30,7 @@ export function Hills({ className = '' }: { className?: string }) {
 /** Which pose greets people on a page; the longest matching path wins. */
 const POSES: Array<[path: string, pose: Pose]> = [
   ['ai-senior', 'robot'], ['ai-insights', 'robot'], ['integrations', 'robot'],
+  ['companies', 'work'], ['resume', 'read'], ['mock-interviews', 'wave'],
   ['exams', 'checklist'], ['tasks', 'checklist'], ['assess', 'checklist'], ['attendance', 'checklist'], ['reports', 'checklist'], ['audit-log', 'checklist'],
   ['question-bank', 'checklist'], ['knowledge-brain', 'read'], ['interview-patterns', 'work'], ['codebox', 'read'], ['quest-studio', 'read'], ['tracks', 'read'],
   ['contribute', 'read'], ['fyp', 'read'], ['readiness', 'jump'], ['progress', 'jump'], ['pulse', 'jump'], ['analytics', 'jump'], ['journey', 'work'],

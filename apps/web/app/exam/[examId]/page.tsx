@@ -2,6 +2,7 @@
 
 import React, { use } from 'react'
 import Link from 'next/link'
+import { answerOrder } from '@/lib/shuffle'
 import { Button, Card, EmptyState, Loading, Mascot } from '@/components/kit'
 import { buttonClass, inputClass } from '@/components/styles'
 import { createClient } from '@/lib/supabase/client'
@@ -185,12 +186,13 @@ export default function ExamPage({ params }: { params: Promise<{ examId: string 
         <fieldset className="min-w-0 rounded-2xl border border-border-light bg-white p-5 sm:p-6">
           <legend className="float-left mb-4 w-full whitespace-pre-line text-lg font-semibold leading-7 text-text-main">{question.question_text}</legend>
           <div className="clear-both grid gap-2.5">
-            {(['A', 'B', 'C', 'D'] as const).map((letter) => {
+            {answerOrder(`${profileId}${question.id}`, [question.option_a, question.option_b, question.option_c, question.option_d]).map((position, place) => {
+              const letter = 'ABCD'[position]
               const selected = answers[question.id] === letter
               return (
                 <label key={letter} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 text-[15px] font-medium text-text-main has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${selected ? 'border-brand bg-brand-50' : 'border-border-light hover:border-brand-300'}`}>
                   <input type="radio" name={question.id} className="sr-only" checked={selected} onChange={() => setAnswers({ ...answers, [question.id]: letter })} />
-                  <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${selected ? 'bg-brand text-on-brand' : 'bg-black/[.05]'}`}>{letter}</span>
+                  <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${selected ? 'bg-brand text-on-brand' : 'bg-black/[.05]'}`}>{'ABCD'[place]}</span>
                   <span className="min-w-0 break-words">{question[`option_${letter.toLowerCase()}` as keyof Question]}</span>
                 </label>
               )
