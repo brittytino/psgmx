@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Logo from '@/components/basic/Logo'
+import { PROJECT_AUTHOR_URL, PROJECT_URL } from '@/lib/project'
 import { getSettings } from '@/lib/settings/server'
 
 /** Header and footer of the pages anyone can open. */
@@ -19,6 +20,7 @@ export default async function SitePage({ children }: { children: React.ReactNode
           <Link href="/privacy" className="hover:text-text-main">Privacy</Link>
           <Link href="/terms" className="hover:text-text-main">Terms</Link>
           {branding.support_email && <a href={`mailto:${branding.support_email}`} className="hover:text-text-main">Contact</a>}
+          <span><a href={PROJECT_URL} className="hover:text-text-main">Open source</a>, made by <a href={PROJECT_AUTHOR_URL} className="hover:text-text-main">brittytino</a></span>
         </nav>
       </footer>
     </div>

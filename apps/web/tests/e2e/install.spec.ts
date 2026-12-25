@@ -132,7 +132,7 @@ test('a student signs in, fills in the profile, and cannot open the console', as
   const problems: string[] = []
   page.on('pageerror', (error) => problems.push(`${page.url()}: ${error.message}`))
   page.on('response', (response) => { if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`) })
-  for (const path of ['', '/ai-senior', '/announcements', '/codebox', '/community-board', '/exams', '/fyp', '/inbox', '/interview-patterns', '/knowledge-brain', '/lineage', '/progress', '/readiness', '/settings', '/squads', '/train', '/train/communication']) {
+  for (const path of ['', '/ai-senior', '/announcements', '/codebox', '/community-board', '/exams', '/fyp', '/inbox', '/interview-patterns', '/knowledge-brain', '/lineage', '/progress', '/readiness', '/settings', '/squads', '/recovery-hub', '/train', '/train/sprint', '/train/communication']) {
     await page.goto(`/student${path}`, { waitUntil: 'networkidle' })
     if (new URL(page.url()).pathname !== `/student${path}`) problems.push(`/student${path} went to ${page.url()}`)
   }

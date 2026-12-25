@@ -13,9 +13,9 @@ const HIGHLIGHTS: Array<[Feature, string, string, LucideIcon]> = [
   ['mock_exams', 'Mock exams', 'Practise timed papers and see which topics need work.', ClipboardList],
   ['ai_senior', 'AI Senior', 'Ask about preparation and get answers based on what your seniors wrote.', BrainCircuit],
   ['interview_patterns', 'Interview patterns', 'Read what earlier batches were asked, round by round.', Building2],
-  ['communication', 'Communication practice', 'Record spoken answers and work on how you come across.', Mic],
+  ['communication', 'Speaking practice', 'Record spoken answers and work on how you come across.', Mic],
   ['squads', 'Squads', 'Prepare in a small group with a leader and a mentor.', Users],
-  ['lineage', 'Lineage mentors', 'Meet the seniors and alumni who held your number before you.', GraduationCap],
+  ['lineage', 'My mentor', 'Meet the seniors and alumni who held your number before you.', GraduationCap],
 ]
 
 export default async function HomePage() {
