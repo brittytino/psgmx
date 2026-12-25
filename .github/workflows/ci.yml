@@ -81,25 +81,6 @@ jobs:
       - uses: actions/checkout@v5
       - name: Migrations and access tests
         run: supabase/scripts/test-migrations.sh
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - name: Edge function types
-        working-directory: supabase/functions/send-push
-        run: deno check --no-lock index.ts
-
-  mobile:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/flutter-setup
-      - name: Analyze
-        working-directory: apps/mobile
-        run: flutter analyze --fatal-warnings --no-fatal-infos
-      - name: Test
-        working-directory: apps/mobile
-        run: flutter test
 
   ecampus:
     runs-on: ubuntu-latest

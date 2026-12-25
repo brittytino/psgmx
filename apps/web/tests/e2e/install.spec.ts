@@ -90,9 +90,6 @@ test('every admin page opens for the superadmin', async () => {
     else if (!(await rep.locator('h1').count())) problems.push(`/admin${page} has no heading`)
   }
   expect(problems).toEqual([])
-  // A page of a feature that is switched off, as the mobile app is by default.
-  await rep.goto('/admin/rollout')
-  await expect(rep).toHaveURL(/\/admin$/)
 })
 
 test('a changed name shows up everywhere', async ({ page }) => {

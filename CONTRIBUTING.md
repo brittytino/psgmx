@@ -17,7 +17,7 @@ Set `SETUP_TOKEN` to anything, `APP_ENCRYPTION_KEY` to 32 characters or more and
 `EMAIL_TRANSPORT=console` to see sign-in codes in the terminal. Then open
 <http://localhost:3000/setup>.
 
-For the other parts see [`apps/mobile`](apps/mobile/README.md),
+For the other parts see [`apps/landing`](apps/landing/README.md),
 [`supabase`](supabase/README.md) and [`services/ecampus`](services/ecampus/README.md).
 
 ## Check your change
@@ -32,6 +32,8 @@ empty one; its README explains how.
 
 ## Rules
 
+- **It must work well on a phone.** Most students only have that. Follow
+  [DESIGN.md](apps/web/DESIGN.md) and look at your page 390 pixels wide.
 - **No personal data and no college names**, also not in tests and screenshots. Use
   `example.com`, `college.example` and invented names.
 - **Nothing hard-coded that a college may want to change.** Add a setting with a neutral

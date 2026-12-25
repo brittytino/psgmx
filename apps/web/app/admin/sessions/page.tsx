@@ -21,7 +21,6 @@ interface SessionRow {
   is_locked: boolean | null
 }
 
-// The mobile app offers the same list.
 const TYPES = ['Skill Workshop', 'Mock Test', 'Workshop', 'Webinar', 'Other']
 
 export default function SessionsPage() {

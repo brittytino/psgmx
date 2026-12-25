@@ -77,6 +77,20 @@ page, birthday messages, privacy policy and terms are on the same page. The priv
 text is generated from your settings until you write your own. Have your college
 check it: the college is responsible for the data on its server.
 
+## On phones
+
+There is one app for phones and laptops. Students open your address and choose
+**Install**; the page `/install` shows the steps for Android and iPhone. Installation
+needs an HTTPS address.
+
+Everyone switches notifications on for themselves, under **Settings** in their own
+portal. They then hear about announcements, tasks and replies, and students who have
+not done their Daily Five get a reminder in the evening. iPhones allow notifications
+only after the app is on the home screen.
+
+Your logo, colour and name appear on the home screen too. **Settings > Branding** can
+also hide the orange mascot.
+
 ## When someone leaves
 
 **Members > Remove** ends their access at once. Choose whether their data is

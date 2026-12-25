@@ -2,8 +2,7 @@
 
 ```mermaid
 flowchart LR
-    browser([Browser]) --> gateway
-    phone([Mobile app]) --> gateway
+    browser([The app<br/>on phones and laptops]) --> gateway
     subgraph server [One server, Docker Compose]
         gateway[Caddy<br/>HTTPS] --> web[Website and API<br/>Next.js]
         gateway --> services[PostgREST · Auth<br/>Storage · Realtime]
@@ -12,11 +11,12 @@ flowchart LR
         scheduler[Scheduler] --> web
     end
     web -.optional.-> outside[SMTP · AI model · Piston · eCampus]
+    web -.notifications.-> browser
 ```
 
 ## The database decides who may do what
 
-Browsers and phones talk to Postgres directly through PostgREST, with the signed-in
+The app talks to Postgres directly through PostgREST, with the signed-in
 person's token. Row level security on every table is therefore the real access
 control; hidden buttons and page redirects are only convenience. All policies are in
 `supabase/migrations/…_security.sql`, and `supabase/tests` checks them for each role.
@@ -34,6 +34,8 @@ each of those routes checks the caller itself.
 | Keys of outside services | Table `org_secrets`, encrypted with `APP_ENCRYPTION_KEY`; `apps/web/lib/integrations` |
 | Sign-in | `apps/web/app/api/auth`, `apps/web/lib/auth` |
 | Running student code | `apps/web/lib/code-runner.ts`, always on a Piston server |
+| Notifications | `apps/web/lib/push.ts`, `public/sw.js`, tables `notifications` and `push_subscriptions` |
+| Look and wording | `apps/web/DESIGN.md`, `components/kit.tsx`, `app/globals.css` |
 | Recurring jobs | `apps/web/app/api/cron`, started by `deploy/scheduler.mjs` |
 
 ## Signing in
@@ -52,6 +54,9 @@ limits cannot be avoided.
 
 - **One server, no cloud account.** A department must be able to run this alone. The
   same database files also work on Supabase Cloud.
+- **One app for phones and laptops.** It is a website that installs on the home screen
+  and sends notifications. A college would otherwise have to build, sign and publish
+  its own Android and iPhone apps, and students had to learn two of everything.
 - **Settings in the database, not in code.** One build serves every college, and the
   representative needs no developer.
 - **A missing service is said openly.** Without an AI model or code runner, that

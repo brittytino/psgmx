@@ -52,7 +52,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   return rows?.[0] ? sessionUser(rows[0]) : null
 }
 
-/** The mobile app sends a bearer token, the browser a cookie. */
+/** The browser sends a cookie. Scripts can send an access token instead. */
 export async function getUserFromRequest(req: NextRequest): Promise<SessionUser | null> {
   const bearer = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
   if (!bearer) return getSessionUser()

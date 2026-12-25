@@ -1,7 +1,8 @@
 # Placement Platform
 
 An open-source platform that helps a college department prepare its students for
-placements. It is run by the students and staff themselves, on their own server.
+placements. It is run by the students and staff themselves, on their own server, and
+is one app for phones and laptops.
 
 ![The admin console](docs/images/admin.png)
 
@@ -11,6 +12,9 @@ mentors, and a preparation score that shows where the work is needed.
 
 **For the placement team:** the roster, attendance, daily tasks, announcements,
 question bank, exams and reports of every batch in one console.
+
+**On every phone:** students open the address and add it to their home screen. It then
+has its own icon and sends reminders. There is no app store and no second app.
 
 **Yours to change:** name, logo, colours, role names, features, scoring, texts and
 connected services are all edited in the browser. No code and no restart.
@@ -52,8 +56,8 @@ server or an AI model.
 
 | Path | What it is |
 | --- | --- |
-| [`apps/web`](apps/web) | The website: all portals and the admin console (Next.js) |
-| [`apps/mobile`](apps/mobile) | Optional student app for Android, iOS and the browser (Flutter) |
+| [`apps/web`](apps/web) | The app: all portals and the admin console (Next.js) |
+| [`apps/landing`](apps/landing) | The public page about the project, to host separately |
 | [`supabase`](supabase) | The database: tables, access rules, starter content (Postgres) |
 | [`services/ecampus`](services/ecampus) | Optional attendance sync with a college portal (Python) |
 | `compose.yaml`, `deploy`, `placement.sh` | The self-hosted server |
@@ -65,4 +69,9 @@ server or an AI model.
 Bug reports, ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
-[MIT licence](LICENSE).
+## Licence
+
+[MIT](LICENSE), © 2026 [brittytino](https://github.com/brittytino), who was a placement
+representative and built this for friends. You may use, change and share it freely if
+you keep the licence text. [Included work of others](docs/THIRD_PARTY.md) has its own
+licences.

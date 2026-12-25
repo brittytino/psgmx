@@ -10,7 +10,6 @@ files work on a self-hosted server, on Supabase Cloud and locally.
 | `scripts/test-migrations.sh` | Applies all migrations to an empty database and runs the tests |
 | `scripts/generate_codebox_seed.py` | Generates the CodeBox problems migration |
 | `types/database.types.ts` | TypeScript types used by the web app |
-| `functions/send-push/` | Optional edge function for phone notifications |
 | `config.toml` | Settings for local development with the Supabase CLI |
 
 ## Migrations
@@ -88,20 +87,6 @@ the live server: it takes locks while it runs.
 
 ## Edge functions
 
-**You do not need any.** A self-hosted server does not run edge functions, and all
-scheduled work is done by the web server under `/api/cron/*`.
-
-`send-push` is for colleges that publish their own mobile app with Firebase. It
-sends a phone notification for a priority announcement. Without it, people see
-announcements inside the app. On Supabase Cloud:
-
-```bash
-supabase secrets set FCM_SERVICE_ACCOUNT_JSON="$(cat service-account.json)"
-supabase functions deploy send-push
-```
-
-Projects that deployed earlier releases can delete the functions that are no
-longer used, for example `supabase functions delete sync-leetcode`: `batch-graduation`,
-`batch-lifecycle-check`, `compute-readiness-score`, `freshness-daemon`,
-`generate-embedding`, `keepalive`, `knowledge-ingest`, `knowledge-review-reminder`
-and `sync-leetcode`.
+There are none. The web server does all scheduled work, under `/api/cron/*`, and
+sends the notifications. Projects that deployed earlier releases can delete theirs,
+for example with `supabase functions delete send-push`.

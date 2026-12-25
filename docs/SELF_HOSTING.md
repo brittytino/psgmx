@@ -10,7 +10,7 @@ virtual machine from the IT department, or a rented server.
 - [Docker Engine with the Compose plugin](https://docs.docker.com/engine/install/),
   `git` and `openssl`.
 - An address for the platform. A name with HTTPS is best: phones only allow the
-  microphone (communication practice) and home screen installation over HTTPS.
+  microphone (speaking practice), notifications and installation over HTTPS.
 - A mail account that may send through SMTP. Sign-in codes are sent by email, so
   nobody can sign in without it. Ask IT for one, or use any SMTP provider.
 
@@ -94,6 +94,7 @@ Connect these under **Admin > Integrations**. The rest works without them.
 | A service does not start | `./placement.sh status`, then `./placement.sh logs SERVICE` |
 | Browser warns about the certificate | The name must point to this server and ports 80 and 443 must be reachable. See `./placement.sh logs gateway` |
 | "no space left" | `docker system prune` removes old images. It does not touch your data |
+| No notifications on a phone | It needs HTTPS and notifications switched on in **Settings**. The server must be able to reach the internet, because Google, Apple and Mozilla deliver them |
 
 Never run `docker compose down -v`: it deletes the database.
 
@@ -103,3 +104,6 @@ The parts also run on hosted services: the database on Supabase Cloud (see
 [supabase/README.md](../supabase/README.md)) and `apps/web` on any Node.js host, with
 the variables in [`apps/web/.env.example`](../apps/web/.env.example). Something must
 then call the scheduled jobs; `.github/workflows/scheduled-jobs.yml` can.
+
+The [landing page](../apps/landing/README.md) is a separate static site, for example
+for Vercel. Colleges do not need it: their own server has its own front page.

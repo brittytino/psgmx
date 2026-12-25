@@ -15,14 +15,7 @@ private_seeds/
 .env.*
 !.env.example
 !.env.*.example
-*.jks
-*.keystore
-key.properties
-google-services.json
-GoogleService-Info.plist
 service-account*.json
-.firebase/
-.firebaserc
 
 # Self-hosting state
 /volumes/
@@ -42,12 +35,6 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
-
-# Flutter
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-build/
 
 # Supabase CLI
 supabase/.temp/
