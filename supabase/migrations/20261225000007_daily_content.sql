@@ -1,19 +1,6 @@
--- ============================================================
--- PSGMX — 12_seed_daily_content.sql
--- ============================================================
--- 365 Project Tasks + 365 Apti & DSA daily items, reused verbatim from
--- the old sql/03_seed_365_project_tasks.sql and sql/04_seed_365_apti_dsa.sql
--- (their column shapes already matched the canonical schema).
---
--- Run AFTER 11_seed_question_bank.sql.
--- ============================================================
+-- One project idea and one aptitude + DSA exercise for every day of the year.
 
--- ============================================================
--- PSGMX SQL — FILE 03: Seed 365 Project Tasks
--- Run this THIRD in Supabase SQL Editor (after file 01)
--- ============================================================
-
-INSERT INTO project_task_bank (day_of_year, title, description, category, difficulty, reference_link, is_active)
+INSERT INTO public.project_task_bank (day_of_year, title, description, category, difficulty, reference_link, is_active)
 VALUES
 (1, 'Build a responsive landing page with HTML/CSS Grid', 'Create a responsive landing page using CSS Grid layout. Include a hero section, features list, and footer. Must work on mobile and desktop.', 'Web Dev', 'easy', 'https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout', TRUE),
 (2, 'Create a multi-step form with validation', 'Build a multi-step registration form with client-side validation, progress indicator, and animated transitions between steps.', 'Web Dev', 'medium', 'https://developer.mozilla.org/en-US/docs/Learn/Forms', TRUE),
@@ -387,14 +374,9 @@ ON CONFLICT (day_of_year) DO UPDATE SET
   difficulty = EXCLUDED.difficulty,
   reference_link = EXCLUDED.reference_link;
 
-SELECT COUNT(*) AS project_tasks_seeded FROM project_task_bank;
 
--- ============================================================
--- PSGMX SQL — FILE 04: Seed 365 Apti & DSA Daily Items
--- Run this FOURTH in Supabase SQL Editor (after file 01)
--- ============================================================
 
-INSERT INTO apti_dsa_daily_bank (day_of_year, dsa_title, dsa_difficulty, dsa_topic, dsa_external_link, dsa_hint, aptitude_questions, is_active)
+INSERT INTO public.apti_dsa_daily_bank (day_of_year, dsa_title, dsa_difficulty, dsa_topic, dsa_external_link, dsa_hint, aptitude_questions, is_active)
 VALUES
 (1, 'Two Sum', 'easy', 'Arrays', 'https://leetcode.com/problems/two-sum/', 'Use a hash map to store complement values as you iterate.', '[{"question": "What is the time complexity of linear search?", "options": ["O(1)", "O(log n)", "O(n)", "O(n\u00b2)"], "correct_option": 2}, {"question": "Which data structure uses LIFO?", "options": ["Queue", "Stack", "Heap", "Tree"], "correct_option": 1}, {"question": "Train moves at 60 km/h for 2 hours. Distance?", "options": ["60 km", "90 km", "120 km", "180 km"], "correct_option": 2}]', TRUE),
 (2, 'Best Time to Buy and Sell Stock', 'easy', 'Arrays', 'https://leetcode.com/problems/best-time-to-buy-and-sell-stock/', 'Track the minimum price seen so far and compute max profit at each step.', '[{"question": "Array index starts at?", "options": ["0", "1", "-1", "None"], "correct_option": 0}, {"question": "Which sorting is O(n log n) worst case?", "options": ["Bubble", "Selection", "Merge", "Insertion"], "correct_option": 2}, {"question": "A train travels 150 km in 3 hours. Speed?", "options": ["40 km/h", "45 km/h", "50 km/h", "55 km/h"], "correct_option": 2}]', TRUE),
@@ -768,11 +750,3 @@ ON CONFLICT (day_of_year) DO UPDATE SET
   dsa_external_link = EXCLUDED.dsa_external_link,
   dsa_hint = EXCLUDED.dsa_hint,
   aptitude_questions = EXCLUDED.aptitude_questions;
-
-SELECT COUNT(*) AS apti_dsa_seeded FROM apti_dsa_daily_bank;
-
-DO $$
-BEGIN
-    RAISE NOTICE '✅ 12_seed_daily_content.sql complete.';
-    RAISE NOTICE 'NEXT: run 13_seed_students_25mx.sql';
-END $$;
