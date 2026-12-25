@@ -1,4 +1,4 @@
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { appUrl } from '@/lib/env'
 import { decryptValue, encryptValue } from '@/lib/integrations/crypto'
 import { shared } from '@/lib/shared'
