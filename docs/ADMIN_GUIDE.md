@@ -81,3 +81,8 @@ check it: the college is responsible for the data on its server.
 
 **Members > Remove** ends their access at once. Choose whether their data is
 deleted too.
+
+## Requests for help
+
+Requests that students send to the department in the app are private: only they, the
+faculty and the Head of Department can read them, not representatives or coordinators.
