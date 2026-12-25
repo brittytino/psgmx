@@ -5,23 +5,38 @@
 	}
 }
 
+# Services close idle connections, the web server after 5 seconds. Caddy must let
+# go first: a form sent over a connection that was just closed fails.
+(short_idle) {
+	transport http {
+		keepalive 3s
+	}
+}
+
 # The database services, one path each.
 (services) {
 	handle_path /rest/v1/* {
-		reverse_proxy rest:3000
+		reverse_proxy rest:3000 {
+			import short_idle
+		}
 	}
 	handle_path /storage/v1/* {
-		reverse_proxy storage:5000
+		reverse_proxy storage:5000 {
+			import short_idle
+		}
 	}
 	handle_path /realtime/v1/* {
 		rewrite * /socket{uri}
 		reverse_proxy realtime:4000 {
+			import short_idle
 			# Realtime takes its tenant from the first part of the host name.
 			header_up Host realtime-dev.supabase-realtime
 		}
 	}
 	handle_path /auth/v1/* {
-		reverse_proxy auth:9999
+		reverse_proxy auth:9999 {
+			import short_idle
+		}
 	}
 }
 
@@ -46,6 +61,7 @@ http://:8000 {
 
 		import services
 		reverse_proxy web:3000 {
+			import short_idle
 			header_up X-Real-IP {client_ip}
 		}
 	}
