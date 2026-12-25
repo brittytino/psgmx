@@ -257,9 +257,9 @@ CREATE POLICY lineage_requests_student_insert ON public.lineage_requests FOR INS
 CREATE POLICY lineage_requests_student_read ON public.lineage_requests FOR SELECT TO authenticated USING (student_id = public.current_user_id());
 
 -- mentor_assignments
-CREATE POLICY mentor_assignments_manage_insert ON public.mentor_assignments FOR INSERT TO authenticated WITH CHECK (public.is_faculty_or_hod(public.current_user_id()) OR (public.user_has_permission(public.current_user_id(), 'manage_members') AND public.can_manage_batch(public.current_user_id(), batch_id)));
-CREATE POLICY mentor_assignments_manage_update ON public.mentor_assignments FOR UPDATE TO authenticated USING (public.is_faculty_or_hod(public.current_user_id()) OR (public.user_has_permission(public.current_user_id(), 'manage_members') AND public.can_manage_batch(public.current_user_id(), batch_id))) WITH CHECK (public.is_faculty_or_hod(public.current_user_id()) OR (public.user_has_permission(public.current_user_id(), 'manage_members') AND public.can_manage_batch(public.current_user_id(), batch_id)));
-CREATE POLICY mentor_assignments_managed_read ON public.mentor_assignments FOR SELECT TO authenticated USING (public.user_has_permission(public.current_user_id(), 'manage_members') AND public.can_manage_batch(public.current_user_id(), batch_id));
+CREATE POLICY mentor_assignments_manage_insert ON public.mentor_assignments FOR INSERT TO authenticated WITH CHECK (public.is_faculty_or_hod(public.current_user_id()) OR (public.user_has_permission(public.current_user_id(), 'configure_teams') AND public.can_manage_batch(public.current_user_id(), batch_id)));
+CREATE POLICY mentor_assignments_manage_update ON public.mentor_assignments FOR UPDATE TO authenticated USING (public.is_faculty_or_hod(public.current_user_id()) OR (public.user_has_permission(public.current_user_id(), 'configure_teams') AND public.can_manage_batch(public.current_user_id(), batch_id))) WITH CHECK (public.is_faculty_or_hod(public.current_user_id()) OR (public.user_has_permission(public.current_user_id(), 'configure_teams') AND public.can_manage_batch(public.current_user_id(), batch_id)));
+CREATE POLICY mentor_assignments_managed_read ON public.mentor_assignments FOR SELECT TO authenticated USING (public.user_has_permission(public.current_user_id(), 'configure_teams') AND public.can_manage_batch(public.current_user_id(), batch_id));
 CREATE POLICY mentor_assignments_participants_read ON public.mentor_assignments FOR SELECT TO authenticated USING (((student_id = public.current_user_id()) OR (mentor_id = public.current_user_id()) OR (assigned_by = public.current_user_id()) OR public.is_faculty_or_hod(public.current_user_id())));
 CREATE POLICY superadmin_all ON public.mentor_assignments TO authenticated USING (public.is_superadmin(public.current_user_id())) WITH CHECK (public.is_superadmin(public.current_user_id()));
 
@@ -507,6 +507,7 @@ DECLARE
         'get_my_access()',
         'get_my_profile()',
         'get_people(uuid[])',
+        'list_mentors()',
         'set_admin_role(uuid, text, boolean)',
         'transfer_superadmin(uuid, boolean)',
         'handover_placement_rep(text, text, text, text)',

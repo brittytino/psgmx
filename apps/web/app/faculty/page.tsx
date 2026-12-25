@@ -4,7 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Users, BookOpen, Target, ClipboardList, FileText, Calendar, ChevronRight, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar';
+import Avatar from '@/components/basic/Avatar';
 import { createClient } from '@/lib/supabase/client';
 
 import { AnimatePresence } from 'framer-motion';
@@ -138,7 +138,7 @@ export default function FacultyDashboardHome() {
       <AnimatePresence>
         {toastMessage && (
           <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 50 }} className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-rich-black text-white px-6 py-3 rounded-xl shadow-xl flex items-center gap-3">
-            <div className="w-2 h-2 rounded-full bg-electric-blue"></div>
+            <div className="w-2 h-2 rounded-full bg-sage"></div>
             <span className="text-[13px] font-bold">{toastMessage}</span>
           </motion.div>
         )}
@@ -160,7 +160,7 @@ export default function FacultyDashboardHome() {
             transition={{ delay: 0.1 }}
             className="text-[14px] text-text-muted"
           >
-            Here's what's happening in the MCA Department today.
+            Here is what is happening today.
           </motion.p>
         </div>
         <div className="flex items-center gap-3 bg-white border border-border-light rounded-2xl px-5 py-3 shadow-sm shrink-0">
@@ -176,7 +176,7 @@ export default function FacultyDashboardHome() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light flex flex-col justify-between h-[140px]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary-purple flex items-center justify-center shadow-md shadow-primary-purple/10">
+            <div className="w-10 h-10 rounded-full bg-brand flex items-center justify-center shadow-md shadow-brand/10">
               <Users className="w-5 h-5 text-white" />
             </div>
             <p className="text-[12px] font-bold text-text-muted">Mentored Students</p>
@@ -186,7 +186,7 @@ export default function FacultyDashboardHome() {
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light flex flex-col justify-between h-[140px]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary-purple flex items-center justify-center shadow-md shadow-[#06B6D4]/20">
+            <div className="w-10 h-10 rounded-full bg-brand flex items-center justify-center shadow-md shadow-[#06B6D4]/20">
               <BookOpen className="w-5 h-5 text-white" />
             </div>
             <p className="text-[12px] font-bold text-text-muted">Knowledge Approvals</p>
@@ -196,7 +196,7 @@ export default function FacultyDashboardHome() {
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light flex flex-col justify-between h-[140px]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-deep-violet flex items-center justify-center shadow-md shadow-[#F43F5E]/20">
+            <div className="w-10 h-10 rounded-full bg-brand-strong flex items-center justify-center shadow-md shadow-[#F43F5E]/20">
               <Target className="w-5 h-5 text-white" />
             </div>
             <p className="text-[12px] font-bold text-text-muted">AI Queries This Week</p>
@@ -206,14 +206,14 @@ export default function FacultyDashboardHome() {
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light flex flex-col justify-between h-[140px]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-illus-gold flex items-center justify-center shadow-md shadow-[#F59E0B]/20">
+            <div className="w-10 h-10 rounded-full bg-gold flex items-center justify-center shadow-md shadow-[#F59E0B]/20">
               <ClipboardList className="w-5 h-5 text-white" />
             </div>
             <p className="text-[12px] font-bold text-text-muted">Pending FYP Reviews</p>
           </div>
           <div className="mt-auto">
             <h3 className="text-[32px] font-black text-text-main leading-none mb-1">{pendingFypReviews}</h3>
-            <Link href="/faculty/fyp-repository" className="text-[11px] font-bold text-primary-purple hover:underline">View all</Link>
+            <Link href="/faculty/fyp-repository" className="text-[11px] font-bold text-brand hover:underline">View all</Link>
           </div>
         </motion.div>
       </div>
@@ -223,10 +223,10 @@ export default function FacultyDashboardHome() {
         <div className="lg:col-span-3 bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col">
           <div className="p-6 border-b border-[#F8F9FC] flex justify-between items-center">
             <div className="flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-primary-purple" />
+              <BookOpen className="w-5 h-5 text-brand" />
               <h3 className="text-[16px] font-bold text-text-main">Knowledge Brain – Review Queue</h3>
             </div>
-            <span className="text-[13px] font-bold text-primary-purple">{reviewQueue.length} Pending</span>
+            <span className="text-[13px] font-bold text-brand">{reviewQueue.length} Pending</span>
           </div>
           <div className="p-6 flex-1 flex flex-col gap-4">
             <AnimatePresence>
@@ -246,7 +246,7 @@ export default function FacultyDashboardHome() {
                   >
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-[12px] bg-white/40 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0">
-                        <FileText className="w-5 h-5 text-primary-purple" />
+                        <FileText className="w-5 h-5 text-brand" />
                       </div>
                       <div>
                         <h4 className="text-[14px] font-bold text-text-main mb-0.5">{item.title}</h4>
@@ -256,14 +256,14 @@ export default function FacultyDashboardHome() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <button onClick={() => handleReviewAction(item.id, 'Approve')} className="px-5 py-2.5 bg-primary-purple text-white rounded-[10px] text-[13px] font-bold hover:bg-[#5B21B6] transition-colors shadow-sm">Approve</button>
+                      <button onClick={() => handleReviewAction(item.id, 'Approve')} className="px-5 py-2.5 bg-brand text-white rounded-[10px] text-[13px] font-bold hover:bg-[#5B21B6] transition-colors shadow-sm">Approve</button>
                       <button onClick={() => handleReviewAction(item.id, 'Reject')} className="px-5 py-2.5 bg-white border border-border-light text-text-muted rounded-[10px] text-[13px] font-bold hover:bg-page-bg hover:text-text-main transition-colors shadow-sm">Reject</button>
                     </div>
                   </motion.div>
                 ))
               )}
             </AnimatePresence>
-            <Link href="/faculty/knowledge-brain" className="mt-2 w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-primary-purple rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors">
+            <Link href="/faculty/knowledge-brain" className="mt-2 w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors">
               View All Pending Articles <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -277,10 +277,10 @@ export default function FacultyDashboardHome() {
         <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
           <div className="flex justify-between items-center mb-8">
             <div className="flex items-center gap-2">
-              <ClipboardList className="w-5 h-5 text-primary-purple" />
+              <ClipboardList className="w-5 h-5 text-brand" />
               <h3 className="text-[16px] font-bold text-text-main">FYP Overview</h3>
             </div>
-            <Link href="/faculty/fyp-repository" className="text-[12px] font-bold text-primary-purple flex items-center gap-1">View All <ArrowRight className="w-3.5 h-3.5" /></Link>
+            <Link href="/faculty/fyp-repository" className="text-[12px] font-bold text-brand flex items-center gap-1">View All <ArrowRight className="w-3.5 h-3.5" /></Link>
           </div>
 
           {fypTotal === 0 ? (
@@ -290,9 +290,9 @@ export default function FacultyDashboardHome() {
               <div className="relative w-32 h-32 shrink-0">
                 <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
                   <circle cx="18" cy="18" r="16" fill="none" className="stroke-[#F1F5F9]" strokeWidth="4"></circle>
-                  <circle cx="18" cy="18" r="16" fill="none" className="stroke-primary-purple" strokeWidth="4" strokeDasharray={`${pct(fypCounts.in_progress)} 100`} strokeDashoffset="0"></circle>
-                  <circle cx="18" cy="18" r="16" fill="none" className="stroke-illus-gold" strokeWidth="4" strokeDasharray={`${pct(fypCounts.proposal)} 100`} strokeDashoffset={`-${pct(fypCounts.in_progress)}`}></circle>
-                  <circle cx="18" cy="18" r="16" fill="none" className="stroke-electric-blue" strokeWidth="4" strokeDasharray={`${pct(fypCounts.completed)} 100`} strokeDashoffset={`-${pct(fypCounts.in_progress) + pct(fypCounts.proposal)}`}></circle>
+                  <circle cx="18" cy="18" r="16" fill="none" className="stroke-brand" strokeWidth="4" strokeDasharray={`${pct(fypCounts.in_progress)} 100`} strokeDashoffset="0"></circle>
+                  <circle cx="18" cy="18" r="16" fill="none" className="stroke-gold" strokeWidth="4" strokeDasharray={`${pct(fypCounts.proposal)} 100`} strokeDashoffset={`-${pct(fypCounts.in_progress)}`}></circle>
+                  <circle cx="18" cy="18" r="16" fill="none" className="stroke-sage" strokeWidth="4" strokeDasharray={`${pct(fypCounts.completed)} 100`} strokeDashoffset={`-${pct(fypCounts.in_progress) + pct(fypCounts.proposal)}`}></circle>
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-[22px] font-black text-text-main leading-none">{fypTotal}</span>
@@ -302,15 +302,15 @@ export default function FacultyDashboardHome() {
 
               <div className="flex-1 space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-primary-purple"></div><span className="text-[13px] font-bold text-text-main">In Progress</span></div>
+                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-brand"></div><span className="text-[13px] font-bold text-text-main">In Progress</span></div>
                   <div className="text-[13px] text-text-muted font-semibold">{fypCounts.in_progress} ({pct(fypCounts.in_progress)}%)</div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-illus-gold"></div><span className="text-[13px] font-bold text-text-main">Proposal</span></div>
+                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-gold"></div><span className="text-[13px] font-bold text-text-main">Proposal</span></div>
                   <div className="text-[13px] text-text-muted font-semibold">{fypCounts.proposal} ({pct(fypCounts.proposal)}%)</div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-electric-blue"></div><span className="text-[13px] font-bold text-text-main">Completed</span></div>
+                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-sage"></div><span className="text-[13px] font-bold text-text-main">Completed</span></div>
                   <div className="text-[13px] text-text-muted font-semibold">{fypCounts.completed} ({pct(fypCounts.completed)}%)</div>
                 </div>
               </div>
@@ -321,7 +321,7 @@ export default function FacultyDashboardHome() {
         {/* Recent Mentorship Activities */}
         <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6 flex flex-col">
           <div className="flex items-center gap-2 mb-6">
-            <Users className="w-5 h-5 text-primary-purple" />
+            <Users className="w-5 h-5 text-brand" />
             <h3 className="text-[16px] font-bold text-text-main">Recent Mentorship Activities</h3>
           </div>
 
@@ -331,7 +331,7 @@ export default function FacultyDashboardHome() {
             )}
             {mentorshipActivity.map((item) => (
               <div key={item.id} className="flex items-start gap-3">
-                <InitialsAvatar name={item.action} size={32} className="border-2 border-white shadow-sm" />
+                <Avatar name={item.action} size={32} className="border-2 border-white shadow-sm" />
                 <div>
                   <p className="text-[13px] font-bold text-text-main leading-snug">{item.action}</p>
                   <p className="text-[11px] font-semibold text-text-muted mt-0.5">{item.time}</p>
@@ -340,7 +340,7 @@ export default function FacultyDashboardHome() {
             ))}
           </div>
 
-          <Link href="/faculty/mentorship" className="mt-4 w-full py-3.5 bg-page-bg text-primary-purple rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors">
+          <Link href="/faculty/mentorship" className="mt-4 w-full py-3.5 bg-page-bg text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors">
             View All Activities <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -349,7 +349,7 @@ export default function FacultyDashboardHome() {
         <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6 flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-deep-violet" />
+              <Users className="w-5 h-5 text-brand-strong" />
               <h3 className="text-[16px] font-bold text-text-main">AI Senior – Top Queries</h3>
             </div>
             <span className="text-[11px] font-bold text-text-muted border border-border-light px-2 py-1 rounded-lg">This Week</span>
@@ -359,7 +359,7 @@ export default function FacultyDashboardHome() {
             {topQueries.length === 0 && <p className="text-[13px] text-text-muted">No AI Senior queries logged this week.</p>}
             {topQueries.map((item, i) => (
               <div key={item.title} className="flex items-start gap-3">
-                <div className="w-7 h-7 rounded-full bg-page-bg text-primary-purple text-[12px] font-black flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-full bg-page-bg text-brand text-[12px] font-black flex items-center justify-center shrink-0">
                   {i + 1}
                 </div>
                 <div>
@@ -371,7 +371,7 @@ export default function FacultyDashboardHome() {
           </div>
 
           <div className="mt-auto pt-4 flex justify-center">
-            <Link href="/faculty/ai-insights" className="text-[13px] font-bold text-primary-purple hover:underline flex items-center gap-1.5">
+            <Link href="/faculty/ai-insights" className="text-[13px] font-bold text-brand hover:underline flex items-center gap-1.5">
               View All Insights <ChevronRight className="w-4 h-4" />
             </Link>
           </div>

@@ -5,7 +5,7 @@ export function logEvent(level: LogLevel, event: string, fields: Record<string, 
     timestamp: new Date().toISOString(),
     level,
     event,
-    service: 'psgmx-web',
+    service: 'placement-web',
     ...fields,
   })
   if (level === 'error') console.error(entry)

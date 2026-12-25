@@ -85,7 +85,7 @@ export default function StudentRecoveryHubPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     );
   }
@@ -94,11 +94,11 @@ export default function StudentRecoveryHubPage() {
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-bold text-primary-purple uppercase tracking-wider block">
-            Mentorship & Academic Support · PRD Chapter 7.4
+          <span className="text-xs font-bold text-brand uppercase tracking-wider block">
+            Mentorship & Academic Support
           </span>
           <h1 className="text-2xl font-black text-text-main mt-1 flex items-center gap-2">
-            <HeartHandshake className="w-6 h-6 text-primary-purple" />
+            <HeartHandshake className="w-6 h-6 text-brand" />
             Support & Recovery Hub
           </h1>
           <p className="text-sm text-text-muted">
@@ -108,7 +108,7 @@ export default function StudentRecoveryHubPage() {
 
         <button
           onClick={() => setShowRequestModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-purple hover:bg-deep-violet text-white text-sm font-bold rounded-xl transition-colors shadow-sm self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-strong text-white text-sm font-bold rounded-xl transition-colors shadow-sm self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" /> Request Mentorship Support
         </button>
@@ -140,7 +140,7 @@ export default function StudentRecoveryHubPage() {
         <div className="bg-white border border-border-light rounded-2xl p-5 shadow-sm">
           <span className="text-xs font-bold text-text-muted uppercase">Privacy Guarantee</span>
           <p className="text-base font-bold text-text-main mt-2 flex items-center gap-1.5">
-            <ShieldCheck className="w-5 h-5 text-primary-purple" /> Faculty-Student Private
+            <ShieldCheck className="w-5 h-5 text-brand" /> Faculty-Student Private
           </p>
           <p className="text-xs text-text-muted mt-1">Never shared with batch peers or external drives</p>
         </div>
@@ -169,7 +169,7 @@ export default function StudentRecoveryHubPage() {
                         c.status === 'resolved' || c.status === 'closed'
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : c.status === 'active'
-                          ? 'bg-primary-purple/10 text-primary-purple border border-primary-purple/20'
+                          ? 'bg-brand/10 text-brand border border-brand/20'
                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                       }`}>
                         {c.status.replace('_', ' ')}
@@ -183,7 +183,7 @@ export default function StudentRecoveryHubPage() {
 
                   {c.review_at && (
                     <div className="flex items-center gap-1.5 text-xs text-text-muted">
-                      <Calendar className="w-4 h-4 text-primary-purple" />
+                      <Calendar className="w-4 h-4 text-brand" />
                       <span>Review: {new Date(c.review_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     </div>
                   )}
@@ -196,7 +196,7 @@ export default function StudentRecoveryHubPage() {
                 {c.goal && (
                   <div className="bg-page-bg p-4 rounded-xl border border-border-light">
                     <span className="text-xs font-bold text-text-main flex items-center gap-1.5 mb-1">
-                      <Target className="w-4 h-4 text-primary-purple" /> Support Goal
+                      <Target className="w-4 h-4 text-brand" /> Support Goal
                     </span>
                     <p className="text-xs text-text-muted">{c.goal}</p>
                   </div>
@@ -231,7 +231,7 @@ export default function StudentRecoveryHubPage() {
                 <select
                   value={requestType}
                   onChange={(e) => setRequestType(e.target.value as CaseType)}
-                  className="w-full text-sm border border-border-light rounded-xl p-3 bg-page-bg focus:outline-none focus:border-primary-purple"
+                  className="w-full text-sm border border-border-light rounded-xl p-3 bg-page-bg focus:outline-none focus:border-brand"
                 >
                   <option value="assessment_support">Assessment & Test Preparation</option>
                   <option value="evidence_gap">Core CS & DSA Concept Gap</option>
@@ -248,7 +248,7 @@ export default function StudentRecoveryHubPage() {
                   value={requestTitle}
                   onChange={(e) => setRequestTitle(e.target.value)}
                   required
-                  className="w-full text-sm border border-border-light rounded-xl p-3 bg-page-bg focus:outline-none focus:border-primary-purple"
+                  className="w-full text-sm border border-border-light rounded-xl p-3 bg-page-bg focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -260,7 +260,7 @@ export default function StudentRecoveryHubPage() {
                   value={requestContext}
                   onChange={(e) => setRequestContext(e.target.value)}
                   required
-                  className="w-full text-sm border border-border-light rounded-xl p-3 bg-page-bg focus:outline-none focus:border-primary-purple"
+                  className="w-full text-sm border border-border-light rounded-xl p-3 bg-page-bg focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -275,7 +275,7 @@ export default function StudentRecoveryHubPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-primary-purple hover:bg-deep-violet text-white text-sm font-bold rounded-xl transition-colors shadow-sm disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand hover:bg-brand-strong text-white text-sm font-bold rounded-xl transition-colors shadow-sm disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Submit Request'}
                 </button>

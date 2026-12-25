@@ -226,17 +226,17 @@ export function StudentHeaderSearch() {
   const getIcon = (type: SearchResultItem['type']) => {
     switch (type) {
       case 'article':
-        return <BookOpen className="w-3.5 h-3.5 text-primary-purple" />
+        return <BookOpen className="w-3.5 h-3.5 text-brand" />
       case 'quest':
         return <Code2 className="w-3.5 h-3.5 text-emerald-600" />
       case 'exam':
-        return <ClipboardList className="w-3.5 h-3.5 text-electric-blue" />
+        return <ClipboardList className="w-3.5 h-3.5 text-sage" />
       case 'pattern':
-        return <Building2 className="w-3.5 h-3.5 text-illus-gold" />
+        return <Building2 className="w-3.5 h-3.5 text-gold" />
       case 'announcement':
         return <Megaphone className="w-3.5 h-3.5 text-amber-600" />
       default:
-        return <Zap className="w-3.5 h-3.5 text-primary-purple" />
+        return <Zap className="w-3.5 h-3.5 text-brand" />
     }
   }
 
@@ -246,7 +246,7 @@ export function StudentHeaderSearch() {
         onSubmit={handleSubmit}
         className={`flex items-center bg-white border rounded-full h-11 px-4 shadow-sm transition-all ${
           isOpen
-            ? 'border-primary-purple ring-2 ring-primary-purple/20'
+            ? 'border-brand ring-2 ring-brand/20'
             : 'border-border-light hover:border-border-light/80'
         }`}
       >
@@ -265,7 +265,7 @@ export function StudentHeaderSearch() {
           className="bg-transparent border-none outline-none text-[13px] text-text-main placeholder-text-muted w-full font-medium"
         />
 
-        {loading && <Loader2 className="w-3.5 h-3.5 text-primary-purple animate-spin ml-2 shrink-0" />}
+        {loading && <Loader2 className="w-3.5 h-3.5 text-brand animate-spin ml-2 shrink-0" />}
 
         {query && !loading && (
           <button
@@ -316,7 +316,7 @@ export function StudentHeaderSearch() {
                           setIsOpen(false)
                           router.push(`/student/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
                         }}
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary-purple hover:underline"
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
                       >
                         Search Knowledge Brain anyway <ArrowRight className="w-3 h-3" />
                       </button>
@@ -333,7 +333,7 @@ export function StudentHeaderSearch() {
                         onMouseEnter={() => setSelectedIndex(idx)}
                         className={`flex items-center gap-3 p-2.5 rounded-xl transition-colors group ${
                           isSelected
-                            ? 'bg-primary-purple/10 border border-primary-purple/20'
+                            ? 'bg-brand/10 border border-brand/20'
                             : 'hover:bg-page-bg'
                         }`}
                       >
@@ -344,14 +344,14 @@ export function StudentHeaderSearch() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className={`text-xs font-bold truncate transition-colors ${
-                            isSelected ? 'text-primary-purple' : 'text-text-main group-hover:text-primary-purple'
+                            isSelected ? 'text-brand' : 'text-text-main group-hover:text-brand'
                           }`}>
                             {item.title}
                           </p>
                           <p className="text-[10px] font-medium text-text-muted truncate mt-0.5">{item.subtitle}</p>
                         </div>
                         <ArrowRight className={`w-3.5 h-3.5 text-text-muted transition-all shrink-0 ${
-                          isSelected ? 'opacity-100 translate-x-0.5 text-primary-purple' : 'opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5'
+                          isSelected ? 'opacity-100 translate-x-0.5 text-brand' : 'opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5'
                         }`} />
                       </Link>
                     )
@@ -365,7 +365,7 @@ export function StudentHeaderSearch() {
                       setIsOpen(false)
                       router.push(`/student/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
                     }}
-                    className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-primary-purple/10 text-primary-purple text-xs font-bold hover:bg-primary-purple hover:text-white transition-colors"
+                    className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-brand/10 text-brand text-xs font-bold hover:bg-brand hover:text-white transition-colors"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     Search Knowledge Brain for &ldquo;{query}&rdquo;
@@ -390,9 +390,9 @@ export function StudentHeaderSearch() {
                       key={nav.label}
                       href={nav.href}
                       onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-2.5 p-2 rounded-xl text-xs font-semibold text-text-main hover:bg-page-bg hover:text-primary-purple transition-colors"
+                      className="flex items-center gap-2.5 p-2 rounded-xl text-xs font-semibold text-text-main hover:bg-page-bg hover:text-brand transition-colors"
                     >
-                      <nav.icon className="w-4 h-4 text-primary-purple" />
+                      <nav.icon className="w-4 h-4 text-brand" />
                       <span>{nav.label}</span>
                     </Link>
                   ))}

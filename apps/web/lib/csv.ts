@@ -36,3 +36,22 @@ export function parseCsv(text: string): Array<Record<string, string>> {
     headers.map((header, index) => [header, values[index] ?? '']),
   ))
 }
+
+/** Quotes every cell, and defuses text that a spreadsheet would run as a formula. */
+export function toCsv(rows: Array<Array<string | number | null | undefined>>): string {
+  return rows.map((row) => row.map((cell) => {
+    const text = cell === null || cell === undefined ? '' : String(cell)
+    const safe = typeof cell === 'string' && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+    return `"${safe.replaceAll('"', '""')}"`
+  }).join(',')).join('\r\n')
+}
+
+export function downloadCsv(filename: string, rows: Array<Array<string | number | null | undefined>>) {
+  // The byte order mark makes Excel read the file as UTF-8.
+  const url = URL.createObjectURL(new Blob(['\uFEFF', toCsv(rows)], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

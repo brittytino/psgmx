@@ -4,10 +4,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { BrainCircuit, Send, ChevronRight, BookOpen, Cpu, Award, Building2, MessageSquare, Sparkles, X, Bot } from 'lucide-react';
+import { BrainCircuit, Send, ChevronRight, BookOpen, Award, Building2, MessageSquare, Sparkles, X, Bot } from 'lucide-react';
 
 const suggestedQuestions = [
-  'Which companies usually visit MCA for placements?',
+  'Which companies did earlier batches interview with?',
   "What is Zoho's typical interview process?",
   'How do I improve my readiness score quickly?',
   'What DSA topics appear most in TCS Digital tests?',
@@ -15,14 +15,12 @@ const suggestedQuestions = [
   'What makes a strong FYP project for placements?',
 ];
 
-const topicFilters = ['All', 'DSA', 'Aptitude', 'Company-Specific', 'FYP', 'General'];
-
 type Message = { role: 'user' | 'ai'; content: string; sources?: string[] };
 type KnowledgeStats = { articles: number; interview_patterns: number; alumni_contributors: number };
 
 const WELCOME: Message = {
   role: 'ai',
-  content: "Hi, I'm **AI Senior**. I use your current preparation evidence and approved Knowledge Brain material.\n\nAsk me what to practice next, or ask about historical interview patterns at PSG Tech! Official drive announcements stay synchronized in NEO PAT.",
+  content: "Hi, I'm **AI Senior**. I use your current preparation evidence and approved Knowledge Brain material.\n\nAsk me what to practise next, or what earlier batches were asked in interviews. I know nothing about current drives; your placement office does.",
   sources: [],
 };
 
@@ -32,7 +30,7 @@ export default function AISeniorPage() {
   const [stats, setStats] = useState<KnowledgeStats>({ articles: 0, interview_patterns: 0, alumni_contributors: 0 });
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTopic, setActiveTopic] = useState('All');
+  const [available, setAvailable] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,11 +38,12 @@ export default function AISeniorPage() {
   }, [messages]);
 
   useEffect(() => {
-    const stored = window.sessionStorage.getItem('psgmx_ai_conversation');
+    const stored = window.sessionStorage.getItem('ai_conversation');
     const url = stored ? `/api/ai-senior?conversation_id=${encodeURIComponent(stored)}` : '/api/ai-senior';
     fetch(url).then(async (response) => {
       if (!response.ok) throw new Error('History unavailable');
       const data = await response.json();
+      setAvailable(data.available !== false);
       setStats(data.knowledge_stats || { articles: 0, interview_patterns: 0, alumni_contributors: 0 });
       if (data.conversation_id) {
         setConversationId(data.conversation_id);
@@ -69,7 +68,7 @@ export default function AISeniorPage() {
       if (!res.ok) throw new Error(data.error || 'The AI Senior could not answer right now.');
       if (data.conversation_id) {
         setConversationId(data.conversation_id);
-        window.sessionStorage.setItem('psgmx_ai_conversation', data.conversation_id);
+        window.sessionStorage.setItem('ai_conversation', data.conversation_id);
       }
       setMessages(prev => [...prev, { role: 'ai', content: data.answer, sources: data.sources || [] }]);
     } catch (error) {
@@ -80,7 +79,7 @@ export default function AISeniorPage() {
   };
 
   const clearChat = () => {
-    window.sessionStorage.removeItem('psgmx_ai_conversation');
+    window.sessionStorage.removeItem('ai_conversation');
     setConversationId(null);
     setMessages([WELCOME]);
   };
@@ -97,12 +96,12 @@ export default function AISeniorPage() {
           <div>
             <h1 className="text-xl font-black text-[#1A1A1A] tracking-tight flex items-center gap-2">
               AI Senior
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-[#FF6B4A]/10 text-[#FF6B4A] px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold uppercase tracking-wider bg-brand/10 text-brand px-2 py-0.5 rounded-full">
                 Placement Mentor
               </span>
             </h1>
             <p className="text-[12px] font-medium text-[#706E6B]">
-              Grounded in real placement experience from MCA Department alumni.
+              Answers from what your seniors wrote down.
             </p>
           </div>
         </div>
@@ -137,8 +136,8 @@ export default function AISeniorPage() {
                   <div className={`max-w-[82%] ${msg.role === 'user' ? 'order-first' : ''}`}>
                     <div className={`px-5 py-4 rounded-2xl text-[14px] leading-relaxed shadow-2xs ${
                       msg.role === 'user'
-                        ? 'bg-[#FF6B4A] text-white rounded-tr-xs font-semibold'
-                        : 'bg-[#FBF6EE] text-[#1A1A1A] rounded-tl-xs border-l-4 border-[#FF6B4A] border-t border-r border-b border-[#EFE9E0]'
+                        ? 'bg-brand text-white rounded-tr-xs font-semibold'
+                        : 'bg-[#FBF6EE] text-[#1A1A1A] rounded-tl-xs border-l-4 border-brand border-t border-r border-b border-[#EFE9E0]'
                     }`}>
                       {msg.role === 'user' ? (
                         <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -184,11 +183,11 @@ export default function AISeniorPage() {
                 <div className="w-8 h-8 rounded-full bg-[#FAF5EE] border border-[#EAE3D6] flex items-center justify-center shrink-0 shadow-2xs p-1">
                   <img src="/logo.png" alt="AI Senior" className="w-full h-full object-contain animate-pulse" />
                 </div>
-                <div className="px-5 py-4 bg-[#FBF6EE] rounded-2xl rounded-tl-xs border-l-4 border-[#FF6B4A] border-t border-r border-b border-[#EFE9E0] shadow-2xs">
+                <div className="px-5 py-4 bg-[#FBF6EE] rounded-2xl rounded-tl-xs border-l-4 border-brand border-t border-r border-b border-[#EFE9E0] shadow-2xs">
                   <div className="flex gap-1.5 items-center">
-                    <div className="w-2 h-2 bg-[#FF6B4A] rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <div className="w-2 h-2 bg-[#FF6B4A] rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <div className="w-2 h-2 bg-[#FF6B4A] rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <div className="w-2 h-2 bg-brand rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <div className="w-2 h-2 bg-brand rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <div className="w-2 h-2 bg-brand rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                     <span className="text-[12px] font-medium text-[#706E6B] ml-2">Searching the Knowledge Brain...</span>
                   </div>
                 </div>
@@ -196,6 +195,8 @@ export default function AISeniorPage() {
             )}
             <div ref={bottomRef} />
           </div>
+
+          {!available && <p role="status" className="border-t border-amber-200 bg-amber-50 px-5 py-3 text-[13px] text-amber-900">AI Senior is not set up here yet. Your placement team can connect an AI model.</p>}
 
           {/* Input Bar */}
           <div className="p-4 border-t border-[#EFE9E0] bg-[#FAF6F0]/50">
@@ -206,12 +207,12 @@ export default function AISeniorPage() {
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
                 placeholder="Ask the AI Senior anything about placements, companies, or preparation..."
                 rows={2}
-                className="flex-1 bg-white border border-[#EFE9E0] focus:border-[#FF6B4A] rounded-xl px-4 py-3 text-[13.5px] text-[#1A1A1A] placeholder-[#8C877E] outline-none transition-colors resize-none shadow-2xs"
+                className="flex-1 bg-white border border-[#EFE9E0] focus:border-brand rounded-xl px-4 py-3 text-[13.5px] text-[#1A1A1A] placeholder-[#8C877E] outline-none transition-colors resize-none shadow-2xs"
               />
               <button
                 onClick={() => sendMessage()}
-                disabled={isLoading || !input.trim()}
-                className="p-3.5 bg-[#FF6B4A] hover:bg-[#E4572E] disabled:opacity-40 text-white rounded-xl transition-all shrink-0 cursor-pointer shadow-xs disabled:cursor-not-allowed"
+                disabled={!available || isLoading || !input.trim()}
+                className="p-3.5 bg-brand hover:bg-brand-strong disabled:opacity-40 text-white rounded-xl transition-all shrink-0 cursor-pointer shadow-xs disabled:cursor-not-allowed"
               >
                 <Send className="w-4 h-4" />
               </button>
@@ -225,39 +226,18 @@ export default function AISeniorPage() {
           {/* Suggested Questions */}
           <div className="bg-white rounded-[22px] border border-[#EFE9E0] shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-5">
             <h3 className="text-[13px] font-black uppercase tracking-wider text-[#1A1A1A] mb-3.5 flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[#FF6B4A]" /> Suggested Questions
+              <MessageSquare className="w-4 h-4 text-brand" /> Suggested Questions
             </h3>
             <div className="space-y-2">
               {suggestedQuestions.map((q, i) => (
                 <button
                   key={i}
                   onClick={() => sendMessage(q)}
+                  disabled={!available || isLoading}
                   className="w-full text-left px-3.5 py-3 bg-[#FAF6F0] hover:bg-[#F5EFE6] border border-[#F0EAE0] hover:border-[#E5DDD0] rounded-xl text-[12.5px] font-semibold text-[#1A1A1A] transition-all flex items-center gap-2.5 group cursor-pointer shadow-2xs"
                 >
-                  <ChevronRight className="w-3.5 h-3.5 text-[#FF6B4A] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  <ChevronRight className="w-3.5 h-3.5 text-brand shrink-0 group-hover:translate-x-0.5 transition-transform" />
                   <span className="leading-snug">{q}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Topic Filters */}
-          <div className="bg-white rounded-[22px] border border-[#EFE9E0] shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-5">
-            <h3 className="text-[13px] font-black uppercase tracking-wider text-[#1A1A1A] mb-3 flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-[#FF6B4A]" /> Filter by Topic
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {topicFilters.map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setActiveTopic(t)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
-                    activeTopic === t
-                      ? 'bg-[#FF6B4A] text-white shadow-xs'
-                      : 'bg-[#FAF6F0] border border-[#EFE9E0] text-[#706E6B] hover:text-[#1A1A1A] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  {t}
                 </button>
               ))}
             </div>
@@ -266,7 +246,7 @@ export default function AISeniorPage() {
           {/* Knowledge Brain Stats */}
           <div className="bg-white rounded-[22px] border border-[#EFE9E0] shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-5">
             <h3 className="text-[13px] font-black uppercase tracking-wider text-[#1A1A1A] mb-3.5 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#FF6B4A]" /> Knowledge Brain
+              <BookOpen className="w-4 h-4 text-brand" /> Knowledge Brain
             </h3>
             <div className="space-y-2.5">
               {[
@@ -276,7 +256,7 @@ export default function AISeniorPage() {
               ].map((stat, i) => (
                 <div key={i} className="flex items-center justify-between p-3 bg-[#FAF6F0] border border-[#EFE9E0] rounded-xl shadow-2xs">
                   <div className="flex items-center gap-2.5">
-                    <stat.icon className="w-4 h-4 text-[#FF6B4A]" />
+                    <stat.icon className="w-4 h-4 text-brand" />
                     <span className="text-[12px] font-semibold text-[#706E6B]">{stat.label}</span>
                   </div>
                   <span className="text-[14px] font-black text-[#1A1A1A]">{stat.value}</span>

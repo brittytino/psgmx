@@ -1,32 +1,21 @@
-import { createClient } from '@/lib/supabase/server';
-import FacultyManagementClient from './FacultyManagementClient';
+import type { Metadata } from 'next'
+import { Card, EmptyState, PageHeader } from '@/components/admin/ui'
+import { getSettings } from '@/lib/settings/server'
+import { createClient } from '@/lib/supabase/server'
 
-export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Faculty' }
 
-export default async function FacultyManagementPage() {
-  const supabase = await createClient();
-
-  const { data: facultyDocs } = await supabase
-    .from('users')
-    .select('id, email, name, role_label, created_at')
-    .in('role_label', ['Faculty', 'HOD'])
-    .order('created_at', { ascending: false });
-
-  const faculties = (facultyDocs || []).map((doc) => ({
-    id: doc.id,
-    name: doc.name,
-    email: doc.email,
-    roleLabel: doc.role_label,
-    createdAt: doc.created_at,
-  }));
-
+export default async function FacultyListPage() {
+  const supabase = await createClient()
+  const [{ labels }, { data }] = await Promise.all([getSettings(), supabase.from('users').select('id, name, email, role_label').in('role_label', ['Faculty', 'HOD']).order('name')])
   return (
-    <div className="max-w-[1400px] mx-auto space-y-8 pb-8">
-      <div>
-        <h1 className="text-[26px] font-bold text-text-main tracking-tight mb-1">Faculty Management</h1>
-        <p className="text-[14px] text-text-muted">View faculty accounts. HOD-only — new accounts are created via Supabase Auth invites.</p>
-      </div>
-      <FacultyManagementClient initialFaculties={faculties} />
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader title={labels.faculty} description={`Everyone who has signed in. The ${labels.superadmin} adds and removes staff under Members.`} />
+      {!data?.length ? <EmptyState>Nobody has signed in yet.</EmptyState> : (
+        <Card className="!p-0"><ul className="divide-y divide-border-light">{data.map((person) => (
+          <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 text-sm"><span className="min-w-0"><strong className="block">{person.name}</strong><span className="text-text-muted">{person.email}</span></span><span className="font-semibold text-text-muted">{person.role_label === 'HOD' ? labels.hod : labels.faculty}</span></li>
+        ))}</ul></Card>
+      )}
     </div>
-  );
+  )
 }

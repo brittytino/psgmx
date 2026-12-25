@@ -1,222 +1,85 @@
 'use client'
 
-import React, { Suspense } from 'react'
-import { ArrowRight, Loader2, Mail, ShieldAlert } from 'lucide-react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import React, { useState } from 'react'
 import Link from 'next/link'
-import { useUI } from '@/components/providers/ui-provider'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Button, Field, inputClass } from '@/components/admin/ui'
+import Logo from '@/components/basic/Logo'
+import { useSettings } from '@/components/providers/settings-provider'
 
-function LoginForm() {
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  const redirectTo = searchParams.get('redirect')
-  const { showToast } = useUI()
-  const [mode, setMode] = React.useState<'student' | 'staff'>('student')
-  const [email, setEmail] = React.useState('')
-  const [otp, setOtp] = React.useState('')
-  const [otpSent, setOtpSent] = React.useState(false)
-  const [loading, setLoading] = React.useState(false)
-  const [error, setError] = React.useState('')
-
-  async function submitOtp(event: React.FormEvent) {
-    event.preventDefault()
-    setLoading(true)
-    setError('')
-    try {
-      const response = await fetch(otpSent ? '/api/auth/verify' : '/api/auth/request-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(otpSent ? { email, token: otp } : { email }),
-      })
-      const result = await response.json()
-      if (!response.ok) {
-        const errMsg = result.error ?? 'Sign in failed.'
-        setError(errMsg)
-        showToast(errMsg, 'error')
-        return
-      }
-      if (!otpSent) {
-        setOtpSent(true)
-        showToast(result.message || `A six-digit verification code has been sent to ${email}.`, 'success')
-      } else {
-        showToast('Signed in successfully!', 'success')
-        const safeRedirect = redirectTo?.startsWith('/') && !redirectTo.startsWith('//') && redirectTo !== '/app'
-          ? redirectTo
-          : (result.redirect || (mode === 'staff' ? '/faculty' : '/student'))
-        router.replace(safeRedirect)
-        router.refresh()
-      }
-    } catch {
-      const errMsg = 'Network error. Check your connection and try again.'
-      setError(errMsg)
-      showToast(errMsg, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  return (
-    <main className="min-h-screen bg-[#FDF7F3] p-4 sm:p-8 lg:flex lg:items-center lg:justify-center">
-      <div className="mx-auto flex min-h-[680px] w-full max-w-[1160px] overflow-hidden rounded-[32px] bg-white p-3 shadow-[0_24px_80px_-24px_rgba(16,24,40,.18)]">
-        <section className="relative hidden w-1/2 flex-col overflow-hidden rounded-[24px] bg-[#FFF4EC] p-12 lg:flex">
-          <div className="flex items-center gap-2">
-            <img src="/logo.webp" alt="PSGMX" className="h-9 w-9" />
-            <span className="text-xl font-black">PSGMX</span>
-          </div>
-          <div className="relative z-10 mt-8">
-            <h1 className="text-5xl font-black leading-[1.08] tracking-tight text-[#101828]">
-              Five focused minutes.<br />
-              <span className="text-[#FF5A1F]">A stronger placement day.</span>
-            </h1>
-          </div>
-          <img
-            src="/auth/login.png"
-            alt="PSGMX student experience"
-            className="absolute bottom-0 right-0 w-[92%] object-contain"
-          />
-        </section>
-        <section className="flex w-full items-center px-6 py-12 sm:px-14 lg:w-1/2">
-          <div className="mx-auto w-full max-w-[420px]">
-            <h2 className="mt-5 text-4xl font-black tracking-tight text-[#101828]">
-              Sign in to <span className="text-[#FF5A1F]">PSGMX</span>
-            </h2>
-            <p className="mt-2 text-sm text-[#667085]">
-              {mode === 'staff'
-                ? 'Use your @psgtech.ac.in email. A six-digit code will be sent.'
-                : 'Use the official PSG Tech email.'}
-            </p>
-
-            <div className="mt-7 grid grid-cols-2 rounded-xl bg-[#F2F4F7] p-1 text-sm font-bold">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('student')
-                  setError('')
-                  setOtpSent(false)
-                  setOtp('')
-                }}
-                className={`rounded-lg px-3 py-2.5 transition-all ${
-                  mode === 'student'
-                    ? 'bg-white text-[#FF5A1F] shadow-sm'
-                    : 'text-[#667085] hover:text-[#101828]'
-                }`}
-              >
-                Student OTP
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('staff')
-                  setError('')
-                  setOtpSent(false)
-                  setOtp('')
-                }}
-                className={`rounded-lg px-3 py-2.5 transition-all ${
-                  mode === 'staff'
-                    ? 'bg-white text-[#FF5A1F] shadow-sm'
-                    : 'text-[#667085] hover:text-[#101828]'
-                }`}
-              >
-                Faculty / HOD
-              </button>
-            </div>
-
-            {error && (
-              <div className="mt-5 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm font-semibold text-red-700">
-                <ShieldAlert className="h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            <form onSubmit={submitOtp} className="mt-6 space-y-4">
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-bold text-[#101828]">
-                  Email address
-                </span>
-                <div className="relative">
-                  <Mail className="absolute left-4 top-4 h-4 w-4 text-[#98A2B3]" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    disabled={otpSent}
-                    onChange={(e) => setEmail(e.target.value.toLowerCase())}
-                    placeholder={mode === 'staff' ? 'name.mca@psgtech.ac.in' : 'you@example.com'}
-                    autoComplete="email"
-                    className="w-full rounded-xl border border-[#D0D5DD] py-3.5 pl-11 pr-4 text-sm outline-none transition focus:border-[#FF5A1F] disabled:bg-[#F9FAFB] disabled:text-[#667085]"
-                  />
-                </div>
-              </label>
-
-              {otpSent && (
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-bold">Six-digit code</span>
-                  <input
-                    autoFocus
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    required
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="000000"
-                    className="w-full rounded-xl border border-[#D0D5DD] px-4 py-3.5 text-center text-xl font-black tracking-[.45em] outline-none transition focus:border-[#FF5A1F]"
-                  />
-                </label>
-              )}
-
-              <button
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5A1F] py-3.5 text-base font-bold text-white shadow-[0_8px_24px_rgba(255,90,31,.25)] transition hover:bg-[#E04812] disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <>
-                    {otpSent ? 'Verify and continue' : 'Send secure code'}
-                    <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </button>
-
-              {otpSent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpSent(false)
-                    setOtp('')
-                    setError('')
-                  }}
-                  className="w-full text-sm font-bold text-[#667085] hover:text-[#FF5A1F] transition cursor-pointer"
-                >
-                  Use a different email
-                </button>
-              )}
-            </form>
-
-            <div className="mt-5 border-t border-[#EAECF0] pt-5 text-center text-sm text-[#667085]">
-              Graduated from PSG Tech MCA?{' '}
-              <Link href="/join-alumni" className="font-black text-[#FF5A1F] hover:text-[#E04812]">
-                Join with alumni OTP
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
-    </main>
-  )
+async function post(path: string, body: unknown) {
+  const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+  const answer = await response?.json().catch(() => null)
+  if (!response?.ok) throw new Error(answer?.error ?? 'The server could not be reached. Check your connection.')
+  return answer
 }
 
 export default function LoginClient() {
+  const params = useSearchParams()
+  const router = useRouter()
+  const { branding, institution } = useSettings()
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState(params.get('error') === 'not-on-roster' ? 'This account is no longer on the roster. Ask your placement team.' : '')
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await action()
+    } catch (cause) {
+      setError((cause as Error).message)
+    }
+    setBusy(false)
+  }
+
+  const requestCode = () => run(async () => {
+    setMessage((await post('/api/auth/request-otp', { email })).message)
+    setSent(true)
+  })
+
+  const verify = () => run(async () => {
+    const answer = await post('/api/auth/verify', { email, token: code })
+    const wanted = params.get('redirect')
+    // Only paths on this site; "//host" and "/\host" would leave it.
+    router.replace(wanted && /^\/(?![/\\])/.test(wanted) ? wanted : answer.redirect)
+    router.refresh()
+  })
+
   return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center bg-[#FDF7F3]">
-          <Loader2 className="h-8 w-8 animate-spin text-[#FF5A1F]" />
+    <main className="grid min-h-dvh lg:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-brand-50 p-12 lg:flex">
+        <Link href="/" className="flex items-center gap-2.5 text-lg font-black"><Logo size={36} /> {branding.app_name}</Link>
+        { }
+        <img src="/hero.webp" alt="" width={1200} height={800} className="rounded-3xl" />
+        <p className="text-2xl font-black">{branding.tagline}</p>
+      </section>
+      <section className="flex items-center justify-center px-5 py-12">
+        <div className="w-full max-w-sm">
+          <Link href="/" className="mb-8 flex items-center gap-2.5 font-black lg:hidden"><Logo size={34} /> {branding.app_name}</Link>
+          <h1 className="text-3xl">{sent ? 'Check your email' : 'Sign in'}</h1>
+          <p className="mt-2 text-sm leading-6 text-text-muted">{sent ? <>Enter the six-digit code for <strong className="text-text-main">{email}</strong>.</> : `Use an email address that ${institution.name} has on record. You get a code instead of needing a password.`}</p>
+          <form onSubmit={(event) => { event.preventDefault(); void (sent ? verify() : requestCode()) }} className="mt-7 space-y-4">
+            {sent
+              ? <Field label="Code"><input key="code" autoFocus required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className={`${inputClass} text-center text-xl font-black tracking-[.4em]`} /></Field>
+              : <Field label="Email address"><input key="email" autoFocus required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value.trim().toLowerCase())} className={inputClass} /></Field>}
+            {message && <p role="status" className="text-sm text-text-muted">{message}</p>}
+            {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+            <Button type="submit" busy={busy} className="h-12 w-full">{sent ? 'Sign in' : 'Send code'}</Button>
+          </form>
+          {sent && (
+            <div className="mt-4 flex justify-between text-sm font-bold text-text-muted">
+              <button type="button" disabled={busy} onClick={() => { setSent(false); setCode(''); setMessage(''); setError('') }} className="hover:text-text-main">Other address</button>
+              <button type="button" disabled={busy} onClick={() => void requestCode()} className="hover:text-text-main">Send a new code</button>
+            </div>
+          )}
+          <p className="mt-8 border-t border-border-light pt-5 text-[13px] leading-6 text-text-muted">No code? Your address may not be on the roster. Graduates can ask to add a personal address. {branding.support_email ? <a href={`mailto:${branding.support_email}`} className="font-bold text-brand hover:underline">Contact the placement team</a> : 'Contact your placement team.'}</p>
         </div>
-      }
-    >
-      <LoginForm />
-    </Suspense>
+      </section>
+    </main>
   )
 }

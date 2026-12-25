@@ -50,7 +50,7 @@ export default function FacultyAIInsightsDashboard() {
   React.useEffect(() => { void load(); }, [load]);
 
   if (loading) {
-    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary-purple" /></div>;
+    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>;
   }
 
   if (error) {
@@ -67,7 +67,7 @@ export default function FacultyAIInsightsDashboard() {
   return (
     <div className="max-w-[1400px] mx-auto space-y-8 pb-8">
       <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-purple shadow-sm">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand shadow-sm">
           <BrainCircuit className="h-6 w-6 text-white" />
         </div>
         <div>
@@ -82,7 +82,7 @@ export default function FacultyAIInsightsDashboard() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {statCards.map((card, i) => (
           <div key={i} className="rounded-2xl border border-border-light bg-white p-5 shadow-sm">
-            <card.icon className="h-5 w-5 text-primary-purple" />
+            <card.icon className="h-5 w-5 text-brand" />
             <p className="mt-3 text-3xl font-black text-text-main">{card.value}</p>
             <p className="mt-1 text-xs font-bold text-text-muted">{card.title}</p>
             <p className="text-[10px] text-text-muted">{card.note}</p>
@@ -95,7 +95,7 @@ export default function FacultyAIInsightsDashboard() {
         <div className="rounded-2xl border border-border-light bg-white shadow-sm">
           <div className="border-b border-border-light px-6 py-4">
             <h2 className="flex items-center gap-2 font-black text-text-main">
-              <BookOpen className="h-4 w-4 text-primary-purple" /> Recent Knowledge Contributions
+              <BookOpen className="h-4 w-4 text-brand" /> Recent Knowledge Contributions
             </h2>
             <p className="mt-1 text-xs text-text-muted">Latest alumni submissions to the Knowledge Brain.</p>
           </div>

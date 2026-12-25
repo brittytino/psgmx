@@ -98,7 +98,8 @@ export default function AlumniContributePage() {
     try {
       const me = await getCurrentProfile(supabase)
       if (!me) throw new Error('Your alumni profile could not be loaded.')
-      const batchYear = me.reg_no?.match(/^\d{2}MX/)?.[0] ?? null
+      const { data: batch } = me.batch_id ? await supabase.from('batches').select('batch_code').eq('id', me.batch_id).maybeSingle() : { data: null }
+      const batchYear = batch?.batch_code ?? null
 
       if (mode === 'interview_pattern') {
         const { error: submitError } = await supabase.from('interview_patterns').insert({
@@ -157,8 +158,8 @@ export default function AlumniContributePage() {
   return (
     <div className="mx-auto max-w-6xl space-y-7 pb-12">
       <header>
-        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-primary-purple">
-          <PenLine className="h-4 w-4" /> Give Back to MX
+        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-brand">
+          <PenLine className="h-4 w-4" /> Give back
         </div>
         <h1 className="text-3xl font-black tracking-tight text-text-main">Contribute Knowledge</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
@@ -169,7 +170,7 @@ export default function AlumniContributePage() {
       <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs font-semibold leading-5 text-amber-900">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
         <span>
-          Do not include proprietary codebase snippets, confidential NDA questions, or claims about current active placement drives. NEO PAT remains the official placement drive portal.
+          Do not include proprietary codebase snippets, confidential NDA questions, or claims about current active placement drives.
         </span>
       </div>
 
@@ -196,7 +197,7 @@ export default function AlumniContributePage() {
                   onClick={() => setMode(value)}
                   className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
                     mode === value
-                      ? 'bg-primary-purple text-white shadow-sm'
+                      ? 'bg-brand text-white shadow-sm'
                       : 'bg-page-bg text-text-muted hover:text-text-main'
                   }`}
                 >
@@ -215,7 +216,7 @@ export default function AlumniContributePage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Preparing for Distributed Systems & Core Java Rounds"
-              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -225,7 +226,7 @@ export default function AlumniContributePage() {
               value={context}
               onChange={(e) => setContext(e.target.value)}
               placeholder="When, for which roles, and why was this knowledge significant?"
-              className="mt-2 min-h-24 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 min-h-24 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -238,7 +239,7 @@ export default function AlumniContributePage() {
                 value={helped}
                 onChange={(e) => setHelped(e.target.value)}
                 placeholder="Books, concepts, mock patterns, key topics..."
-                className="mt-2 min-h-32 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+                className="mt-2 min-h-32 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
               />
             </label>
             <label className="text-xs font-bold text-text-muted">
@@ -247,7 +248,7 @@ export default function AlumniContributePage() {
                 value={mistakes}
                 onChange={(e) => setMistakes(e.target.value)}
                 placeholder="Common traps, communication gaps, time management..."
-                className="mt-2 min-h-32 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+                className="mt-2 min-h-32 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
               />
             </label>
           </div>
@@ -260,7 +261,7 @@ export default function AlumniContributePage() {
               value={advice}
               onChange={(e) => setAdvice(e.target.value)}
               placeholder="Concrete advice you would give yourself if starting again."
-              className="mt-2 min-h-28 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 min-h-28 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -270,14 +271,14 @@ export default function AlumniContributePage() {
               value={themes}
               onChange={(e) => setThemes(e.target.value)}
               placeholder="DBMS, System Design, Java, Final Year Project, Communication"
-              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             />
           </label>
 
           <button
             disabled={busy}
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-purple px-5 py-3.5 text-sm font-black text-white shadow-sm hover:bg-deep-violet disabled:opacity-50 transition-colors"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-sm font-black text-white shadow-sm hover:bg-brand-strong disabled:opacity-50 transition-colors"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             {busy ? 'Submitting…' : 'Submit for Faculty Review'}
@@ -297,7 +298,7 @@ export default function AlumniContributePage() {
 
           {!loading && submissions.length === 0 && (
             <div className="rounded-3xl border border-dashed border-border-light bg-white p-10 text-center">
-              <FilePenLine className="mx-auto h-9 w-9 text-primary-purple" />
+              <FilePenLine className="mx-auto h-9 w-9 text-brand" />
               <h3 className="mt-4 font-black text-text-main">No contributions submitted yet</h3>
               <p className="mt-2 text-xs leading-5 text-text-muted">
                 Your first verified guide can help upcoming batches prepare with confidence.

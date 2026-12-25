@@ -18,9 +18,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar';
+import Avatar from '@/components/basic/Avatar';
 import { getCurrentProfile } from '@/lib/current-profile';
-import { parseBatchFromRegisterNumber } from '@/lib/auth-input';
 import { useUI } from '@/components/providers/ui-provider';
 import type { Database } from '@/../../supabase/types/database.types';
 
@@ -58,9 +57,6 @@ export default function AlumniDashboard() {
       setMentorshipActive(Boolean(me.mentorship_open));
       setCompany(me.current_company ?? null);
       setRole(me.current_role_title ?? null);
-
-      // Dynamic batch parsing from reg_no fallback if batch_id is not set
-      const parsed = me.reg_no ? parseBatchFromRegisterNumber(me.reg_no) : null;
 
       const [
         { data: batch },
@@ -107,9 +103,9 @@ export default function AlumniDashboard() {
       ]);
 
       const typedBatch = batch as { batch_code?: string; start_year?: number; end_year?: number } | null;
-      const code = typedBatch?.batch_code || parsed?.code || (me.reg_no ? me.reg_no.slice(0, 4) : 'MCA');
-      const sYear = typedBatch?.start_year ?? parsed?.startYear ?? null;
-      const eYear = typedBatch?.end_year ?? parsed?.endYear ?? null;
+      const code = typedBatch?.batch_code || '';
+      const sYear = typedBatch?.start_year ?? null;
+      const eYear = typedBatch?.end_year ?? null;
 
       setBatchCode(code);
       setStartYear(sYear);
@@ -123,18 +119,15 @@ export default function AlumniDashboard() {
 
       if (juniorIds.length > 0) {
         const { data: juniorUsers } = await supabase
-          .from('users')
-          .select('id, name, reg_no')
-          .in('id', juniorIds)
-          .limit(1);
+          .rpc('get_people', { p_ids: juniorIds.slice(0, 1) });
 
         const first = juniorUsers?.[0];
         if (first) {
           setJunior({
             id: first.id,
             name: first.name,
-            regNo: first.reg_no || '',
-            batchCode: first.reg_no ? first.reg_no.slice(0, 4) : '',
+            regNo: '',
+            batchCode: '',
           });
         } else {
           setJunior(null);
@@ -193,7 +186,6 @@ export default function AlumniDashboard() {
     );
   }
 
-  const duration = startYear ? (startYear <= 2019 ? 3 : 2) : 2;
   const approvedCount = articles.filter((a) => a.approval_status === 'approved').length;
   const totalViews = articles.reduce((acc, a) => acc + (a.view_count || 0), 0);
 
@@ -207,7 +199,7 @@ export default function AlumniDashboard() {
             Welcome back, {name.split(' ')[0]} 👋
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="text-[14px] text-text-muted">
-            {batchCode ? `Class of ${batchCode}` : 'MCA Alumni'} · Alumni Network Dashboard
+            {batchCode ? `Class of ${batchCode}` : 'Alumni'}
           </motion.p>
         </div>
         <div className="flex items-center gap-3 bg-white border border-border-light rounded-2xl px-5 py-3 shadow-sm shrink-0">
@@ -224,17 +216,17 @@ export default function AlumniDashboard() {
         {[
           {
             title: 'Alumni Cohort',
-            value: batchCode ? `${batchCode}` : 'MCA',
-            sub: startYear && endYear ? `${startYear}–${endYear} (${duration}-Yr MCA)` : 'Verified Alumni',
+            value: batchCode || '—',
+            sub: startYear && endYear ? `${startYear}–${endYear}` : 'Verified Alumni',
             icon: GraduationCap,
-            color: 'bg-primary-purple',
+            color: 'bg-brand',
           },
           {
             title: 'Knowledge Articles',
             value: approvedCount.toString(),
             sub: totalViews > 0 ? `${totalViews} total reader views` : 'Guides for students',
             icon: PenLine,
-            color: 'bg-electric-blue',
+            color: 'bg-sage',
           },
           {
             title: 'Mentorship Status',
@@ -248,7 +240,7 @@ export default function AlumniDashboard() {
             value: lineageCount.toString(),
             sub: lineageCount > 0 ? `${lineageCount} connected junior${lineageCount === 1 ? '' : 's'}` : 'Department lineage active',
             icon: Users,
-            color: 'bg-illus-gold',
+            color: 'bg-gold',
           },
         ].map((c, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light flex flex-col justify-between h-[140px]">
@@ -276,10 +268,10 @@ export default function AlumniDashboard() {
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
             <div className="p-6 border-b border-page-bg flex justify-between items-center">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-primary-purple" />
+                <BookOpen className="w-5 h-5 text-brand" />
                 <h3 className="text-[16px] font-bold text-text-main">Your Knowledge Contributions</h3>
               </div>
-              <Link href="/alumni/contribute" className="flex items-center gap-2 px-4 py-2 bg-primary-purple text-white rounded-xl text-[12px] font-bold hover:bg-deep-violet transition-colors">
+              <Link href="/alumni/contribute" className="flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-xl text-[12px] font-bold hover:bg-brand-strong transition-colors">
                 <PenLine className="w-3.5 h-3.5" /> Write Article
               </Link>
             </div>
@@ -291,10 +283,10 @@ export default function AlumniDashboard() {
                     Help juniors prepare for tech interviews, final year projects, and career roadmaps.
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
-                    <Link href="/alumni/contribute" className="px-3 py-1.5 rounded-lg bg-primary-purple/10 text-primary-purple text-xs font-bold hover:bg-primary-purple/20 transition">
+                    <Link href="/alumni/contribute" className="px-3 py-1.5 rounded-lg bg-brand/10 text-brand text-xs font-bold hover:bg-brand/20 transition">
                       + Interview Experience
                     </Link>
-                    <Link href="/alumni/contribute" className="px-3 py-1.5 rounded-lg bg-electric-blue/10 text-electric-blue text-xs font-bold hover:bg-electric-blue/20 transition">
+                    <Link href="/alumni/contribute" className="px-3 py-1.5 rounded-lg bg-sage/10 text-sage text-xs font-bold hover:bg-sage/20 transition">
                       + Tech Roadmap
                     </Link>
                     <Link href="/alumni/knowledge-brain" className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">
@@ -304,10 +296,10 @@ export default function AlumniDashboard() {
                 </div>
               )}
               {articles.slice(0, 5).map((a) => (
-                <div key={a.id} className="flex items-center justify-between p-4 rounded-[16px] border border-border-light hover:border-primary-purple/30 transition-colors">
+                <div key={a.id} className="flex items-center justify-between p-4 rounded-[16px] border border-border-light hover:border-brand/30 transition-colors">
                   <div className="flex items-center gap-4">
                     <div className="w-10 h-10 rounded-[10px] bg-page-bg flex items-center justify-center shrink-0">
-                      <FileText className="w-4 h-4 text-primary-purple" />
+                      <FileText className="w-4 h-4 text-brand" />
                     </div>
                     <div>
                       <h4 className="text-[14px] font-bold text-text-main">{a.title}</h4>
@@ -320,7 +312,7 @@ export default function AlumniDashboard() {
                 </div>
               ))}
               {articles.length > 0 && (
-                <Link href="/alumni/contribute" className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-primary-purple rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors">
+                <Link href="/alumni/contribute" className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors">
                   View All Contributions <ArrowRight className="w-4 h-4" />
                 </Link>
               )}
@@ -331,17 +323,17 @@ export default function AlumniDashboard() {
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-primary-purple" />
+                <Briefcase className="w-5 h-5 text-brand" />
                 <h3 className="text-[16px] font-bold text-text-main">Community Opportunities</h3>
               </div>
-              <Link href="/alumni/community-board" className="text-[12px] font-bold text-primary-purple hover:underline">
+              <Link href="/alumni/community-board" className="text-[12px] font-bold text-brand hover:underline">
                 View All Posts
               </Link>
             </div>
             {communityPosts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border-light p-6 text-center">
                 <p className="text-sm font-semibold text-text-muted">No active community posts right now.</p>
-                <Link href="/alumni/community-board" className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-primary-purple hover:underline">
+                <Link href="/alumni/community-board" className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline">
                   <Plus className="h-3.5 w-3.5" /> Start a project, mentorship circle or share career info
                 </Link>
               </div>
@@ -350,7 +342,7 @@ export default function AlumniDashboard() {
                 {communityPosts.map((post) => (
                   <div key={post.id} className="p-4 rounded-2xl border border-border-light bg-page-bg/40 flex items-start justify-between gap-4">
                     <div>
-                      <span className="inline-block rounded-md bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase text-primary-purple">
+                      <span className="inline-block rounded-md bg-brand-100 px-2 py-0.5 text-[10px] font-black uppercase text-brand">
                         {post.post_type.replaceAll('_', ' ')}
                       </span>
                       <h4 className="mt-1.5 text-sm font-bold text-text-main">{post.title}</h4>
@@ -377,7 +369,7 @@ export default function AlumniDashboard() {
                   return (
                     <div key={a.id} className="flex items-start gap-3">
                       <div className="w-8 h-8 rounded-full bg-page-bg flex items-center justify-center shrink-0">
-                        <Icon className="w-4 h-4 text-primary-purple" />
+                        <Icon className="w-4 h-4 text-brand" />
                       </div>
                       <div>
                         <p className="text-[13px] font-semibold text-text-main">{a.text}</p>
@@ -397,7 +389,7 @@ export default function AlumniDashboard() {
           {/* Mentorship Toggle Card */}
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center gap-2 mb-5">
-              <HandHeart className="w-5 h-5 text-primary-purple" />
+              <HandHeart className="w-5 h-5 text-brand" />
               <h3 className="text-[14px] font-bold text-text-main">Lineage Mentorship</h3>
             </div>
             <div className="flex items-center justify-between p-4 bg-page-bg rounded-xl mb-4">
@@ -412,13 +404,13 @@ export default function AlumniDashboard() {
               <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="p-4 bg-emerald-50/60 border border-emerald-200/60 rounded-xl">
                 <p className="text-[12px] font-bold text-emerald-800 mb-2">Connected Lineage Junior</p>
                 <div className="flex items-center gap-3">
-                  <InitialsAvatar name={junior.name} size={40} />
+                  <Avatar name={junior.name} size={40} />
                   <div>
                     <p className="text-[13px] font-bold text-text-main">{junior.name}</p>
-                    <p className="text-[11px] text-text-muted">{junior.regNo} · Active Student</p>
+                    <p className="text-[11px] text-text-muted">Your junior</p>
                   </div>
                 </div>
-                <Link href="/alumni/lineage" className="mt-3 flex items-center gap-1.5 text-[12px] font-bold text-primary-purple hover:underline">
+                <Link href="/alumni/lineage" className="mt-3 flex items-center gap-1.5 text-[12px] font-bold text-brand hover:underline">
                   View Full Lineage Tree <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </motion.div>
@@ -434,7 +426,7 @@ export default function AlumniDashboard() {
           {/* Alumni Legacy & Cohort Summary */}
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center gap-2 mb-4">
-              <GraduationCap className="w-5 h-5 text-primary-purple" />
+              <GraduationCap className="w-5 h-5 text-brand" />
               <h3 className="text-[14px] font-bold text-text-main">Department Legacy</h3>
             </div>
             <div className="p-4 rounded-2xl bg-page-bg space-y-2.5 mb-4">
@@ -444,11 +436,11 @@ export default function AlumniDashboard() {
               </div>
               <div className="flex justify-between text-[12px]">
                 <span className="text-text-muted">Admission Batch</span>
-                <span className="font-bold text-text-main">{batchCode || 'MCA'}</span>
+                <span className="font-bold text-text-main">{batchCode || '—'}</span>
               </div>
               <div className="flex justify-between text-[12px]">
                 <span className="text-text-muted">Curriculum</span>
-                <span className="font-bold text-text-main">{startYear && endYear ? `${startYear}–${endYear} (${duration}-Yr)` : 'Graduated'}</span>
+                <span className="font-bold text-text-main">{startYear && endYear ? `${startYear}–${endYear}` : 'Graduated'}</span>
               </div>
               {(company || role) && (
                 <div className="flex justify-between text-[12px] pt-1 border-t border-border-light/60">
@@ -458,7 +450,7 @@ export default function AlumniDashboard() {
               )}
             </div>
             <div className="space-y-2">
-              <Link href="/alumni/journey" className="w-full py-2.5 bg-primary-purple/10 text-primary-purple rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-primary-purple/20 transition-colors">
+              <Link href="/alumni/journey" className="w-full py-2.5 bg-brand/10 text-brand rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-brand/20 transition-colors">
                 View Alumni Journey <ArrowRight className="w-4 h-4" />
               </Link>
               <Link href="/alumni/settings" className="w-full py-2.5 bg-page-bg text-text-muted rounded-xl text-[12px] font-bold flex items-center justify-center gap-2 hover:bg-border-light hover:text-text-main transition-colors">
@@ -471,16 +463,16 @@ export default function AlumniDashboard() {
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-primary-purple" />
+                <Briefcase className="w-5 h-5 text-brand" />
                 <h3 className="text-[14px] font-bold text-text-main">Community Board</h3>
               </div>
-              <Link href="/alumni/community-board" className="text-[12px] font-bold text-primary-purple hover:underline">View All</Link>
+              <Link href="/alumni/community-board" className="text-[12px] font-bold text-brand hover:underline">View All</Link>
             </div>
-            <Link href="/alumni/community-board" className="block w-full py-3 bg-primary-purple text-white rounded-xl text-[13px] font-bold text-center hover:bg-deep-violet transition-colors">
+            <Link href="/alumni/community-board" className="block w-full py-3 bg-brand text-white rounded-xl text-[13px] font-bold text-center hover:bg-brand-strong transition-colors">
               + Share with the Community
             </Link>
             <p className="text-[11px] text-text-muted mt-3 text-center">Projects · Mentorship · Learning events · Unofficial career advice</p>
-            <p className="mt-2 text-center text-[10px] font-semibold text-amber-700">Official placement drives remain in NEO PAT.</p>
+            <p className="mt-2 text-center text-[10px] font-semibold text-amber-700">Official drives are announced by your placement office only.</p>
           </div>
         </div>
       </div>

@@ -5,7 +5,6 @@ import { Linkedin, Github, Save, Settings, ShieldCheck, ToggleLeft, ToggleRight,
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
 import { useUI } from '@/components/providers/ui-provider'
-import { parseBatchFromRegisterNumber } from '@/lib/auth-input'
 
 type ProfileForm = {
   id: string
@@ -35,8 +34,8 @@ export default function AlumniSettingsPage() {
         const me = await getCurrentProfile(supabase)
         if (!me) throw new Error('Your alumni profile could not be loaded.')
 
-        const parsed = me.reg_no ? parseBatchFromRegisterNumber(me.reg_no) : null
-        const batchDisplay = me.batch || parsed?.code || (me.reg_no ? me.reg_no.slice(0, 4) : 'MCA')
+        const { data: batch } = me.batch_id ? await supabase.from('batches').select('batch_code').eq('id', me.batch_id).maybeSingle() : { data: null }
+        const batchDisplay = batch?.batch_code ?? me.batch ?? '—'
 
         setForm({
           id: me.id,
@@ -64,23 +63,15 @@ export default function AlumniSettingsPage() {
     setBusy(true)
     setError('')
     try {
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({
-          name: form.name.trim(),
-          current_company: form.company.trim() || null,
-          current_role_title: form.role.trim() || null,
-          linkedin_url: form.linkedin.trim() || null,
-          github_url: form.github.trim() || null,
-          skills: form.skills
-            .split(',')
-            .map((skill) => skill.trim())
-            .filter(Boolean),
-          mentorship_open: form.mentorshipOpen,
-        })
-        .eq('id', form.id)
-
-      if (updateError) throw updateError
+      const response = await fetch('/api/user/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          current_company: form.company, current_role_title: form.role, linkedin_url: form.linkedin,
+          github_url: form.github, skills: form.skills, mentorship_open: form.mentorshipOpen,
+        }),
+      })
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? 'Failed to save changes.')
       showToast('Your alumni profile and mentorship settings are updated.', 'success')
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : 'Failed to save changes.'
@@ -108,7 +99,7 @@ export default function AlumniSettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
       <header>
-        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-primary-purple">
+        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-brand">
           <Settings className="h-4 w-4" /> Alumni Profile
         </div>
         <h1 className="text-3xl font-black tracking-tight text-text-main">Account & Mentorship Settings</h1>
@@ -193,7 +184,7 @@ export default function AlumniSettingsPage() {
           <div>
             <h2 className="text-lg font-black text-text-main">Mentorship Availability</h2>
             <p className="mt-1 text-xs leading-6 text-text-muted max-w-xl">
-              When enabled, your lineage juniors and MCA students can see your guidance availability and reach out through your verified contacts.
+              When enabled, your juniors can see your guidance availability and reach out through your verified contacts.
             </p>
           </div>
           <button
@@ -212,9 +203,9 @@ export default function AlumniSettingsPage() {
       </section>
 
       {/* Bottom Save Action */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-sm text-text-main sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-brand-100 bg-brand-50/50 p-4 text-sm text-text-main sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-5 w-5 shrink-0 text-primary-purple" />
+          <ShieldCheck className="h-5 w-5 shrink-0 text-brand" />
           <p className="text-xs text-text-muted">
             All alumni profile changes are saved instantly to your verified department identity.
           </p>
@@ -222,7 +213,7 @@ export default function AlumniSettingsPage() {
         <button
           disabled={busy}
           onClick={() => void save()}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-purple px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-deep-violet disabled:opacity-50 transition-colors"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-brand-strong disabled:opacity-50 transition-colors"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {busy ? 'Saving…' : 'Save Changes'}
@@ -255,7 +246,7 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-primary-purple focus:bg-white transition-colors"
+        className="w-full rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-brand focus:bg-white transition-colors"
       />
     </label>
   )

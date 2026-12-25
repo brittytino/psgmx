@@ -47,18 +47,18 @@ export default function AnnouncementsPage() {
 
   const filtered = rows.filter((row) => filter === 'unread' ? !readIds.has(row.id) : filter === 'priority' ? row.is_priority : true)
   const unread = rows.filter((row) => !readIds.has(row.id)).length
-  if (loading) return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-[#FF6B4A]" /></div>
+  if (loading) return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
 
   return <div className="mx-auto max-w-4xl space-y-7 pb-10 font-sans">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-black text-[#1A1A1A]">
-          <Megaphone className="h-6 w-6 text-[#FF6B4A]" />
+          <Megaphone className="h-6 w-6 text-brand" />
           Department Announcements
         </h1>
         <p className="mt-1 text-sm text-[#706E6B]">{unread ? `${unread} unread update${unread === 1 ? '' : 's'}` : 'You are all caught up.'}</p>
       </div>
-      {unread > 0 && <button onClick={() => void remember(rows.map((row) => row.id))} className="text-xs font-black text-[#FF6B4A] hover:underline cursor-pointer">Mark all as read</button>}
+      {unread > 0 && <button onClick={() => void remember(rows.map((row) => row.id))} className="text-xs font-black text-brand hover:underline cursor-pointer">Mark all as read</button>}
     </header>
     {error && <div className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">{error} <button onClick={() => void load()} className="underline cursor-pointer">Retry</button></div>}
     <div className="flex gap-2">
@@ -67,7 +67,7 @@ export default function AnnouncementsPage() {
           key={value}
           onClick={() => setFilter(value)}
           className={`rounded-xl px-4 py-2 text-xs font-bold capitalize transition-all cursor-pointer ${
-            filter === value ? 'bg-[#FF6B4A] text-white shadow-2xs' : 'border border-[#EFE9E0] bg-white text-[#706E6B] hover:text-[#1A1A1A] hover:bg-[#FAF6F0]'
+            filter === value ? 'bg-brand text-white shadow-2xs' : 'border border-[#EFE9E0] bg-white text-[#706E6B] hover:text-[#1A1A1A] hover:bg-[#FAF6F0]'
           }`}
         >
           {value}
@@ -83,11 +83,11 @@ export default function AnnouncementsPage() {
             key={row.id}
             onClick={() => { setExpanded(open ? null : row.id); void remember([row.id]) }}
             className={`w-full rounded-2xl border bg-white p-5 text-left transition-all cursor-pointer ${
-              read ? 'border-[#EFE9E0] hover:border-[#E2D8C9]' : 'border-[#FF6B4A]/40 bg-[#FFF9F6] shadow-2xs'
+              read ? 'border-[#EFE9E0] hover:border-[#E2D8C9]' : 'border-brand/40 bg-[#FFF9F6] shadow-2xs'
             }`}
           >
             <div className="flex items-start gap-4">
-              <div className={`grid h-10 w-10 place-items-center rounded-xl shrink-0 shadow-2xs ${row.is_priority ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-[#FF6B4A]/10 text-[#FF6B4A]'}`}>
+              <div className={`grid h-10 w-10 place-items-center rounded-xl shrink-0 shadow-2xs ${row.is_priority ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-brand/10 text-brand'}`}>
                 {row.is_priority ? <AlertTriangle className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
               </div>
               <div className="min-w-0 flex-1">

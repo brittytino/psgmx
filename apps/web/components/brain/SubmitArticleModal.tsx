@@ -56,7 +56,7 @@ export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticle
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl rounded-3xl p-0 overflow-hidden bg-white border-border-light">
         <DialogHeader className="flex flex-row items-center gap-3 border-b border-border-light bg-page-bg p-6 m-0 space-y-0">
-          <div className="rounded-xl bg-primary-purple p-2">
+          <div className="rounded-xl bg-brand p-2">
             <BrainCircuit className="w-5 h-5 text-white" />
           </div>
           <DialogTitle className="text-xl font-black tracking-tight text-text-main">
@@ -72,7 +72,7 @@ export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticle
             <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Title</label>
             <Input
               required value={title} onChange={e => setTitle(e.target.value)}
-              className="w-full rounded-xl border-border-light bg-white px-4 py-6 text-sm outline-none focus-visible:ring-primary-purple"
+              className="w-full rounded-xl border-border-light bg-white px-4 py-6 text-sm outline-none focus-visible:ring-brand"
               placeholder="e.g., Zoho Interview Experience 2026"
             />
           </div>
@@ -82,7 +82,7 @@ export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticle
               <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Category</label>
               <select
                 value={category} onChange={e => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-border-light bg-white px-4 py-3 text-sm text-text-main outline-none focus:border-primary-purple shadow-sm transition-colors"
+                className="w-full rounded-xl border border-border-light bg-white px-4 py-3 text-sm text-text-main outline-none focus:border-brand shadow-sm transition-colors"
               >
                 <option value="survival_guide">Arrear Survival Guide</option>
                 <option value="interview_exp">Interview Experience</option>
@@ -94,7 +94,7 @@ export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticle
               <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Tags (comma separated)</label>
               <Input
                 value={tags} onChange={e => setTags(e.target.value)}
-                className="w-full rounded-xl border-border-light bg-white px-4 py-6 text-sm outline-none focus-visible:ring-primary-purple"
+                className="w-full rounded-xl border-border-light bg-white px-4 py-6 text-sm outline-none focus-visible:ring-brand"
                 placeholder="zoho, c++, pointers"
               />
             </div>
@@ -104,7 +104,7 @@ export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticle
             <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Knowledge Content</label>
             <textarea
               required value={content} onChange={e => setContent(e.target.value)}
-              className="h-40 w-full resize-none rounded-xl border border-border-light bg-white px-4 py-3 text-sm text-text-main placeholder-text-muted outline-none transition-colors focus:border-primary-purple shadow-sm"
+              className="h-40 w-full resize-none rounded-xl border border-border-light bg-white px-4 py-3 text-sm text-text-main placeholder-text-muted outline-none transition-colors focus:border-brand shadow-sm"
               placeholder="Write your experience, guide, or tutorial here..."
             />
           </div>
@@ -113,7 +113,7 @@ export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticle
             <Button type="button" variant="ghost" onClick={onClose} className="rounded-xl font-bold">
               Cancel
             </Button>
-            <Button disabled={loading} type="submit" className="rounded-xl bg-primary-purple px-5 py-2 text-sm font-bold text-white hover:bg-deep-violet">
+            <Button disabled={loading} type="submit" className="rounded-xl bg-brand px-5 py-2 text-sm font-bold text-white hover:bg-brand-strong">
               {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
               {loading ? 'Submitting...' : 'Submit article'}
             </Button>

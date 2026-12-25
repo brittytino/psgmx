@@ -85,7 +85,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
                 </div>
               )}
               {toast.type === 'info' && (
-                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-[#FF5A1F]/20 text-[#FF5A1F] border border-[#FF5A1F]/30">
+                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-brand/20 text-brand border border-brand/30">
                   <Info className="h-4 w-4" />
                 </div>
               )}

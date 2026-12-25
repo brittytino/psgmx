@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar'
+import Avatar from '@/components/basic/Avatar'
 import { useUI } from '@/components/providers/ui-provider'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -269,7 +269,7 @@ export default function LineagePage() {
   if (loading) {
     return (
       <div className="grid min-h-64 place-items-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     )
   }
@@ -278,7 +278,7 @@ export default function LineagePage() {
     <div className="mx-auto max-w-4xl space-y-7 pb-12">
       <header>
         <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-          <Users className="h-6 w-6 text-primary-purple" />
+          <Users className="h-6 w-6 text-brand" />
           Lineage mentorship
         </h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -295,9 +295,9 @@ export default function LineagePage() {
       {senior ? (
         <section className="space-y-6 rounded-3xl border border-border-light bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <InitialsAvatar name={senior.name} size={76} />
+            <Avatar name={senior.name} size={76} />
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-primary-purple">
+              <span className="text-[10px] font-black uppercase tracking-wider text-brand">
                 Assigned senior
               </span>
               <h2 className="mt-1 text-2xl font-black text-text-main">{senior.name}</h2>
@@ -321,7 +321,7 @@ export default function LineagePage() {
                 href={senior.linkedin_url}
                 target="_blank"
                 rel="noreferrer"
-                className={buttonVariants({ className: 'rounded-xl bg-primary-purple px-5 py-2.5 text-xs font-black text-white hover:bg-deep-violet shadow-sm' })}
+                className={buttonVariants({ className: 'rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white hover:bg-brand-strong shadow-sm' })}
               >
                 <Linkedin className="mr-2 h-4 w-4" />
                 Connect on LinkedIn
@@ -343,13 +343,13 @@ export default function LineagePage() {
             )}
           </div>
 
-          {/* PRD Ch. 14.2: send a topic + question request to the assigned senior */}
+          {/* Send a topic + question request to the assigned senior */}
           <div className="border-t border-border-light pt-5">
             {!askOpen ? (
               <Button
                 onClick={() => setAskOpen(true)}
                 disabled={!senior.mentorship_open}
-                className="rounded-xl bg-primary-purple px-5 py-2.5 text-xs font-black text-white hover:bg-deep-violet disabled:cursor-not-allowed disabled:opacity-40 shadow-sm"
+                className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40 shadow-sm"
               >
                 <MessageCircle className="mr-2 h-4 w-4" /> Ask a specific question
               </Button>
@@ -365,7 +365,7 @@ export default function LineagePage() {
                     onChange={(e) => setAskTopic(e.target.value)}
                     maxLength={120}
                     placeholder="System design interviews"
-                    className="w-full rounded-xl border-border-light bg-white px-4 py-2.5 text-sm outline-none focus-visible:ring-primary-purple shadow-sm"
+                    className="w-full rounded-xl border-border-light bg-white px-4 py-2.5 text-sm outline-none focus-visible:ring-brand shadow-sm"
                   />
                 </div>
                 <div>
@@ -378,14 +378,14 @@ export default function LineagePage() {
                     maxLength={1000}
                     rows={4}
                     placeholder="What's actually on your mind about this topic?"
-                    className="w-full rounded-xl border border-border-light bg-white px-4 py-2.5 text-sm outline-none focus:border-primary-purple focus:ring-1 focus:ring-primary-purple shadow-sm"
+                    className="w-full rounded-xl border border-border-light bg-white px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand shadow-sm"
                   />
                 </div>
                 <div className="flex items-center gap-3">
                   <Button
                     onClick={() => void sendRequest()}
                     disabled={sending}
-                    className="rounded-xl bg-primary-purple px-5 py-2 text-xs font-black text-white hover:bg-deep-violet disabled:opacity-50 shadow-sm"
+                    className="rounded-xl bg-brand px-5 py-2 text-xs font-black text-white hover:bg-brand-strong disabled:opacity-50 shadow-sm"
                   >
                     {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                     Review and send
@@ -422,7 +422,7 @@ export default function LineagePage() {
       {/* Your sent requests */}
       <section className="rounded-3xl border border-border-light bg-white p-6">
         <h2 className="flex items-center gap-2 font-black text-text-main">
-          <MessageCircle className="h-4 w-4 text-primary-purple" />
+          <MessageCircle className="h-4 w-4 text-brand" />
           Your questions
         </h2>
         <p className="mt-1 text-xs text-text-muted">Requests you've sent to your assigned senior.</p>
@@ -438,7 +438,7 @@ export default function LineagePage() {
       </section>
 
       {/* Juniors Assigned to You — any signed-in caller can hold juniors,
-          not only alumni: a mid-programme senior (e.g. 25MX) can already
+          not only alumni: a mid-programme senior can already
           have juniors assigned without needing a senior of their own. */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
@@ -453,14 +453,14 @@ export default function LineagePage() {
           ))}
         </div>
         {juniors.length === 0 && (
-          <Empty text="No junior has been assigned to you yet. Assignments automatically happen when the new matching MCA cohort is onboarded." />
+          <Empty text="No junior has been assigned to you yet. Assignments automatically happen when the matching person of a new batch joins." />
         )}
       </section>
 
       {/* Incoming requests from juniors */}
       <section className="rounded-3xl border border-border-light bg-white p-6">
         <h2 className="flex items-center gap-2 font-black text-text-main">
-          <Inbox className="h-4 w-4 text-primary-purple" />
+          <Inbox className="h-4 w-4 text-brand" />
           Requests from your juniors
         </h2>
         <p className="mt-1 text-xs text-text-muted">Accept, decline, or redirect a junior's question.</p>
@@ -495,7 +495,7 @@ export default function LineagePage() {
 
       <section className="rounded-3xl border border-border-light bg-white p-6">
         <h2 className="flex items-center gap-2 font-black text-text-main">
-          <BookOpen className="h-4 w-4 text-primary-purple" />
+          <BookOpen className="h-4 w-4 text-brand" />
           Continuity across batches
         </h2>
         <p className="mt-2 text-sm leading-6 text-text-muted">
@@ -510,7 +510,7 @@ function PersonCard({ person, contacts }: { person: Person; contacts: boolean })
   return (
     <article className="rounded-3xl border border-border-light bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex items-start gap-4">
-        <InitialsAvatar name={person.name} size={44} />
+        <Avatar name={person.name} size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-black text-text-main text-sm truncate">{person.name}</h3>
@@ -532,7 +532,7 @@ function PersonCard({ person, contacts }: { person: Person; contacts: boolean })
                   href={person.linkedin_url}
                   target="_blank"
                   rel="noreferrer"
-                  className={buttonVariants({ variant: 'outline', size: 'sm', className: 'h-8 rounded-xl border-violet-200 bg-violet-50/60 text-xs font-bold text-primary-purple hover:bg-violet-100 hover:text-primary-purple shadow-none' })}
+                  className={buttonVariants({ variant: 'outline', size: 'sm', className: 'h-8 rounded-xl border-brand-200 bg-brand-50/60 text-xs font-bold text-brand hover:bg-brand-100 hover:text-brand shadow-none' })}
                 >
                   <Linkedin className="mr-1.5 h-3.5 w-3.5" /> LinkedIn
                 </a>
@@ -633,7 +633,7 @@ function IncomingRequestCard({
       {isPending &&
         (responding ? (
           <div className="mt-3 flex items-center gap-2 text-xs font-bold text-text-muted">
-            <Loader2 className="h-4 w-4 animate-spin text-primary-purple" /> Updating…
+            <Loader2 className="h-4 w-4 animate-spin text-brand" /> Updating…
           </div>
         ) : (
           <div className="mt-3 space-y-2">
@@ -641,7 +641,7 @@ function IncomingRequestCard({
               <Button
                 size="sm"
                 onClick={onAccept}
-                className="h-8 rounded-xl bg-primary-purple px-4 text-xs font-black text-white hover:bg-deep-violet shadow-none"
+                className="h-8 rounded-xl bg-brand px-4 text-xs font-black text-white hover:bg-brand-strong shadow-none"
               >
                 <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Accept
               </Button>
@@ -665,7 +665,7 @@ function IncomingRequestCard({
             {redirectOpen && (
               <div className="space-y-2 rounded-xl border border-dashed border-border-light bg-white p-3">
                 {onRedirectToSenior && (
-                  <button onClick={onRedirectToSenior} className="text-xs font-bold text-primary-purple hover:underline">
+                  <button onClick={onRedirectToSenior} className="text-xs font-bold text-brand hover:underline">
                     Forward to {seniorName ?? 'your senior'}
                   </button>
                 )}
@@ -673,13 +673,13 @@ function IncomingRequestCard({
                   <input
                     value={redirectTargetId ?? ''}
                     onChange={(e) => onRedirectTargetChange?.(e.target.value)}
-                    placeholder="Or paste another PSGMX account ID"
-                    className="flex-1 rounded-lg border border-border-light px-3 py-1.5 text-xs outline-none focus:border-primary-purple"
+                    placeholder="Or paste another account ID"
+                    className="flex-1 rounded-lg border border-border-light px-3 py-1.5 text-xs outline-none focus:border-brand"
                   />
                   <button
                     onClick={onRedirectSubmit}
                     disabled={!redirectTargetId?.trim()}
-                    className="rounded-lg bg-primary-purple px-3 py-1.5 text-[11px] font-black text-white disabled:opacity-40"
+                    className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-black text-white disabled:opacity-40"
                   >
                     Send
                   </button>

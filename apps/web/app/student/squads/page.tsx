@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Users, Target, Flame, CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentProfile } from '@/lib/current-profile';
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar';
+import Avatar from '@/components/basic/Avatar';
 
 interface Member {
   id: string;
@@ -107,7 +107,7 @@ export default function StudentSquadsPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     );
   }
@@ -117,11 +117,11 @@ export default function StudentSquadsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       <div>
-        <span className="text-xs font-bold text-primary-purple uppercase tracking-wider block">
-          Heterogeneous Peer Cohort · PRD Chapter 14.1
+        <span className="text-xs font-bold text-brand uppercase tracking-wider block">
+          Your preparation group
         </span>
         <h1 className="text-2xl font-black text-text-main mt-1 flex items-center gap-2">
-          <Users className="w-6 h-6 text-primary-purple" />
+          <Users className="w-6 h-6 text-brand" />
           {squad.name}
         </h1>
         <p className="text-sm text-text-muted">
@@ -139,7 +139,7 @@ export default function StudentSquadsPage() {
             <p className="text-base font-bold text-text-main max-w-2xl">{squad.objective}</p>
           </div>
           <div className="text-right">
-            <div className="text-3xl font-black text-primary-purple">{squad.completion_rate}%</div>
+            <div className="text-3xl font-black text-brand">{squad.completion_rate}%</div>
             <span className="text-xs text-text-muted font-bold uppercase">Weekly Progress</span>
           </div>
         </div>
@@ -159,12 +159,12 @@ export default function StudentSquadsPage() {
             {squad.members.map((m) => (
               <div key={m.reg_no} className="p-3.5 bg-page-bg rounded-xl border border-border-light flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <InitialsAvatar name={m.name} size={36} />
+                  <Avatar name={m.name} size={36} />
                   <div>
                     <div className="font-bold text-sm text-text-main flex items-center gap-2">
                       {m.name}
                       {m.role === 'Team Leader' && (
-                        <span className="px-2 py-0.5 bg-primary-purple/10 border border-primary-purple/20 text-primary-purple text-[10px] font-bold rounded-full">
+                        <span className="px-2 py-0.5 bg-brand/10 border border-brand/20 text-brand text-[10px] font-bold rounded-full">
                           Team Leader
                         </span>
                       )}

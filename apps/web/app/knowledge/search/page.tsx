@@ -31,7 +31,7 @@ async function searchArticles(query: string, supabase: Awaited<ReturnType<typeof
     .split(/\s+/)
     .map(w => w.replace(/[^a-zA-Z0-9]/g, ''))
     .filter(w => w.length > 1)
-    .join(' | ')
+    .join(' or ')
 
   if (tsQuery) {
     const { data: ftsResults, error } = await supabase
@@ -90,12 +90,12 @@ export default async function KnowledgeSearchPage({
               name="q"
               defaultValue={query}
               placeholder="Search by company, topic, or keyword..."
-              className="flex-1 px-5 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-base shadow-sm"
+              className="flex-1 px-5 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent text-base shadow-sm"
               autoFocus
             />
             <button
               type="submit"
-              className="px-8 py-3 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700 transition shadow-sm"
+              className="px-8 py-3 bg-brand-600 text-white rounded-xl font-medium hover:bg-brand-700 transition shadow-sm"
             >
               Search
             </button>
@@ -120,7 +120,7 @@ export default async function KnowledgeSearchPage({
                 </p>
                 <Link
                   href="/knowledge"
-                  className="mt-6 inline-block px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition"
+                  className="mt-6 inline-block px-6 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-medium hover:bg-brand-700 transition"
                 >
                   Browse All Articles
                 </Link>
@@ -132,11 +132,11 @@ export default async function KnowledgeSearchPage({
                 <Link
                   key={article.id}
                   href={`/knowledge/${article.id}`}
-                  className="block bg-white rounded-2xl border border-gray-200 p-6 hover:border-indigo-300 hover:shadow-md transition-all group"
+                  className="block bg-white rounded-2xl border border-gray-200 p-6 hover:border-brand-300 hover:shadow-md transition-all group"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-base font-semibold text-gray-900 group-hover:text-indigo-600 transition truncate mb-1">
+                      <h3 className="text-base font-semibold text-gray-900 group-hover:text-brand-600 transition truncate mb-1">
                         {article.title}
                       </h3>
                       {article.summary && (
@@ -156,7 +156,7 @@ export default async function KnowledgeSearchPage({
                           </span>
                         )}
                         {article.tags?.slice(0, 3).map(tag => (
-                          <span key={tag} className="px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-full">
+                          <span key={tag} className="px-2.5 py-1 bg-brand-50 text-brand-600 rounded-full">
                             #{tag}
                           </span>
                         ))}

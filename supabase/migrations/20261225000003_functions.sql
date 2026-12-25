@@ -97,6 +97,7 @@ SELECT '{
     "tasks": true,
     "codebox": true,
     "mock_exams": true,
+    "auto_mock_exams": true,
     "communication": true,
     "knowledge_brain": true,
     "interview_patterns": true,
@@ -418,11 +419,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 
 -- Does this person's authority cover the batch? (The permission itself is
--- checked separately.) A null batch means "everyone".
+-- checked separately.) Something without a batch reaches every batch, so it
+-- takes authority over all of them.
 CREATE OR REPLACE FUNCTION public.can_manage_batch(p_user_id uuid, p_batch_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT p_batch_id IS NULL
-        OR p_batch_id = public.get_user_batch_id(p_user_id)
+    SELECT COALESCE(p_batch_id = public.get_user_batch_id(p_user_id), false)
         OR public.manages_all_batches(p_user_id);
 $$;
 
@@ -928,7 +929,7 @@ BEGIN
     IF v_batch IS NULL THEN RAISE EXCEPTION 'Student or batch not found'; END IF;
     IF NOT public.is_faculty_or_hod(p_mentor_id) THEN RAISE EXCEPTION 'The mentor must be a faculty member'; END IF;
     IF NOT (public.is_faculty_or_hod(v_actor)
-            OR (public.user_has_permission(v_actor, 'manage_members') AND public.can_manage_batch(v_actor, v_batch))) THEN
+            OR (public.user_has_permission(v_actor, 'configure_teams') AND public.can_manage_batch(v_actor, v_batch))) THEN
         RAISE EXCEPTION 'Not authorized for this batch' USING ERRCODE = '42501';
     END IF;
 
@@ -954,7 +955,7 @@ DECLARE
 BEGIN
     IF v_batch IS NULL THEN RAISE EXCEPTION 'Choose a batch'; END IF;
     IF NOT (public.is_faculty_or_hod(v_actor)
-            OR (public.user_has_permission(v_actor, 'manage_members') AND public.can_manage_batch(v_actor, v_batch))) THEN
+            OR (public.user_has_permission(v_actor, 'configure_teams') AND public.can_manage_batch(v_actor, v_batch))) THEN
         RAISE EXCEPTION 'Not authorized for this batch' USING ERRCODE = '42501';
     END IF;
     -- Least-loaded mentors first, so repeated runs stay balanced.
@@ -1484,21 +1485,35 @@ $$;
 -- Moves batches through their life from their start and end years: onboarding,
 -- junior, senior (final year), graduated. Graduates become alumni and lose
 -- student-side roles, except that the last superadmin is never removed.
+CREATE OR REPLACE FUNCTION public.batch_status_for(p_start_year integer, p_end_year integer) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    SELECT CASE
+        WHEN CURRENT_DATE >= make_date(p_end_year, m.month, 1) THEN 'graduated'
+        WHEN CURRENT_DATE >= make_date(p_end_year - 1, m.month, 1) THEN 'active_senior'
+        WHEN CURRENT_DATE >= make_date(p_start_year, m.month, 1) THEN 'active_junior'
+        ELSE 'pending_onboarding'
+    END
+    FROM (SELECT LEAST(GREATEST(COALESCE((public.org_setting('identity', 'academic_year_start_month') #>> '{}')::int, 7), 1), 12) AS month) m;
+$$;
+
+-- The status always follows from the years, also right after a batch is created.
+CREATE OR REPLACE FUNCTION public.set_batch_status() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+    NEW.status := public.batch_status_for(NEW.start_year, NEW.end_year);
+    RETURN NEW;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.rotate_batch_status() RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
-    v_month INT := LEAST(GREATEST(COALESCE((public.org_setting('identity', 'academic_year_start_month') #>> '{}')::int, 7), 1), 12);
     v_batch RECORD;
     v_next  TEXT;
     v_keep  BOOLEAN;
 BEGIN
     FOR v_batch IN SELECT * FROM public.batches ORDER BY start_year FOR UPDATE LOOP
-        v_next := CASE
-            WHEN CURRENT_DATE >= make_date(v_batch.end_year, v_month, 1) THEN 'graduated'
-            WHEN CURRENT_DATE >= make_date(v_batch.end_year - 1, v_month, 1) THEN 'active_senior'
-            WHEN CURRENT_DATE >= make_date(v_batch.start_year, v_month, 1) THEN 'active_junior'
-            ELSE 'pending_onboarding'
-        END;
+        v_next := public.batch_status_for(v_batch.start_year, v_batch.end_year);
         IF v_batch.status IS DISTINCT FROM v_next THEN
             UPDATE public.batches SET status = v_next, updated_at = now() WHERE id = v_batch.id;
             INSERT INTO public.audit_logs (action, entity_type, entity_id, batch_id, metadata)
@@ -1605,6 +1620,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     FROM public.users u
     WHERE u.id = ANY (p_ids[1:500])
       AND EXISTS (SELECT 1 FROM public.users me WHERE me.id = public.current_user_id());
+$$;
+
+-- Staff who can be chosen as mentors.
+CREATE OR REPLACE FUNCTION public.list_mentors() RETURNS TABLE (id uuid, name text, role_label text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    SELECT u.id, u.name, u.role_label
+    FROM public.users u
+    WHERE u.role_label IN ('Faculty', 'HOD')
+      AND (public.is_faculty_or_hod(public.current_user_id()) OR public.user_has_permission(public.current_user_id(), 'configure_teams'))
+    ORDER BY u.name;
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -2365,18 +2390,18 @@ CREATE OR REPLACE VIEW public.my_email_identities WITH (security_invoker='true')
    FROM public.user_auth_identities
   WHERE (user_auth_identities.user_id = public.current_user_id());
 
+-- Counts the sessions a student was marked for. Planned sessions, sessions
+-- without a register and excused absences do not lower anyone's percentage.
 CREATE OR REPLACE VIEW public.placement_attendance_summary WITH (security_invoker='true') AS
  SELECT u.id AS user_id,
     u.batch_id,
-    count(ps.id) AS eligible_sessions,
-    count(pa.session_id) FILTER (WHERE (pa.status = 'present'::text)) AS attended_sessions,
-        CASE
-            WHEN (count(ps.id) = 0) THEN (0)::numeric
-            ELSE round((((count(pa.session_id) FILTER (WHERE (pa.status = 'present'::text)))::numeric * 100.0) / (count(ps.id))::numeric), 2)
-        END AS attendance_pct
-   FROM ((public.users u
-     JOIN public.placement_sessions ps ON (((ps.batch_id = u.batch_id) AND ((ps.target_team_ids IS NULL) OR (u.team_id = ANY (ps.target_team_ids))))))
-     LEFT JOIN public.placement_attendance pa ON (((pa.session_id = ps.id) AND (pa.user_id = u.id))))
+    count(*) AS eligible_sessions,
+    count(*) FILTER (WHERE pa.status = 'present') AS attended_sessions,
+    round(count(*) FILTER (WHERE pa.status = 'present') * 100.0 / count(*), 2) AS attendance_pct
+   FROM public.users u
+     JOIN public.placement_sessions ps ON ps.batch_id = u.batch_id
+     JOIN public.placement_attendance pa ON pa.session_id = ps.id AND pa.user_id = u.id
+  WHERE pa.status IN ('present', 'absent')
   GROUP BY u.id, u.batch_id;
 
 CREATE OR REPLACE VIEW public.student_attendance_summary WITH (security_invoker='true') AS
@@ -2500,6 +2525,8 @@ DROP TRIGGER IF EXISTS refresh_readiness_dimensions_trigger ON public.readiness_
 CREATE TRIGGER refresh_readiness_dimensions_trigger AFTER INSERT OR UPDATE OF components_json ON public.readiness_scores FOR EACH ROW EXECUTE FUNCTION public.refresh_readiness_dimensions();
 DROP TRIGGER IF EXISTS set_device_tokens_updated_at ON public.device_tokens;
 CREATE TRIGGER set_device_tokens_updated_at BEFORE UPDATE ON public.device_tokens FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS set_batch_status ON public.batches;
+CREATE TRIGGER set_batch_status BEFORE INSERT OR UPDATE OF start_year, end_year ON public.batches FOR EACH ROW EXECUTE FUNCTION public.set_batch_status();
 DROP TRIGGER IF EXISTS set_updated_at_batches ON public.batches;
 CREATE TRIGGER set_updated_at_batches BEFORE UPDATE ON public.batches FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 DROP TRIGGER IF EXISTS set_updated_at_companies ON public.companies;

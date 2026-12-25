@@ -41,6 +41,7 @@ export default function CommunicationPracticePage() {
   const [prompts, setPrompts] = useState<PracticePrompt[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('');
   const [attempts, setAttempts] = useState<PriorAttempt[]>([]);
+  const [automatic, setAutomatic] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
 
@@ -61,6 +62,7 @@ export default function CommunicationPracticePage() {
         if (!response.ok) throw new Error(data.error || 'Practice prompts could not be loaded.');
         setPrompts(data.prompts || []);
         setAttempts(data.attempts || []);
+        setAutomatic(Boolean(data.automatic_scores));
         if (data.prompts?.[0]) setSelectedPromptId(data.prompts[0].id);
       })
       .catch((error) =>
@@ -99,7 +101,7 @@ export default function CommunicationPracticePage() {
       };
 
       mediaRecorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const blob = new Blob(chunksRef.current, { type: mediaRecorder.mimeType || 'audio/webm' });
         setAudioBlob(blob);
         setAudioUrl(URL.createObjectURL(blob));
         stream.getTracks().forEach((track) => track.stop());
@@ -174,7 +176,7 @@ export default function CommunicationPracticePage() {
       <div className="flex items-center gap-2">
         <Link
           href="/student/train"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8C877E] hover:text-[#FF6B4A] transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8C877E] hover:text-brand transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           Train Gymnasium & Daily Five
@@ -184,7 +186,7 @@ export default function CommunicationPracticePage() {
       {/* Page Title & Intro */}
       <header className="space-y-1">
         <div className="flex items-center gap-2.5">
-          <span className="p-2 rounded-xl bg-[#FF6B4A]/10 text-[#FF6B4A]">
+          <span className="p-2 rounded-xl bg-brand/10 text-brand">
             <BrainCircuit className="w-5 h-5" />
           </span>
           <h1 className="text-2xl font-black text-[#1A1A1A]">Communication Practice</h1>
@@ -218,7 +220,7 @@ export default function CommunicationPracticePage() {
       {/* Prompt Selection & Display Card */}
       <div className="bg-white rounded-3xl border border-[#EFE9E0] p-6 sm:p-8 shadow-xs space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-[#F5EFE6] pb-3">
-          <span className="text-[11px] font-black uppercase tracking-wider text-[#FF6B4A]">
+          <span className="text-[11px] font-black uppercase tracking-wider text-brand">
             Interview Practice Prompt
           </span>
           <span className="text-[11px] font-bold text-[#8C877E]">
@@ -236,7 +238,7 @@ export default function CommunicationPracticePage() {
                 setSelectedPromptId(e.target.value);
                 resetRecording();
               }}
-              className="w-full rounded-xl border border-[#EFE9E0] bg-[#FAF6F0] px-4 py-2.5 text-xs font-bold text-[#1A1A1A] outline-none focus:border-[#FF6B4A]"
+              className="w-full rounded-xl border border-[#EFE9E0] bg-[#FAF6F0] px-4 py-2.5 text-xs font-bold text-[#1A1A1A] outline-none focus:border-brand"
             >
               {prompts.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -251,7 +253,7 @@ export default function CommunicationPracticePage() {
 
             {selectedPrompt?.evaluation_focus?.length ? (
               <p className="text-xs font-semibold text-[#8C877E] flex items-center gap-1.5 pt-1">
-                <Sparkles className="w-3.5 h-3.5 text-[#FF6B4A]" />
+                <Sparkles className="w-3.5 h-3.5 text-brand" />
                 Evaluation Focus: {selectedPrompt.evaluation_focus.join(' · ')}
               </p>
             ) : null}
@@ -282,7 +284,7 @@ export default function CommunicationPracticePage() {
                 type="button"
                 onClick={startRecording}
                 disabled={!selectedPrompt}
-                className="w-20 h-20 bg-[#FF6B4A] hover:bg-[#E4572E] text-white rounded-full flex items-center justify-center shadow-lg shadow-[#FF6B4A]/25 transition-transform hover:scale-105 active:scale-95 disabled:opacity-50"
+                className="w-20 h-20 bg-brand hover:bg-brand-strong text-white rounded-full flex items-center justify-center shadow-lg shadow-brand/25 transition-transform hover:scale-105 active:scale-95 disabled:opacity-50"
                 aria-label="Start recording"
               >
                 <Mic className="w-8 h-8" />
@@ -314,24 +316,24 @@ export default function CommunicationPracticePage() {
                 type="button"
                 onClick={submitAudio}
                 disabled={isUploading}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-[#FF6B4A] hover:bg-[#E4572E] shadow-md shadow-[#FF6B4A]/20 transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-brand hover:bg-brand-strong shadow-md shadow-brand/20 transition-all disabled:opacity-50"
               >
                 {isUploading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Evaluating with AI Senior…
+                    Sending…
                   </>
                 ) : (
                   <>
                     <UploadCloud className="w-4 h-4" />
-                    Evaluate with AI Senior
+                    {automatic ? 'Send and score' : 'Save recording'}
                   </>
                 )}
               </button>
             </div>
             {isUploading && (
               <p className="text-xs text-[#8C877E] animate-pulse">
-                Cascading through OpenRouter free models for evaluation…
+                This can take up to a minute…
               </p>
             )}
           </div>
@@ -345,52 +347,56 @@ export default function CommunicationPracticePage() {
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-black text-[#1A1A1A]">Evaluation Complete</h3>
+                <h3 className="text-lg font-black text-[#1A1A1A]">{result.scores ? 'Your result' : 'Recording saved'}</h3>
                 <p className="text-[11px] font-semibold text-[#8C877E]">
-                  Evaluated via {result.model_used || 'OpenRouter AI'}
+                  {result.scores ? `Scored by ${result.model_used}. Take it as a hint, not a grade.` : result.message}
                 </p>
               </div>
             </div>
 
+            {result.scores && <>
             {/* Score Metrics Grid */}
             <div className="grid grid-cols-3 gap-3">
               <div className="bg-[#FAF6F0] p-4 rounded-2xl border border-[#EFE9E0] text-center">
                 <p className="text-[10px] font-black uppercase text-[#8C877E]">Clarity</p>
                 <p className="text-2xl font-black text-[#1A1A1A] mt-1">
-                  {result.scores?.clarity_score ?? 8}/10
+                  {result.scores.clarity_score}/10
                 </p>
               </div>
               <div className="bg-[#FAF6F0] p-4 rounded-2xl border border-[#EFE9E0] text-center">
                 <p className="text-[10px] font-black uppercase text-[#8C877E]">Structure</p>
                 <p className="text-2xl font-black text-[#1A1A1A] mt-1">
-                  {result.scores?.structure_score ?? 7}/10
+                  {result.scores.structure_score}/10
                 </p>
               </div>
               <div className="bg-[#FAF6F0] p-4 rounded-2xl border border-[#EFE9E0] text-center">
                 <p className="text-[10px] font-black uppercase text-[#8C877E]">Filler Words</p>
-                <p className="text-2xl font-black text-[#FF6B4A] mt-1">
-                  {result.scores?.filler_word_count ?? 1}
+                <p className="text-2xl font-black text-brand mt-1">
+                  {result.scores.filler_word_count ?? '—'}
                 </p>
               </div>
             </div>
 
             {/* Feedback Callout */}
             <div className="bg-[#FFF8F0] p-5 rounded-2xl border border-[#FFE2BE] space-y-3">
-              <h4 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#FF6B4A]">
+              <h4 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-brand">
                 <BrainCircuit className="w-4 h-4" /> Senior Feedback
               </h4>
               <p className="text-xs sm:text-sm text-[#1A1A1A] leading-relaxed">
-                {result.scores?.brief_feedback}
+                {result.scores.brief_feedback}
               </p>
               <div className="bg-white p-3.5 rounded-xl border border-[#FFE2BE] mt-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#FF6B4A] mb-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-brand mb-1">
                   Next Step Advice
                 </p>
                 <p className="text-xs text-[#55514B]">
-                  {result.scores?.suggested_improvement}
+                  {result.scores.suggested_improvement}
                 </p>
               </div>
             </div>
+
+            </>}
+            {result.transcript && <details className="rounded-2xl border border-[#EFE9E0] p-4 text-sm"><summary className="cursor-pointer font-bold">What you said</summary><p className="mt-2 whitespace-pre-wrap leading-6">{result.transcript}</p></details>}
 
             {/* Actions */}
             <div className="flex justify-center pt-2">
@@ -421,8 +427,7 @@ export default function CommunicationPracticePage() {
                 <div>
                   <p className="text-xs font-bold text-[#1A1A1A]">{attempt.prompt_text}</p>
                   <p className="text-[11px] text-[#8C877E] mt-1">
-                    Clarity: {attempt.ai_scores_json?.clarity_score ?? '—'}/10 · Structure:{' '}
-                    {attempt.ai_scores_json?.structure_score ?? '—'}/10 · {attempt.duration_seconds}s
+                    {attempt.ai_scores_json ? `Clarity ${attempt.ai_scores_json.clarity_score}/10 · Structure ${attempt.ai_scores_json.structure_score}/10` : 'Not scored'} · {attempt.duration_seconds}s
                   </p>
                 </div>
                 <span className="shrink-0 text-[10px] font-bold text-[#8C877E]">

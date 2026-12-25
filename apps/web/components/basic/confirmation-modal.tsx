@@ -50,7 +50,7 @@ export default function ConfirmationModal({
         <div className={`h-32 flex items-center justify-center relative overflow-hidden ${
           variant === 'danger' ? 'bg-gradient-to-br from-red-500 to-rose-600' :
           variant === 'success' ? 'bg-gradient-to-br from-emerald-500 to-teal-600' :
-          'bg-gradient-to-br from-blue-500 to-indigo-600'
+          'bg-gradient-to-br from-blue-500 to-brand-600'
         }`}>
           <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
           
@@ -93,7 +93,7 @@ export default function ConfirmationModal({
             <button
               onClick={onConfirm}
               className={`flex-1 rounded-2xl text-white py-4 text-xs font-black uppercase tracking-[0.15em] shadow-xl transition-all active:scale-[0.98] ${
-                variant === 'danger' ? 'bg-primary-purple hover:bg-rose-700 shadow-rose-100' :
+                variant === 'danger' ? 'bg-brand hover:bg-rose-700 shadow-rose-100' :
                 variant === 'success' ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-100' :
                 'bg-blue-600 hover:bg-blue-700 shadow-blue-100'
               }`}

@@ -17,9 +17,11 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useSettings } from '@/components/providers/settings-provider';
+import { TodayTasks } from '@/components/student/TodayTasks';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentProfile } from '@/lib/current-profile';
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar';
+import Avatar from '@/components/basic/Avatar';
 
 const StatCard = ({ title, value, trend, icon: Icon, color, delay }: any) => (
   <motion.div
@@ -67,6 +69,7 @@ interface DashboardData {
 }
 
 export default function StudentDashboard() {
+  const settings = useSettings();
   const [data, setData] = React.useState<DashboardData | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -87,7 +90,7 @@ export default function StudentDashboard() {
 
       const batchId = me?.batch_id ?? null;
 
-      let batchCode = 'MCA';
+      let batchCode = '';
       let scoreRow: any = null;
       let streakRow: any = null;
       let articles: any[] = [];
@@ -133,7 +136,7 @@ export default function StudentDashboard() {
             ? supabase
                 .from('preparation_tracks')
                 .select('id, title, stage, estimated_weeks')
-                .eq('batch_id', batchId)
+                .or(`batch_id.is.null,batch_id.eq.${batchId}`)
                 .eq('is_active', true)
                 .order('created_at', { ascending: false })
                 .limit(2)
@@ -162,9 +165,7 @@ export default function StudentDashboard() {
         // Resolve Senior Lineage
         if (lineageRes?.data?.senior_user_id) {
           const { data: seniorUser } = await supabase
-            .from('users')
-            .select('name')
-            .eq('id', lineageRes.data.senior_user_id)
+            .rpc('get_people', { p_ids: [lineageRes.data.senior_user_id] })
             .maybeSingle();
 
           if (seniorUser?.name) {
@@ -177,12 +178,10 @@ export default function StudentDashboard() {
         const authorMap = new Map<string, { name: string; role: string }>();
         if (authorIds.length > 0) {
           const { data: authorUsers } = await supabase
-            .from('users')
-            .select('id, name, role_label')
-            .in('id', authorIds);
+            .rpc('get_people', { p_ids: authorIds });
 
           for (const u of authorUsers || []) {
-            authorMap.set(u.id, { name: u.name, role: u.role_label || 'MCA Alumni' });
+            authorMap.set(u.id, { name: u.name, role: u.role_label || 'Alumni' });
           }
         }
 
@@ -216,7 +215,7 @@ export default function StudentDashboard() {
               title: a.title,
               tag: (a.tags && a.tags[0]) || 'TECH_GUIDE',
               authorName: auth?.name || 'Verified Senior',
-              authorRole: auth?.role || 'MCA Alumni',
+              authorRole: auth?.role || 'Alumni',
             };
           }),
           upcomingExams,
@@ -251,7 +250,7 @@ export default function StudentDashboard() {
         body: JSON.stringify({ query: aiQuery }),
       });
       const resData = await res.json();
-      setAiResponse(resData.success ? resData.answer : 'Sorry, I encountered an error. Please try again.');
+      setAiResponse(resData.success ? resData.answer : resData.error || 'Something went wrong. Please try again.');
     } catch {
       setAiResponse('Connection failed. Please try again.');
     } finally {
@@ -261,9 +260,9 @@ export default function StudentDashboard() {
 
   const getBand = (score: number) => {
     if (score >= 80) return { label: 'STRONG', color: 'bg-emerald-600 text-white' };
-    if (score >= 60) return { label: 'BUILDING', color: 'bg-illus-gold text-white' };
-    if (score >= 40) return { label: 'NEEDS ATTENTION', color: 'bg-primary-purple text-white' };
-    return { label: 'AT RISK', color: 'bg-deep-violet text-white' };
+    if (score >= 60) return { label: 'BUILDING', color: 'bg-gold text-white' };
+    if (score >= 40) return { label: 'NEEDS ATTENTION', color: 'bg-brand text-white' };
+    return { label: 'AT RISK', color: 'bg-brand-strong text-white' };
   };
 
   if (loading) {
@@ -336,7 +335,7 @@ export default function StudentDashboard() {
                 cy="50"
                 r="44"
                 fill="none"
-                stroke="var(--primary-purple)"
+                stroke="var(--brand)"
                 strokeWidth="8"
                 strokeLinecap="round"
                 strokeDasharray={`${(readinessScore / 100) * 276.46} 276.46`}
@@ -346,7 +345,7 @@ export default function StudentDashboard() {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-[44px] font-black text-text-main leading-none">
-                {hasReadiness ? Math.round(readinessScore) : '0'}
+                {hasReadiness ? Math.round(readinessScore) : '—'}
               </span>
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">/ 100</span>
               <span className={`mt-2 text-[9px] font-bold px-2.5 py-0.5 rounded-full ${band.color}`}>
@@ -361,7 +360,7 @@ export default function StudentDashboard() {
               <h2 className="text-[18px] font-black text-text-main">Readiness Score Breakdown</h2>
               <Link
                 href="/student/readiness"
-                className="text-[13px] font-bold text-primary-purple flex items-center gap-1 hover:underline"
+                className="text-[13px] font-bold text-brand flex items-center gap-1 hover:underline"
               >
                 Full Analysis <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -375,7 +374,7 @@ export default function StudentDashboard() {
                       <span className="text-[13px] font-black text-text-main">0%</span>
                     </div>
                     <div className="h-2 bg-border-light rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-primary-purple/40 w-0" />
+                      <div className="h-full rounded-full bg-brand/40 w-0" />
                     </div>
                   </div>
                 ))}
@@ -399,7 +398,7 @@ export default function StudentDashboard() {
                       initial={{ width: 0 }}
                       animate={{ width: `${Math.min(value, 100)}%` }}
                       transition={{ delay: 0.3 + i * 0.1, duration: 0.8, ease: 'easeOut' }}
-                      className="h-full rounded-full bg-primary-purple"
+                      className="h-full rounded-full bg-brand"
                     />
                   </div>
                 </motion.div>
@@ -409,22 +408,24 @@ export default function StudentDashboard() {
         </div>
       </motion.div>
 
+      {settings.features.tasks && <TodayTasks />}
+
       {/* 4 Stat Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Readiness Score"
-          value={hasReadiness ? Math.round(readinessScore) : '0'}
+          value={hasReadiness ? Math.round(readinessScore) : '—'}
           trend={band.label}
           icon={Award}
-          color="bg-primary-purple"
+          color="bg-brand"
           delay={0.1}
         />
         <StatCard
           title="Current Streak"
           value={data?.streak ?? 0}
-          trend="Days via Flutter App"
+          trend="Days in a row"
           icon={Flame}
-          color="bg-deep-violet"
+          color="bg-brand-strong"
           delay={0.2}
         />
         <StatCard
@@ -432,7 +433,7 @@ export default function StudentDashboard() {
           value={data?.examsTakenCount ?? 0}
           trend="Lifetime"
           icon={ClipboardList}
-          color="bg-illus-gold"
+          color="bg-gold"
           delay={0.3}
         />
         <StatCard
@@ -440,7 +441,7 @@ export default function StudentDashboard() {
           value={data?.articlesCount ?? 0}
           trend="Across the Knowledge Brain"
           icon={BookOpen}
-          color="bg-electric-blue"
+          color="bg-sage"
           delay={0.4}
         />
       </div>
@@ -453,10 +454,10 @@ export default function StudentDashboard() {
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col">
             <div className="p-6 border-b border-page-bg flex justify-between items-center">
               <div className="flex items-center gap-2">
-                <ClipboardList className="w-5 h-5 text-primary-purple" />
+                <ClipboardList className="w-5 h-5 text-brand" />
                 <h3 className="text-[16px] font-bold text-text-main">Upcoming Mock Exams</h3>
               </div>
-              <span className="text-[13px] font-bold text-primary-purple">
+              <span className="text-[13px] font-bold text-brand">
                 {data?.upcomingExams.length ?? 0} Scheduled
               </span>
             </div>
@@ -474,11 +475,11 @@ export default function StudentDashboard() {
                 return (
                   <div
                     key={exam.id}
-                    className="flex items-center justify-between p-4 rounded-[16px] border border-border-light hover:border-primary-purple/30 transition-colors group"
+                    className="flex items-center justify-between p-4 rounded-[16px] border border-border-light hover:border-brand/30 transition-colors group"
                   >
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-[12px] bg-page-bg flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[16px] font-black text-primary-purple leading-none">{daysLeft}</span>
+                        <span className="text-[16px] font-black text-brand leading-none">{daysLeft}</span>
                         <span className="text-[8px] font-bold text-text-muted uppercase">days</span>
                       </div>
                       <div>
@@ -497,7 +498,7 @@ export default function StudentDashboard() {
                     </div>
                     <Link
                       href="/student/exams"
-                      className="px-4 py-2 bg-primary-purple text-white rounded-[10px] text-[12px] font-bold opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                      className="px-4 py-2 bg-brand text-white rounded-[10px] text-[12px] font-bold opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                     >
                       Details →
                     </Link>
@@ -506,7 +507,7 @@ export default function StudentDashboard() {
               })}
               <Link
                 href="/student/exams"
-                className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-primary-purple rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors"
+                className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors"
               >
                 View All Exams <ArrowRight className="w-4 h-4" />
               </Link>
@@ -516,9 +517,9 @@ export default function StudentDashboard() {
           {/* AI Senior Quick Ask */}
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center gap-2 mb-6">
-              <BrainCircuit className="w-5 h-5 text-primary-purple" />
+              <BrainCircuit className="w-5 h-5 text-brand" />
               <h3 className="text-[16px] font-bold text-text-main">Ask the AI Senior</h3>
-              <span className="text-[10px] font-bold bg-primary-purple text-white px-2 py-0.5 rounded-full ml-auto">
+              <span className="text-[10px] font-bold bg-brand text-white px-2 py-0.5 rounded-full ml-auto">
                 RAG-Powered
               </span>
             </div>
@@ -529,18 +530,18 @@ export default function StudentDashboard() {
                 onChange={(e) => setAiQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAiAsk()}
                 placeholder="E.g. How should I improve arrays this week using approved department guidance?"
-                className="w-full bg-page-bg border border-border-light rounded-xl px-4 py-3 pr-12 text-[14px] text-text-main placeholder-text-muted outline-none focus:border-primary-purple transition-colors"
+                className="w-full bg-page-bg border border-border-light rounded-xl px-4 py-3 pr-12 text-[14px] text-text-main placeholder-text-muted outline-none focus:border-brand transition-colors"
               />
               <button
                 onClick={handleAiAsk}
                 disabled={isAiLoading}
-                className="absolute right-2 top-2 p-1.5 bg-primary-purple hover:bg-deep-violet rounded-lg text-white transition-colors disabled:opacity-50"
+                className="absolute right-2 top-2 p-1.5 bg-brand hover:bg-brand-strong rounded-lg text-white transition-colors disabled:opacity-50"
               >
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
             {isAiLoading && (
-              <p className="text-[13px] text-primary-purple animate-pulse">Searching the Knowledge Brain...</p>
+              <p className="text-[13px] text-brand animate-pulse">Searching the Knowledge Brain...</p>
             )}
             {aiResponse && (
               <div className="p-4 bg-page-bg border border-border-light rounded-xl">
@@ -549,7 +550,7 @@ export default function StudentDashboard() {
             )}
             <Link
               href="/student/ai-senior"
-              className="mt-4 flex items-center gap-1.5 text-[13px] font-bold text-primary-purple hover:underline"
+              className="mt-4 flex items-center gap-1.5 text-[13px] font-bold text-brand hover:underline"
             >
               Open Full AI Senior Chat <ChevronRight className="w-4 h-4" />
             </Link>
@@ -559,7 +560,7 @@ export default function StudentDashboard() {
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col">
             <div className="p-6 border-b border-page-bg flex justify-between items-center">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-primary-purple" />
+                <BookOpen className="w-5 h-5 text-brand" />
                 <h3 className="text-[16px] font-bold text-text-main">Knowledge Brain — Recent Articles</h3>
               </div>
             </div>
@@ -573,28 +574,28 @@ export default function StudentDashboard() {
                 <Link
                   key={article.id}
                   href={`/student/knowledge-brain?id=${article.id}`}
-                  className="flex items-start gap-4 p-4 rounded-[16px] border border-border-light hover:border-primary-purple/40 hover:bg-page-bg/30 transition-all cursor-pointer group shadow-sm bg-white"
+                  className="flex items-start gap-4 p-4 rounded-[16px] border border-border-light hover:border-brand/40 hover:bg-page-bg/30 transition-all cursor-pointer group shadow-sm bg-white"
                 >
-                  <div className="w-10 h-10 rounded-[10px] bg-violet-50 flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4 text-primary-purple" />
+                  <div className="w-10 h-10 rounded-[10px] bg-brand-50 flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4 text-brand" />
                   </div>
                   <div className="flex-1">
-                    <span className="text-[9px] font-bold text-primary-purple uppercase tracking-wider">
+                    <span className="text-[9px] font-bold text-brand uppercase tracking-wider">
                       {article.tag}
                     </span>
-                    <h4 className="text-[14px] font-bold text-text-main mt-0.5 mb-1 group-hover:text-primary-purple transition-colors">
+                    <h4 className="text-[14px] font-bold text-text-main mt-0.5 mb-1 group-hover:text-brand transition-colors">
                       {article.title}
                     </h4>
                     <p className="text-[11px] font-semibold text-text-muted">
                       {article.authorRole} · {article.authorName} · Approved ✓
                     </p>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-primary-purple group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+                  <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-brand group-hover:translate-x-1 transition-all shrink-0 mt-1" />
                 </Link>
               ))}
               <Link
                 href="/student/knowledge-brain"
-                className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-primary-purple rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors"
+                className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors"
               >
                 Browse Knowledge Brain <ArrowRight className="w-4 h-4" />
               </Link>
@@ -607,12 +608,12 @@ export default function StudentDashboard() {
           {/* Your Senior Lineage Card */}
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center gap-2 mb-5">
-              <Users className="w-5 h-5 text-primary-purple" />
+              <Users className="w-5 h-5 text-brand" />
               <h3 className="text-[16px] font-bold text-text-main">Your Senior</h3>
             </div>
             {data?.senior ? (
               <div className="flex flex-col items-center text-center gap-3">
-                <InitialsAvatar name={data.senior.name} size={64} className="text-xl shadow-lg" />
+                <Avatar name={data.senior.name} size={64} className="text-xl shadow-lg" />
                 <div>
                   <h4 className="text-[15px] font-black text-text-main">{data.senior.name}</h4>
                 </div>
@@ -623,7 +624,7 @@ export default function StudentDashboard() {
                 )}
                 <Link
                   href="/student/lineage"
-                  className="w-full py-2 bg-page-bg text-primary-purple rounded-[10px] text-[12px] font-bold text-center hover:bg-border-light transition-colors"
+                  className="w-full py-2 bg-page-bg text-brand rounded-[10px] text-[12px] font-bold text-center hover:bg-border-light transition-colors"
                 >
                   View Lineage Mentors
                 </Link>
@@ -631,7 +632,7 @@ export default function StudentDashboard() {
             ) : (
               <div className="text-center py-4">
                 <p className="text-[13px] text-text-muted mb-3">No senior assigned yet.</p>
-                <Link href="/student/lineage" className="text-[12px] font-bold text-primary-purple hover:underline">
+                <Link href="/student/lineage" className="text-[12px] font-bold text-brand hover:underline">
                   View Lineage Program
                 </Link>
               </div>
@@ -642,7 +643,7 @@ export default function StudentDashboard() {
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-primary-purple" />
+                <ShieldCheck className="w-5 h-5 text-brand" />
                 <h3 className="text-[14px] font-bold text-text-main">Your Private Readiness</h3>
               </div>
               {data?.batchCode && (
@@ -654,18 +655,18 @@ export default function StudentDashboard() {
             {data?.score === null || data?.score === undefined ? (
               <p className="text-[13px] text-text-muted text-center py-4">Complete verified preparation activities to build your first readiness snapshot.</p>
             ) : (
-              <div className="rounded-2xl border border-primary-purple/15 bg-primary-purple/5 p-4 text-center">
-                <p className="text-3xl font-black text-primary-purple">{Math.round(data.score)}</p>
+              <div className="rounded-2xl border border-brand/15 bg-brand/5 p-4 text-center">
+                <p className="text-3xl font-black text-brand">{Math.round(data.score)}</p>
                 <p className="mt-1 text-[11px] font-bold text-text-muted">Your latest evidence-based score</p>
               </div>
             )}
-            <p className="text-[10px] text-text-muted mt-3 text-center">Private by design. PSGMX never ranks you against named peers.</p>
+            <p className="text-[10px] text-text-muted mt-3 text-center">Private by design. You are never ranked against named peers.</p>
           </div>
 
           {/* Preparation track teaser */}
           <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
             <div className="flex items-center gap-2 mb-4">
-              <Route className="w-5 h-5 text-primary-purple" />
+              <Route className="w-5 h-5 text-brand" />
               <h3 className="text-[14px] font-bold text-text-main">Active Preparation Tracks</h3>
             </div>
             {(data?.preparationTracks.length ?? 0) === 0 && (
@@ -675,7 +676,7 @@ export default function StudentDashboard() {
             )}
             {data?.preparationTracks.map((track) => (
               <div key={track.id} className="flex items-center gap-3 mb-3 last:mb-0">
-                <div className="w-8 h-8 rounded-lg bg-page-bg flex items-center justify-center text-[13px] font-black text-primary-purple shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-page-bg flex items-center justify-center text-[13px] font-black text-brand shrink-0">
                   {track.title[0]}
                 </div>
                 <div>
@@ -688,7 +689,7 @@ export default function StudentDashboard() {
             ))}
             <Link
               href="/student/interview-patterns"
-              className="mt-3 flex items-center gap-1.5 text-[13px] font-bold text-primary-purple hover:underline"
+              className="mt-3 flex items-center gap-1.5 text-[13px] font-bold text-brand hover:underline"
             >
               Explore Interview Patterns <ArrowRight className="w-4 h-4" />
             </Link>

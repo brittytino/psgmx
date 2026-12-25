@@ -1,62 +1,52 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from 'next'
+import { GeistSans } from 'geist/font/sans'
+import { SettingsProvider } from '@/components/providers/settings-provider'
+import { UIProvider } from '@/components/providers/ui-provider'
+import { appUrl, publicEnv } from '@/lib/env'
+import { getSettings } from '@/lib/settings/server'
+import { brandStyle } from '@/lib/settings/theme'
+import './globals.css'
 
-import "./globals.css";
+// Names, colours and backend addresses are read on every request, so one build
+// serves any college and a changed setting shows up without a rebuild.
+export const dynamic = 'force-dynamic'
 
-import LoadingBar from "@/components/basic/LoadingBar";
-import RouteLoadingOverlay from "@/components/basic/RouteLoadingOverlay";
-import { Suspense } from "react";
-import { UIProvider } from "@/components/providers/ui-provider";
-import IOSInstallModal from "@/components/platform/IOSInstallModal";
-import DesktopOnlyRouteGuard from "@/components/platform/DesktopOnlyRouteGuard";
-import { Geist } from "next/font/google";
-import { cn } from "@/lib/utils";
+export async function generateMetadata(): Promise<Metadata> {
+  const { branding, institution } = await getSettings()
+  const description = branding.tagline
+  return {
+    metadataBase: new URL(appUrl()),
+    title: { default: branding.app_name, template: `%s · ${branding.app_name}` },
+    description,
+    applicationName: branding.app_name,
+    appleWebApp: { capable: true, title: branding.short_name || branding.app_name },
+    icons: {
+      icon: branding.favicon_url || branding.logo_url || '/logo.png',
+      apple: branding.favicon_url || branding.logo_url || '/apple-touch-icon.png',
+    },
+    openGraph: { title: branding.app_name, description, siteName: institution.name, type: 'website' },
+  }
+}
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+export async function generateViewport(): Promise<Viewport> {
+  const { branding } = await getSettings()
+  return { themeColor: branding.primary_color, width: 'device-width', initialScale: 1 }
+}
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://psgmx.tech"),
-  title: "PSGMX | Department OS",
-  description: "The digital soul of the MCA department.",
-  icons: {
-    icon: "/logo.webp",
-  },
-  openGraph: {
-    title: "PSGMX | Department OS",
-    description: "The digital soul of the MCA department.",
-    url: "https://psgmx.app",
-    siteName: "PSGMX",
-    images: [
-      {
-        url: "/ogimagee.webp",
-        width: 1200,
-        height: 630,
-        alt: "PSGMX Department OS",
-      },
-    ],
-    locale: "en_US",
-    type: "website",
-  },
-};
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const settings = await getSettings()
+  // "<" is escaped so that no value can close the script element.
+  const env = JSON.stringify(publicEnv()).replace(/</g, '\\u003c')
   return (
-    <html lang="en" className={cn("font-sans", geist.variable)}>
-      <body className="antialiased bg-page-bg text-text-main font-sans">
-        <UIProvider>
-          <Suspense fallback={null}>
-            <LoadingBar />
-            <RouteLoadingOverlay />
-          </Suspense>
-          <DesktopOnlyRouteGuard />
-          {children}
-        </UIProvider>
-        {/* iOS "Add to Home Screen" install guide — client-side only, no-op on non-iOS */}
-        <IOSInstallModal />
+    <html lang="en" className={`font-sans ${GeistSans.variable}`} style={brandStyle(settings.branding.primary_color)}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `window.__APP_ENV__=${env}` }} />
+      </head>
+      <body className="bg-page-bg font-sans text-text-main antialiased">
+        <SettingsProvider settings={settings}>
+          <UIProvider>{children}</UIProvider>
+        </SettingsProvider>
       </body>
     </html>
-  );
+  )
 }

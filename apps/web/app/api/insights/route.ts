@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     }
 
     for (const row of currentScores ?? []) {
-      bands[bandFor(row.score)]++
+      bands[bandFor(row.score ?? 0)]++
     }
 
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString()

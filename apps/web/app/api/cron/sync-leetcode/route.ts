@@ -11,7 +11,7 @@ async function fetchStats(username: string): Promise<Stats | null> {
   try {
     const response = await fetch('https://leetcode.com/graphql', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'PSGMX-Preparation-Sync/2.0', Referer: 'https://leetcode.com' },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; PlacementPlatform)', Referer: 'https://leetcode.com' },
       body: JSON.stringify({ query, variables: { username } }),
       signal: AbortSignal.timeout(12_000),
     })

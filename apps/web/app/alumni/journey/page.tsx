@@ -14,9 +14,10 @@ import {
   Sparkles,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useSettings } from '@/components/providers/settings-provider'
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar'
+import Avatar from '@/components/basic/Avatar'
 
 type AlumniJourney = {
   name: string
@@ -35,6 +36,7 @@ type AlumniJourney = {
 }
 
 export default function JourneyPage() {
+  const { institution } = useSettings()
   const supabase = React.useMemo(() => createClient(), [])
   const [data, setData] = React.useState<AlumniJourney | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -75,7 +77,7 @@ export default function JourneyPage() {
         setData({
           name: me.name,
           regNo: me.reg_no || '',
-          batchCode: batch?.batch_code ?? 'MCA',
+          batchCode: batch?.batch_code ?? '—',
           startYear: batch?.start_year ?? null,
           endYear: batch?.end_year ?? null,
           company: me.current_company ?? null,
@@ -98,7 +100,7 @@ export default function JourneyPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     )
   }
@@ -106,8 +108,6 @@ export default function JourneyPage() {
     return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 font-bold">{error}</div>
   }
 
-  const duration = data.startYear ? (data.startYear <= 2019 ? 3 : 2) : 2
-  const durationLabel = `${duration}-Year Master of Computer Applications`
 
   const milestones = [
     {
@@ -115,14 +115,14 @@ export default function JourneyPage() {
       value: data.articlesCount.toString(),
       sub: 'Published in Knowledge Brain',
       icon: BookOpen,
-      color: 'bg-primary-purple',
+      color: 'bg-brand',
     },
     {
       label: 'Student Reader Views',
       value: data.totalViews.toString(),
       sub: 'Total student engagement',
       icon: Sparkles,
-      color: 'bg-electric-blue',
+      color: 'bg-sage',
     },
     {
       label: 'Lineage Juniors Guided',
@@ -136,7 +136,7 @@ export default function JourneyPage() {
       value: data.postsCount.toString(),
       sub: 'Opportunities & mentorship',
       icon: Briefcase,
-      color: 'bg-illus-gold',
+      color: 'bg-gold',
     },
   ]
 
@@ -144,17 +144,17 @@ export default function JourneyPage() {
     <div className="mx-auto max-w-5xl space-y-7 pb-10">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-          <GraduationCap className="h-7 w-7 text-primary-purple" />
-          Your MCA Journey & Department Legacy
+          <GraduationCap className="h-7 w-7 text-brand" />
+          Your journey
         </h1>
         <p className="mt-1 text-sm text-text-muted">
-          Your verified academic record and ongoing contributions shaping future PSG Tech MCA cohorts.
+          Your time here, and what you have given back since.
         </p>
       </div>
 
       {/* Cohort & Degree Profile Card */}
       <section className="grid gap-6 rounded-3xl border border-border-light bg-white p-6 md:grid-cols-[160px_1fr] md:p-8 shadow-sm">
-        <div className="flex h-36 w-36 flex-col items-center justify-center justify-self-center rounded-3xl bg-primary-purple/10 border border-primary-purple/20 text-primary-purple">
+        <div className="flex h-36 w-36 flex-col items-center justify-center justify-self-center rounded-3xl bg-brand/10 border border-brand/20 text-brand">
           <GraduationCap className="h-14 w-14" />
           <span className="mt-1 text-xs font-black uppercase tracking-wider">{data.batchCode}</span>
         </div>
@@ -173,12 +173,12 @@ export default function JourneyPage() {
             {data.name} {data.regNo && <span className="text-xl font-bold text-text-muted">({data.regNo})</span>}
           </h2>
           <p className="mt-1 text-sm font-semibold text-text-main">
-            {durationLabel}
+            {[institution.programme, institution.name].filter(Boolean).join(', ')}
           </p>
           <p className="mt-2 text-sm text-text-muted">
             {(data.role || data.company)
               ? [data.role, data.company].filter(Boolean).join(' at ')
-              : 'PSG Tech Department of Computer Applications'}
+              : 'Add your current role in Settings'}
             {' · '}
             Alumni member since {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(data.joinedAt))}
           </p>
@@ -206,19 +206,19 @@ export default function JourneyPage() {
       {/* Legacy & Impact Statement */}
       <section className="rounded-3xl border border-border-light bg-white p-6 md:p-8 shadow-sm">
         <div className="flex items-start gap-4">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-primary-purple">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand">
             <HandHeart className="h-6 w-6" />
           </div>
           <div>
             <h2 className="text-lg font-black text-text-main">Giving back through lineage and knowledge</h2>
             <p className="mt-2 text-sm leading-6 text-text-muted">
-              As an alumnus of PSG Tech MCA, your guidance bridges the gap between campus and industry.
+              Your guidance bridges the gap between campus and industry.
               By sharing interview patterns, mentoring juniors assigned from your lineage register suffix, and posting opportunities on the Community Board, you directly impact placement readiness across every batch.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
                 href="/alumni/contribute"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary-purple px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-deep-violet transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-strong transition"
               >
                 <BookOpen className="h-4 w-4" /> Contribute an Article
               </Link>

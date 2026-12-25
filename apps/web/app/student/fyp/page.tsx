@@ -8,7 +8,7 @@ import { getCurrentProfile } from '@/lib/current-profile'
 type Project = { id: string; title: string; description: string | null; guide_name: string | null; team_members_count: number; status: string; repository_url: string | null; updated_at: string }
 type Log = { id: string; note: string; created_at: string }
 type Feedback = { id: string; comment: string; created_at: string }
-const inputClass = 'w-full rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-primary-purple'
+const inputClass = 'w-full rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-brand'
 
 export default function FYPPage() {
   const supabase = React.useMemo(() => createClient(), [])
@@ -95,14 +95,14 @@ export default function FYPPage() {
   }
 
   if (loading) {
-    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary-purple"/></div>
+    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand"/></div>
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-7 pb-10">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-          <Folder className="h-6 w-6 text-primary-purple"/>
+          <Folder className="h-6 w-6 text-brand"/>
           Final Year Project (FYP) Portfolio
         </h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -135,7 +135,7 @@ export default function FYPPage() {
             <button 
               disabled={busy} 
               onClick={createProject} 
-              className="flex items-center gap-2 rounded-xl bg-primary-purple px-6 py-3 text-xs font-black text-white hover:bg-violet-700 transition-colors disabled:opacity-50 shadow-sm"
+              className="flex items-center gap-2 rounded-xl bg-brand px-6 py-3 text-xs font-black text-white hover:bg-brand-700 transition-colors disabled:opacity-50 shadow-sm"
             >
               <Plus className="h-4 w-4"/> {busy ? 'Creating…' : 'Create Portfolio Record'}
             </button>
@@ -156,7 +156,7 @@ export default function FYPPage() {
                   href={project.repository_url} 
                   target="_blank" 
                   rel="noopener noreferrer" 
-                  className="flex items-center gap-1.5 text-xs font-bold text-primary-purple hover:underline"
+                  className="flex items-center gap-1.5 text-xs font-bold text-brand hover:underline"
                 >
                   <ExternalLink className="h-3.5 w-3.5"/> GitHub Repository
                 </a>
@@ -170,7 +170,7 @@ export default function FYPPage() {
             <h3 className="font-black text-text-main text-base">Weekly Progress Log</h3>
             <div className="flex gap-2">
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Implemented JWT authentication and PostgreSQL indexes..." className={inputClass} />
-              <button disabled={busy} onClick={addLog} className="flex shrink-0 items-center gap-2 rounded-xl bg-primary-purple px-5 py-3 text-xs font-black text-white hover:bg-violet-700 disabled:opacity-50">
+              <button disabled={busy} onClick={addLog} className="flex shrink-0 items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-black text-white hover:bg-brand-700 disabled:opacity-50">
                 <Save className="h-4 w-4"/> Save Log
               </button>
             </div>

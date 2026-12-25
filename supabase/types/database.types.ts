@@ -5307,6 +5307,10 @@ export type Database = {
         Args: { p_batch_id?: string; p_target_size?: number }
         Returns: Json
       }
+      batch_status_for: {
+        Args: { p_end_year: number; p_start_year: number }
+        Returns: string
+      }
       can_access_batch: { Args: { p_batch_id: string }; Returns: boolean }
       can_manage_batch: {
         Args: { p_batch_id: string; p_user_id: string }
@@ -5535,6 +5539,14 @@ export type Database = {
           id: string
           similarity: number
           title: string
+        }[]
+      }
+      list_mentors: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+          role_label: string
         }[]
       }
       manages_all_batches: { Args: { p_user_id: string }; Returns: boolean }

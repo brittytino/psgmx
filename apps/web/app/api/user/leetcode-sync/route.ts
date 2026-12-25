@@ -3,24 +3,8 @@ import { getUserFromRequest } from '@/lib/auth'
 import { checkRateLimit } from '@/lib/limiter'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
-// The mobile app (apps/mobile/lib/providers/leetcode_provider.dart) used to
-// fetch leetcode.com/graphql directly from the client and upsert the result
-// straight into `leetcode_stats` using the student's own anon-key session.
-// `leetcode_stats_update_own` (52_private_progress_guardrails.sql) only
-// checks row ownership, not column values, so a modified client could set
-// `total_solved`/`weekly_score` to anything and inflate the readiness score
-// the `readiness_after_leetcode_sync` trigger computes from those columns.
-// The PRD (docs/user-flow.md 4.5) specifies server-side sync only.
-//
-// This route is the trusted, server-side path: it re-derives the caller's
-// OWN leetcode_username from their authenticated profile (never a
-// client-supplied username), fetches the stats itself, and writes with the
-// service-role client. Direct client writes are closed off in
-// 58_lock_down_leetcode_writes.sql, which restricts INSERT/UPDATE on
-// `leetcode_stats` to service_role only. Mobile calls this endpoint instead
-// of writing to Supabase directly for the "connect now" instant-sync UX;
-// the 6-hourly `sync-leetcode` GitHub Actions job remains the background
-// refresh path for everyone, including students who never open the app.
+// The server reads the statistics itself, for the username in the caller's own
+// profile. Clients cannot write them, because they count towards the readiness score.
 
 interface LeetcodeStats {
   total_solved: number
@@ -43,7 +27,7 @@ async function fetchStats(username: string): Promise<LeetcodeStats | null> {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent': 'PSGMX-Preparation-Sync/2.0',
+        'User-Agent': 'Mozilla/5.0 (compatible; PlacementPlatform)',
         Referer: 'https://leetcode.com',
       },
       body: JSON.stringify({ query, variables: { username } }),

@@ -180,7 +180,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
   const getIcon = (type: NotificationItem['type']) => {
     switch (type) {
       case 'announcement':
-        return <Megaphone className="w-4 h-4 text-primary-purple" />
+        return <Megaphone className="w-4 h-4 text-brand" />
       case 'quest':
         return <Zap className="w-4 h-4 text-amber-500" />
       case 'exam':
@@ -216,7 +216,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
               <div className="p-5 border-b border-[#EFE9E0] bg-[#FAF6F0] shrink-0">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#FF6B4A]/10 flex items-center justify-center text-[#FF6B4A] shadow-2xs">
+                    <div className="w-10 h-10 rounded-2xl bg-brand/10 flex items-center justify-center text-brand shadow-2xs">
                       <Bell className="w-5 h-5" />
                     </div>
                     <div>
@@ -245,7 +245,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       onClick={() => setActiveTab('all')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                         activeTab === 'all'
-                          ? 'bg-[#FF6B4A] text-white shadow-2xs'
+                          ? 'bg-brand text-white shadow-2xs'
                           : 'text-[#706E6B] hover:text-[#1A1A1A]'
                       }`}
                     >
@@ -256,7 +256,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       onClick={() => setActiveTab('announcement')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                         activeTab === 'announcement'
-                          ? 'bg-[#FF6B4A] text-white shadow-2xs'
+                          ? 'bg-brand text-white shadow-2xs'
                           : 'text-[#706E6B] hover:text-[#1A1A1A]'
                       }`}
                     >
@@ -267,7 +267,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       onClick={() => setActiveTab('quest')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                         activeTab === 'quest'
-                          ? 'bg-[#FF6B4A] text-white shadow-2xs'
+                          ? 'bg-brand text-white shadow-2xs'
                           : 'text-[#706E6B] hover:text-[#1A1A1A]'
                       }`}
                     >
@@ -279,7 +279,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                     <button
                       type="button"
                       onClick={() => void markAllAsRead()}
-                      className="text-xs font-bold text-[#FF6B4A] hover:text-[#E4572E] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-brand hover:text-brand-strong hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <CheckCheck className="w-3.5 h-3.5" /> Mark read
                     </button>
@@ -290,7 +290,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
               {/* Drawer Content Body: min-h-0 prevents overflow/clipping */}
               <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-2.5 custom-scrollbar">
                 {loading ? (
-                  <div className="grid min-h-48 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-[#FF6B4A]" /></div>
+                  <div className="grid min-h-48 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
                 ) : loadError ? (
                   <div className="rounded-2xl bg-red-50 p-4 text-center text-xs font-bold text-red-700">
                     {loadError} <button onClick={() => void loadNotifications()} className="underline cursor-pointer">Retry</button>
@@ -313,7 +313,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       onClick={() => { void markAsRead(item.id); onClose(); }}
                       className={`group relative block p-3.5 rounded-2xl border transition-all cursor-pointer ${
                         item.unread
-                          ? 'bg-[#FFF9F6] border-[#FF6B4A]/30 border-l-4 border-l-[#FF6B4A] shadow-2xs'
+                          ? 'bg-[#FFF9F6] border-brand/30 border-l-4 border-l-brand shadow-2xs'
                           : 'bg-white border-[#EFE9E0] hover:border-[#E2D8C9] hover:bg-[#FAF6F0]'
                       }`}
                     >
@@ -324,7 +324,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className={`text-xs font-bold truncate ${item.unread ? 'text-[#FF6B4A]' : 'text-[#1A1A1A]'}`}>
+                            <h3 className={`text-xs font-bold truncate ${item.unread ? 'text-brand' : 'text-[#1A1A1A]'}`}>
                               {item.title}
                             </h3>
                             <span className="text-[10px] font-medium text-[#8C877E] shrink-0 flex items-center gap-1">
@@ -338,13 +338,13 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                           </p>
 
                           <div className="mt-2.5 flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#FF6B4A] group-hover:translate-x-0.5 transition-transform">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-brand group-hover:translate-x-0.5 transition-transform">
                               {item.actionLabel}
                               <ArrowRight className="w-3 h-3" />
                             </span>
 
                             {item.unread && (
-                              <span className="w-2 h-2 rounded-full bg-[#FF6B4A] animate-pulse" />
+                              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
                             )}
                           </div>
                         </div>
@@ -361,7 +361,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                   onClick={onClose}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white hover:bg-[#F5EFE6] border border-[#EFE9E0] text-xs font-bold text-[#1A1A1A] transition-colors shadow-2xs cursor-pointer"
                 >
-                  <Megaphone className="w-3.5 h-3.5 text-[#FF6B4A]" />
+                  <Megaphone className="w-3.5 h-3.5 text-brand" />
                   View Full Department Announcements
                 </Link>
 

@@ -105,6 +105,9 @@ export default function CodeBoxPage({ params }: { params: Promise<{ questId: str
   }, []);
 
   const handleLanguageChange = (newLang: string) => {
+    // Their own code would be lost without asking.
+    const starter = quest?.starter_code_json?.[language] || '';
+    if (code.trim() && code !== starter && code !== EMPTY_STARTER && !window.confirm('Switching the language clears your code. Continue?')) return;
     setLanguage(newLang);
     setCode(quest?.starter_code_json?.[newLang] || '');
   };
@@ -200,9 +203,9 @@ export default function CodeBoxPage({ params }: { params: Promise<{ questId: str
         setOutputType('success');
       } else {
         setOutput(
-          `Verdict: ${data.verdict}\nTests passed: ${data.test_results?.passed_count ?? 0}/${data.test_results?.total_count ?? 0}${data.message ? `\n\n${data.message}` : ''}`
+          `${data.verdict === 'failed_ai_quality' ? 'The tests pass, but the code review asks for improvements.' : 'Some tests failed.'}\nTests passed: ${data.test_results?.passed_count ?? 0}/${data.test_results?.total_count ?? 0}${typeof data.attempts_left === 'number' ? `\nAttempts left: ${data.attempts_left}` : ''}`
         );
-        setOutputType(data.verdict === 'pending' ? 'running' : 'error');
+        setOutputType('error');
       }
     } catch (error) {
       setOutput(`Submission error: ${error instanceof Error ? error.message : 'Verification failed.'}`);
@@ -254,7 +257,7 @@ export default function CodeBoxPage({ params }: { params: Promise<{ questId: str
           </Link>
           <div>
             <h1 className="font-bold text-gray-900 leading-tight">{quest.title}</h1>
-            <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">Coding Quest · PSGMX</p>
+            <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">Coding quest</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -375,15 +378,15 @@ export default function CodeBoxPage({ params }: { params: Promise<{ questId: str
               </pre>
 
               {result?.ai_evaluation && (
-                <div className="mt-4 p-4 bg-violet-950/40 border border-violet-700/50 rounded-xl">
-                  <h4 className="text-xs font-black text-violet-300 uppercase tracking-widest mb-2 flex items-center gap-2">
+                <div className="mt-4 p-4 bg-brand-950/40 border border-brand-700/50 rounded-xl">
+                  <h4 className="text-xs font-black text-brand-300 uppercase tracking-widest mb-2 flex items-center gap-2">
                     <BrainCircuit className="w-4 h-4" />
                     AI Evaluation · Quality Score: {result.ai_evaluation.quality_score}/10
                   </h4>
                   <p className="text-sm text-gray-200 mb-3 font-sans leading-relaxed">
                     {result.ai_evaluation.brief_feedback}
                   </p>
-                  <div className="flex gap-6 text-xs text-violet-300 font-mono">
+                  <div className="flex gap-6 text-xs text-brand-300 font-mono">
                     <span>Time: {result.ai_evaluation.time_complexity}</span>
                     <span>Space: {result.ai_evaluation.space_complexity}</span>
                   </div>

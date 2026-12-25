@@ -46,7 +46,7 @@ export default function ReadinessPage() {
   const [snapshot, setSnapshot] = React.useState<Snapshot | null>(null)
   const [history, setHistory] = React.useState<Snapshot[]>([])
   const [dimensions, setDimensions] = React.useState<Dimension[]>([])
-  const [batchCode, setBatchCode] = React.useState('25MX')
+  const [batchCode, setBatchCode] = React.useState('')
   const [loading, setLoading] = React.useState(true)
 
   const load = React.useCallback(async () => {
@@ -85,7 +85,7 @@ export default function ReadinessPage() {
   React.useEffect(() => { void load() }, [load])
 
   if (loading) {
-    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary-purple"/></div>
+    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand"/></div>
   }
 
   if (!snapshot) {
@@ -93,7 +93,7 @@ export default function ReadinessPage() {
       <div className="mx-auto max-w-6xl pb-10">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-            <Award className="h-6 w-6 text-primary-purple"/>
+            <Award className="h-6 w-6 text-brand"/>
             Readiness &amp; Progress Index
           </h1>
           <p className="mt-1 text-sm text-text-muted">A transparent 6-dimension score built from real preparation evidence.</p>
@@ -105,7 +105,7 @@ export default function ReadinessPage() {
             Your score is computed from attendance, Daily Five responses, exam attempts, and LeetCode activity.
             Complete your first preparation session to see your score here.
           </p>
-          <Link href="/student/train" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary-purple px-6 py-3 text-sm font-bold text-white">
+          <Link href="/student/train" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-bold text-white">
             <ArrowRight className="h-4 w-4" /> Start your first training session
           </Link>
         </div>
@@ -125,7 +125,7 @@ export default function ReadinessPage() {
     <div className="mx-auto max-w-6xl space-y-7 pb-10">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-          <Award className="h-6 w-6 text-primary-purple"/>
+          <Award className="h-6 w-6 text-brand"/>
           Readiness & Progress Index
         </h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -134,7 +134,7 @@ export default function ReadinessPage() {
       </div>
 
       <section className="grid gap-5 rounded-3xl border border-border-light bg-white p-6 md:grid-cols-[220px_1fr] md:p-8 shadow-sm">
-        <div className="flex h-48 w-48 flex-col items-center justify-center justify-self-center rounded-full border-[14px] border-violet-100 bg-page-bg">
+        <div className="flex h-48 w-48 flex-col items-center justify-center justify-self-center rounded-full border-[14px] border-brand-100 bg-page-bg">
           <p className="text-5xl font-black text-text-main">{score}</p>
           <p className="text-xs font-black text-text-muted">OUT OF 100</p>
         </div>
@@ -190,13 +190,13 @@ export default function ReadinessPage() {
 
       <section>
         <h2 className="font-black text-text-main text-lg">What Shapes the Score</h2>
-        <p className="mt-1 text-sm text-text-muted">Every component is weighted explicitly per PRD Chapter 5.</p>
+        <p className="mt-1 text-sm text-text-muted">How each part counts towards your score.</p>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {values.map((item) => (
             <div key={item.key} className="rounded-2xl border border-border-light bg-white p-5 shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50">
-                  <item.icon className="h-5 w-5 text-primary-purple"/>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
+                  <item.icon className="h-5 w-5 text-brand"/>
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-3">
@@ -207,7 +207,7 @@ export default function ReadinessPage() {
                 </div>
               </div>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-page-bg">
-                <div className="h-full rounded-full bg-primary-purple" style={{ width: `${item.value ?? 0}%` }}/>
+                <div className="h-full rounded-full bg-brand" style={{ width: `${item.value ?? 0}%` }}/>
               </div>
               <p className="mt-3 text-xs text-text-muted">{item.action}</p>
             </div>
@@ -226,7 +226,7 @@ export default function ReadinessPage() {
                   {Math.round(item.score)}
                 </span>
                 <div 
-                  className="w-full rounded-t-lg bg-primary-purple/80 hover:bg-primary-purple transition-all" 
+                  className="w-full rounded-t-lg bg-brand/80 hover:bg-brand transition-all" 
                   style={{ height: `${Math.max(12, Number(item.score))}%` }}
                 />
               </div>

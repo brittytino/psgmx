@@ -93,7 +93,7 @@ export function LiveAnnouncements({ audience = 'my-batch' }: { audience?: 'my-ba
   if (loading) {
     return (
       <div className="flex min-h-56 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     )
   }
@@ -109,7 +109,7 @@ export function LiveAnnouncements({ audience = 'my-batch' }: { audience?: 'my-ba
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search announcements..."
-            className="w-full rounded-xl border border-border-light bg-white py-2.5 pl-10 pr-4 text-xs font-semibold outline-none focus:border-primary-purple shadow-sm"
+            className="w-full rounded-xl border border-border-light bg-white py-2.5 pl-10 pr-4 text-xs font-semibold outline-none focus:border-brand shadow-sm"
           />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -130,7 +130,7 @@ export function LiveAnnouncements({ audience = 'my-batch' }: { audience?: 'my-ba
       {error && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm">
           <strong>{error}</strong>
-          <button onClick={load} className="ml-2 font-black text-primary-purple">
+          <button onClick={load} className="ml-2 font-black text-brand">
             Retry
           </button>
         </div>
@@ -157,7 +157,7 @@ export function LiveAnnouncements({ audience = 'my-batch' }: { audience?: 'my-ba
               className={`rounded-2xl border bg-white shadow-sm transition-all duration-200 overflow-hidden ${
                 row.is_priority
                   ? 'border-amber-200/80 bg-gradient-to-r from-amber-50/20 to-white'
-                  : 'border-border-light hover:border-primary-purple/40'
+                  : 'border-border-light hover:border-brand/40'
               }`}
             >
               <button
@@ -169,7 +169,7 @@ export function LiveAnnouncements({ audience = 'my-batch' }: { audience?: 'my-ba
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${
                       row.is_priority
                         ? 'bg-amber-100 text-amber-800'
-                        : 'bg-violet-50 text-primary-purple'
+                        : 'bg-brand-50 text-brand'
                     }`}
                   >
                     {row.is_priority ? <AlertTriangle className="h-5 w-5" /> : <Bell className="h-5 w-5" />}

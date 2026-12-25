@@ -167,6 +167,7 @@ SELECT test.ok((SELECT count(*) = 3 FROM public.users WHERE email LIKE '%@test.i
 SELECT test.ok((SELECT count(*) = 0 FROM public.users WHERE batch_id = test.uid('B')), 'an admin does not see other batches');
 SELECT test.allowed(format($$INSERT INTO public.announcements (title, message, batch_id, created_by) VALUES ('Hi', 'All', %L, %L)$$, test.uid('A'), test.uid('coord')), 'an admin announcing to their batch');
 SELECT test.denied(format($$INSERT INTO public.announcements (title, message, batch_id, created_by) VALUES ('Hi', 'All', %L, %L)$$, test.uid('B'), test.uid('coord')), 'an admin announcing to another batch');
+SELECT test.denied(format($$INSERT INTO public.announcements (title, message, created_by) VALUES ('Hi', 'Everyone', %L)$$, test.uid('coord')), 'an admin of one batch announcing to everyone');
 SELECT test.allowed(format($$INSERT INTO public.placement_attendance (session_id, user_id, status, marked_by) VALUES (%L, %L, 'present', %L)$$, test.uid('sess'), test.uid('student'), test.uid('coord')), 'an admin marking attendance');
 SELECT test.allowed(format($$INSERT INTO public.whitelist (email, name, reg_no, batch, batch_id) VALUES ('new@test.invalid', 'New', 'TA050', '', %L)$$, test.uid('A')), 'an admin adding a student');
 SELECT test.denied(format($$INSERT INTO public.whitelist (email, name, reg_no, batch, batch_id) VALUES ('new2@test.invalid', 'New', 'TB050', '', %L)$$, test.uid('B')), 'an admin adding a student to another batch');

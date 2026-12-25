@@ -1,111 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getUserFromRequest, isStudent } from '@/lib/auth'
+import { getUserFromRequest } from '@/lib/auth'
+import { CodeRunnerError, isRunnable, runCode } from '@/lib/code-runner'
 import { checkRateLimit } from '@/lib/limiter'
-import { PISTON_LANGUAGE_VERSIONS } from '../pistonConfig'
-import { spawnSync } from 'node:child_process'
 
-const PISTON_ENDPOINTS = [
-  process.env.PISTON_API_URL,
-  'https://emkc.org/api/v2/piston/execute',
-  'https://piston.evanlabs.io/api/v2/piston/execute',
-].filter(Boolean) as string[]
+export const maxDuration = 60
 
 const MAX_CODE_BYTES = 50_000
 const MAX_STDIN_BYTES = 8_000
-const RUN_TIMEOUT_MS = 10_000
 
-function byteLength(value: string) {
-  return new TextEncoder().encode(value).byteLength
-}
+export async function POST(request: NextRequest) {
+  const user = await getUserFromRequest(request)
+  if (!user) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
+  if (!checkRateLimit(`codebox-run:${user.id}`, 20).success) {
+    return NextResponse.json({ error: 'Please wait a moment before running more code.' }, { status: 429 })
+  }
 
-async function executePiston(
-  endpoint: string,
-  language: string,
-  version: string,
-  code: string,
-  stdin: string,
-): Promise<{ stdout: string; stderr: string; code: number; signal: string | null } | null> {
+  const body = await request.json().catch(() => null) as { code?: unknown; language?: unknown; stdin?: unknown } | null
+  const code = typeof body?.code === 'string' ? body.code : ''
+  const language = typeof body?.language === 'string' ? body.language.toLowerCase() : ''
+  const stdin = typeof body?.stdin === 'string' ? body.stdin : ''
+  if (!code.trim() || !isRunnable(language)) return NextResponse.json({ error: 'Choose a language and enter some code.' }, { status: 400 })
+  if (Buffer.byteLength(code) > MAX_CODE_BYTES || Buffer.byteLength(stdin) > MAX_STDIN_BYTES) {
+    return NextResponse.json({ error: 'The code or input is too long.' }, { status: 413 })
+  }
+
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        language,
-        version,
-        files: [{ content: code }],
-        stdin,
-        run_timeout: 5_000,
-        run_memory_limit: 256 * 1024 * 1024,
-      }),
-      signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
-      cache: 'no-store',
-    })
-
-    if (!response.ok) return null
-    const result = await response.json()
-    if (!result?.run) return null
-
-    return {
-      stdout: String(result.run.stdout || ''),
-      stderr: String(result.run.stderr || ''),
-      code: Number(result.run.code ?? 1),
-      signal: result.run.signal ?? null,
-    }
-  } catch {
-    return null
+    return NextResponse.json(await runCode(language, code, stdin))
+  } catch (error) {
+    if (error instanceof CodeRunnerError) return NextResponse.json({ error: error.message }, { status: 503 })
+    throw error
   }
-}
-
-import { executeLocal } from '../localRunner'
-
-export async function POST(req: NextRequest) {
-  const user = await getUserFromRequest(req)
-  if (!user || !isStudent(user)) {
-    return NextResponse.json({ error: 'Student authentication is required.' }, { status: 401 })
-  }
-
-  if (!checkRateLimit(`codebox-run:${user.id}`).success) {
-    return NextResponse.json({ error: 'Please wait before running more code.' }, { status: 429 })
-  }
-
-  let body: { code?: unknown; language?: unknown; stdin?: unknown }
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })
-  }
-
-  const code = typeof body.code === 'string' ? body.code : ''
-  const language = typeof body.language === 'string' ? body.language.toLowerCase() : ''
-  const stdin = typeof body.stdin === 'string' ? body.stdin : ''
-  const version = PISTON_LANGUAGE_VERSIONS[language]
-
-  if (!code.trim() || !version) {
-    return NextResponse.json({ error: 'Choose a supported language and enter code.' }, { status: 400 })
-  }
-  if (byteLength(code) > MAX_CODE_BYTES || byteLength(stdin) > MAX_STDIN_BYTES) {
-    return NextResponse.json({ error: 'The code or input is larger than the sandbox limit.' }, { status: 413 })
-  }
-
-  // 1. Try remote Piston endpoints first
-  for (const endpoint of PISTON_ENDPOINTS) {
-    const res = await executePiston(endpoint, language, version, code, stdin)
-    if (res) {
-      return NextResponse.json(res)
-    }
-  }
-
-  // 2. Fall back to local runtime execution (Python, JS)
-  const localRes = executeLocal(language, code, stdin)
-  if (localRes) {
-    return NextResponse.json(localRes)
-  }
-
-  // 3. Clear, descriptive message rather than failing fetch
-  return NextResponse.json(
-    {
-      error: `The code sandbox service is currently updating. Python and JavaScript execution remain operational; please test with Python or JS.`,
-    },
-    { status: 503 },
-  )
 }

@@ -46,7 +46,7 @@ const TYPE_CONFIG: Record<
   },
   technical_deep_dive: {
     label: 'Technical Deep Dive',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    badgeClass: 'bg-brand-50 text-brand-700 border-brand-200',
     icon: Cpu,
   },
   aptitude_screening: {
@@ -66,7 +66,7 @@ const TYPE_CONFIG: Record<
   },
   fyp_discussion: {
     label: 'FYP Discussion',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+    badgeClass: 'bg-brand-50 text-brand-700 border-brand-200',
     icon: Sparkles,
   },
   general: {
@@ -219,7 +219,7 @@ export default function InterviewPatternsPage() {
     return (
       <div className="grid min-h-72 place-items-center">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-primary-purple" />
+          <Loader2 className="h-8 w-8 animate-spin text-brand" />
           <p className="text-sm font-semibold text-text-muted">Loading authentic interview patterns...</p>
         </div>
       </div>
@@ -229,10 +229,10 @@ export default function InterviewPatternsPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 pb-16 px-2 sm:px-4">
       {/* Header Banner */}
-      <header className="rounded-3xl border border-border-light bg-gradient-to-br from-white via-white to-violet-50/40 p-6 sm:p-8 shadow-xs">
+      <header className="rounded-3xl border border-border-light bg-gradient-to-br from-white via-white to-brand-50/40 p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-primary-purple/10 px-3 py-1 text-xs font-black text-primary-purple">
+            <div className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-xs font-black text-brand">
               <Building2 className="h-3.5 w-3.5" />
               Department Placement Intelligence Archive
             </div>
@@ -248,7 +248,7 @@ export default function InterviewPatternsPage() {
           {/* Quick Metrics */}
           <div className="grid grid-cols-3 gap-3 shrink-0">
             <div className="rounded-2xl border border-border-light bg-white/90 p-3.5 text-center shadow-xs">
-              <p className="text-2xl font-black text-primary-purple">{patterns.length}</p>
+              <p className="text-2xl font-black text-brand">{patterns.length}</p>
               <p className="text-[11px] font-bold text-text-muted mt-0.5">Patterns</p>
             </div>
             <div className="rounded-2xl border border-border-light bg-white/90 p-3.5 text-center shadow-xs">
@@ -256,18 +256,18 @@ export default function InterviewPatternsPage() {
               <p className="text-[11px] font-bold text-text-muted mt-0.5">Companies</p>
             </div>
             <div className="rounded-2xl border border-border-light bg-white/90 p-3.5 text-center shadow-xs">
-              <p className="text-2xl font-black text-indigo-600">{availableBatches.length}</p>
+              <p className="text-2xl font-black text-brand-600">{availableBatches.length}</p>
               <p className="text-[11px] font-bold text-text-muted mt-0.5">Batches</p>
             </div>
           </div>
         </div>
 
-        {/* NEO PAT Disclaimer */}
+        {/* Not official drive information */}
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 p-4 text-xs font-medium leading-relaxed text-amber-900">
           <ShieldCheck className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
           <span>
             <strong>Official Placement Notice:</strong> These entries are historical accounts from alumni and seniors to aid skill preparation.
-            Official campus drives, eligibility criteria, applications, and student shortlists stay exclusively in NEO PAT.
+            Official campus drives, eligibility criteria, applications, and student shortlists come from your placement office only.
           </span>
         </div>
       </header>
@@ -289,7 +289,7 @@ export default function InterviewPatternsPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded-2xl border border-border-light bg-white py-3 pl-11 pr-4 text-sm outline-none transition shadow-xs focus:border-primary-purple focus:ring-2 focus:ring-primary-purple/10"
+              className="w-full rounded-2xl border border-border-light bg-white py-3 pl-11 pr-4 text-sm outline-none transition shadow-xs focus:border-brand focus:ring-2 focus:ring-brand/10"
               placeholder="Search companies, coding rounds, topics, or technologies (e.g. Amazon, DBMS, Machine Test)..."
             />
             {query && (
@@ -307,7 +307,7 @@ export default function InterviewPatternsPage() {
             <button
               onClick={() => setSelectedBatch(null)}
               className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                !selectedBatch ? 'bg-primary-purple text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
+                !selectedBatch ? 'bg-brand text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
               All Batches
@@ -317,7 +317,7 @@ export default function InterviewPatternsPage() {
                 key={b}
                 onClick={() => setSelectedBatch(selectedBatch === b ? null : b)}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                  selectedBatch === b ? 'bg-primary-purple text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
+                  selectedBatch === b ? 'bg-brand text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 {b}
@@ -349,7 +349,7 @@ export default function InterviewPatternsPage() {
                 onClick={() => setSelectedType(isSelected ? null : typeKey)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition border ${
                   isSelected
-                    ? 'bg-primary-purple text-white border-primary-purple shadow-xs'
+                    ? 'bg-brand text-white border-brand shadow-xs'
                     : 'bg-white text-slate-700 border-border-light hover:border-slate-300'
                 }`}
               >
@@ -376,7 +376,7 @@ export default function InterviewPatternsPage() {
             <button
               key={pattern.id}
               onClick={() => setActive(pattern)}
-              className="group flex flex-col justify-between rounded-3xl border border-border-light bg-white p-6 text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-primary-purple/40 hover:shadow-md"
+              className="group flex flex-col justify-between rounded-3xl border border-border-light bg-white p-6 text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-md"
             >
               <div className="space-y-3.5 w-full">
                 {/* Card Top Badges */}
@@ -396,7 +396,7 @@ export default function InterviewPatternsPage() {
 
                 {/* Company Name & Title */}
                 <div>
-                  <h2 className="text-base font-black text-slate-900 group-hover:text-primary-purple transition-colors leading-snug line-clamp-1">
+                  <h2 className="text-base font-black text-slate-900 group-hover:text-brand transition-colors leading-snug line-clamp-1">
                     {companyName}
                   </h2>
                   <p className="mt-0.5 text-[11px] font-bold text-slate-400">
@@ -430,7 +430,7 @@ export default function InterviewPatternsPage() {
               </div>
 
               {/* Card Footer Hint */}
-              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5 text-xs font-bold text-slate-400 group-hover:text-primary-purple transition-colors">
+              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5 text-xs font-bold text-slate-400 group-hover:text-brand transition-colors">
                 <span>View Full Rounds & Tips</span>
                 <ArrowRight className="h-3.5 w-3.5 transform group-hover:translate-x-1 transition-transform" />
               </div>
@@ -466,7 +466,7 @@ export default function InterviewPatternsPage() {
               <div className="space-y-2 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2">
                   {active.company_name && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-purple/10 px-3 py-1 text-xs font-black text-primary-purple">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-black text-brand">
                       <Building2 className="h-3.5 w-3.5" />
                       {active.company_name}
                     </span>
@@ -511,7 +511,7 @@ export default function InterviewPatternsPage() {
               {/* Structured Selection Process */}
               <div>
                 <h3 className="flex items-center gap-2 text-base font-black text-slate-900 mb-3">
-                  <Layers className="h-4 w-4 text-primary-purple" />
+                  <Layers className="h-4 w-4 text-brand" />
                   Recorded Selection Structure & Rounds
                 </h3>
 
@@ -523,7 +523,7 @@ export default function InterviewPatternsPage() {
                         className="rounded-2xl border border-border-light bg-slate-50/70 p-4 transition hover:bg-white hover:shadow-xs"
                       >
                         <div className="flex items-center gap-2 mb-1.5">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary-purple text-[11px] font-black text-white shrink-0">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand text-[11px] font-black text-white shrink-0">
                             {round.step}
                           </span>
                           <span className="text-sm font-black text-slate-900 truncate">{round.title}</span>
@@ -566,9 +566,9 @@ export default function InterviewPatternsPage() {
               )}
 
               {/* Advice */}
-              <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5">
-                <p className="flex items-center gap-2 text-xs font-black text-primary-purple uppercase tracking-wider">
-                  <Lightbulb className="h-4 w-4 text-primary-purple" />
+              <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-5">
+                <p className="flex items-center gap-2 text-xs font-black text-brand uppercase tracking-wider">
+                  <Lightbulb className="h-4 w-4 text-brand" />
                   Senior & Faculty Advice
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-slate-900 font-medium">

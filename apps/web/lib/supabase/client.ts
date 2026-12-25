@@ -1,11 +1,13 @@
 import { createBrowserClient } from '@supabase/ssr'
+import { authCookieName, publicEnv } from '@/lib/env'
 import type { Database } from '../../../../supabase/types/database.types'
 
 export function createClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !anonKey) {
-    throw new Error('NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY must be set.')
+  const { supabaseUrl, supabaseAnonKey } = publicEnv()
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error('SUPABASE_PUBLIC_URL and SUPABASE_ANON_KEY must be set on the server.')
   }
-  return createBrowserClient<Database>(url, anonKey)
+  return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: { name: authCookieName() },
+  })
 }

@@ -1,10 +1,9 @@
+import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import LoginClient from '@/components/auth/LoginClient'
 
-export const metadata = {
-  title: 'PSGMX | Sign In',
-  description: 'Sign in to your PSGMX department ecosystem account',
-}
+export const metadata: Metadata = { title: 'Sign in' }
 
 export default function LoginPage() {
-  return <LoginClient />
+  return <Suspense><LoginClient /></Suspense>
 }

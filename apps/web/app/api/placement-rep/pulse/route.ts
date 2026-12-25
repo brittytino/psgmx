@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-import { requireAppRole } from '@/lib/auth'
+import { canManage, getUserFromRequest } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
 const DIMENSIONS = [
@@ -31,12 +31,27 @@ function hasFlags(value: unknown) {
   return typeof value === 'string' && value !== '' && value !== '[]' && value !== '{}'
 }
 
-export async function GET(request: NextRequest) {
-  const representative = await requireAppRole(request, 'placement_rep')
-  if (!representative) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  if (!representative.batch_id) return NextResponse.json({ error: 'No batch is assigned to this account.' }, { status: 409 })
+export interface BatchPulse {
+  batchCode: string
+  totalStudents: number
+  activeThisWeekPct: number
+  avgReadinessScore: number | null
+  dimensions: Array<{ key: (typeof DIMENSIONS)[number]; average: number | null; measuredStudents: number }>
+  bandCounts: { strong: number; building: number; needs_attention: number; at_risk: number }
+  avgAttendance: number | null
+  flaggedAttempts: number
+  upcomingSessions: number
+  declineSignalCount: number
+  generatedAt: string
+}
 
-  const batchId = representative.batch_id
+export async function GET(request: NextRequest) {
+  const user = await getUserFromRequest(request)
+  if (!user) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
+  const batchId = request.nextUrl.searchParams.get('batch_id') || user.batch_id
+  if (!batchId) return NextResponse.json({ error: 'No batch is assigned to this account.' }, { status: 409 })
+  if (!(await canManage(user, 'view_batch_analytics', batchId))) return NextResponse.json({ error: 'You cannot see reports of this batch.' }, { status: 403 })
+
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
   const [batchResult, studentsResult, attendanceResult, sessionsResult, examsResult] = await Promise.all([
@@ -107,7 +122,7 @@ export async function GET(request: NextRequest) {
   }
   const declineSignalCount = [...scoreHistory.values()].filter((values) => values.length > 1 && values[0] <= values.at(-1)! - 5).length
 
-  return NextResponse.json({
+  const pulse: BatchPulse = {
     batchCode: batchResult.data?.batch_code || '',
     totalStudents: studentIds.length,
     activeThisWeekPct: studentIds.length ? Math.round((activeIds.size / studentIds.length) * 100) : 0,
@@ -119,7 +134,6 @@ export async function GET(request: NextRequest) {
     upcomingSessions: sessionsResult.data?.length || 0,
     declineSignalCount,
     generatedAt: new Date().toISOString(),
-  }, {
-    headers: { 'Cache-Control': 'private, no-store' },
-  })
+  }
+  return NextResponse.json(pulse, { headers: { 'Cache-Control': 'private, no-store' } })
 }

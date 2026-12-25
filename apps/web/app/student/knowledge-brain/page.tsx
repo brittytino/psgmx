@@ -46,7 +46,7 @@ function TagCombobox({ tags, value, onChange }: { tags: string[], value: string 
     <div className="relative w-full sm:w-72" ref={ref}>
       <button
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between rounded-xl border border-border-light bg-white px-4 py-2.5 text-sm font-medium text-text-main shadow-sm transition-all hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-purple/20"
+        className="flex w-full items-center justify-between rounded-xl border border-border-light bg-white px-4 py-2.5 text-sm font-medium text-text-main shadow-sm transition-all hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand/20"
       >
         <span className="truncate">{value || 'All topics & companies'}</span>
         <svg className={`h-4 w-4 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -70,7 +70,7 @@ function TagCombobox({ tags, value, onChange }: { tags: string[], value: string 
           <div className="max-h-60 overflow-y-auto p-1 custom-scrollbar">
             <button
               onClick={() => { onChange(null); setOpen(false) }}
-              className={`flex w-full items-center rounded-lg px-3 py-2 text-sm transition-colors ${!value ? 'bg-primary-purple/10 text-primary-purple font-bold' : 'text-text-main hover:bg-slate-100'}`}
+              className={`flex w-full items-center rounded-lg px-3 py-2 text-sm transition-colors ${!value ? 'bg-brand/10 text-brand font-bold' : 'text-text-main hover:bg-slate-100'}`}
             >
               All topics & companies
             </button>
@@ -78,7 +78,7 @@ function TagCombobox({ tags, value, onChange }: { tags: string[], value: string 
               <button
                 key={tag}
                 onClick={() => { onChange(tag); setOpen(false) }}
-                className={`flex w-full items-center rounded-lg px-3 py-2 text-sm transition-colors ${value === tag ? 'bg-primary-purple/10 text-primary-purple font-bold' : 'text-text-main hover:bg-slate-100'}`}
+                className={`flex w-full items-center rounded-lg px-3 py-2 text-sm transition-colors ${value === tag ? 'bg-brand/10 text-brand font-bold' : 'text-text-main hover:bg-slate-100'}`}
               >
                 {tag}
               </button>
@@ -132,7 +132,7 @@ function KnowledgeBrainContent() {
 
       const ids = [...new Set(list.map((row) => row.author_id).filter((id): id is string => Boolean(id)))]
       if (ids.length) {
-        const { data: users, error: userError } = await supabase.from('users').select('id,name').in('id', ids)
+        const { data: users, error: userError } = await supabase.rpc('get_people', { p_ids: ids })
         if (userError) throw userError
         setAuthors(new Map((users ?? []).map((user) => [user.id, user.name])))
       } else {
@@ -175,7 +175,7 @@ function KnowledgeBrainContent() {
   if (loading) {
     return (
       <div className="grid min-h-64 place-items-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     )
   }
@@ -185,7 +185,7 @@ function KnowledgeBrainContent() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-            <BookOpen className="h-6 w-6 text-primary-purple" />
+            <BookOpen className="h-6 w-6 text-brand" />
             Knowledge Brain
           </h1>
           <p className="mt-1 text-sm text-text-muted">
@@ -194,7 +194,7 @@ function KnowledgeBrainContent() {
         </div>
         <Button
           onClick={() => setSubmitOpen(true)}
-          className="rounded-xl bg-primary-purple px-5 py-3 text-xs font-black text-white hover:bg-deep-violet transition-colors h-auto shadow-sm"
+          className="rounded-xl bg-brand px-5 py-3 text-xs font-black text-white hover:bg-brand-strong transition-colors h-auto shadow-sm"
         >
           <PenLine className="h-4 w-4 mr-2" />
           Submit an article
@@ -216,7 +216,7 @@ function KnowledgeBrainContent() {
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="w-full rounded-2xl border-border-light bg-white py-6 pl-11 pr-10 text-sm focus-visible:ring-primary-purple shadow-sm"
+          className="w-full rounded-2xl border-border-light bg-white py-6 pl-11 pr-10 text-sm focus-visible:ring-brand shadow-sm"
           placeholder="Search approved knowledge by topic, company, or concept…"
         />
         {query && (
@@ -241,12 +241,12 @@ function KnowledgeBrainContent() {
           <button
             key={article.id}
             onClick={() => setActive(article)}
-            className="rounded-3xl border border-border-light bg-white p-6 text-left shadow-sm transition hover:border-primary-purple/40 hover:shadow-md flex flex-col justify-between"
+            className="rounded-3xl border border-border-light bg-white p-6 text-left shadow-sm transition hover:border-brand/40 hover:shadow-md flex flex-col justify-between"
           >
             <div>
               <div className="flex flex-wrap gap-2">
                 {article.company_name && (
-                  <Badge variant="secondary" className="bg-violet-50 text-primary-purple hover:bg-violet-100 rounded-full px-2.5 font-black text-[10px]">
+                  <Badge variant="secondary" className="bg-brand-50 text-brand hover:bg-brand-100 rounded-full px-2.5 font-black text-[10px]">
                     <Building2 className="h-3 w-3 mr-1" />
                     {article.company_name}
                   </Badge>
@@ -263,7 +263,7 @@ function KnowledgeBrainContent() {
               </p>
             </div>
             <p className="mt-4 text-[11px] font-bold text-text-muted">
-              {article.author_id ? authors.get(article.author_id) || 'Verified contributor' : 'PSGMX archive'} ·{' '}
+              {article.author_id ? authors.get(article.author_id) || 'Verified contributor' : 'Archive'} ·{' '}
               {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(article.created_at))}
             </p>
           </button>
@@ -287,7 +287,7 @@ function KnowledgeBrainContent() {
               <div className="space-y-3 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2">
                   {active?.company_name && (
-                    <Badge className="bg-primary-purple/10 text-primary-purple font-black hover:bg-primary-purple/20 border-0 px-3 py-1 text-xs">
+                    <Badge className="bg-brand/10 text-brand font-black hover:bg-brand/20 border-0 px-3 py-1 text-xs">
                       <Building2 className="h-3.5 w-3.5 mr-1" />
                       {active.company_name}
                     </Badge>
@@ -308,7 +308,7 @@ function KnowledgeBrainContent() {
                 </h2>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted">
                   <span className="font-semibold text-slate-700">
-                    {active?.author_id ? authors.get(active.author_id) || 'Verified contributor' : 'PSGMX archive'}
+                    {active?.author_id ? authors.get(active.author_id) || 'Verified contributor' : 'Archive'}
                   </span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
@@ -331,7 +331,7 @@ function KnowledgeBrainContent() {
                     setCopied(true)
                     setTimeout(() => setCopied(false), 2000)
                   }}
-                  className="rounded-xl text-xs font-black shadow-sm hover:border-primary-purple hover:text-primary-purple"
+                  className="rounded-xl text-xs font-black shadow-sm hover:border-brand hover:text-brand"
                 >
                   <Copy className="h-3.5 w-3.5 mr-1.5" />
                   {copied ? 'Copied link!' : 'Copy link'}
@@ -352,8 +352,8 @@ function KnowledgeBrainContent() {
                     ol: ({ ...props }) => <ol className="mb-4 ml-6 list-decimal text-slate-600 marker:text-slate-400 space-y-1.5 text-sm sm:text-base" {...props} />,
                     li: ({ ...props }) => <li className="" {...props} />,
                     strong: ({ ...props }) => <strong className="font-bold text-slate-900" {...props} />,
-                    blockquote: ({ ...props }) => <blockquote className="border-l-4 border-primary-purple pl-4 italic text-slate-600 bg-violet-50/50 py-3 my-4 rounded-r-xl text-sm sm:text-base" {...props} />,
-                    a: ({ ...props }) => <a className="text-primary-purple font-medium hover:underline" {...props} />,
+                    blockquote: ({ ...props }) => <blockquote className="border-l-4 border-brand pl-4 italic text-slate-600 bg-brand-50/50 py-3 my-4 rounded-r-xl text-sm sm:text-base" {...props} />,
+                    a: ({ ...props }) => <a className="text-brand font-medium hover:underline" {...props} />,
                     table: ({ ...props }) => <div className="overflow-x-auto my-6 border rounded-xl shadow-xs"><table className="w-full text-left border-collapse" {...props} /></div>,
                     th: ({ ...props }) => <th className="bg-slate-50 px-4 py-3 font-semibold text-slate-900 border-b text-xs sm:text-sm" {...props} />,
                     td: ({ ...props }) => <td className="px-4 py-3 border-b text-slate-600 text-xs sm:text-sm" {...props} />,
@@ -371,7 +371,7 @@ function KnowledgeBrainContent() {
                           </pre>
                         </div>
                       ) : (
-                        <code className="bg-slate-100 text-primary-purple px-1.5 py-0.5 rounded-md text-[13px] font-mono font-medium border border-slate-200" {...props}>
+                        <code className="bg-slate-100 text-brand px-1.5 py-0.5 rounded-md text-[13px] font-mono font-medium border border-slate-200" {...props}>
                           {children}
                         </code>
                       )
@@ -396,7 +396,7 @@ export default function KnowledgeBrainPage() {
     <Suspense
       fallback={
         <div className="grid min-h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
         </div>
       }
     >

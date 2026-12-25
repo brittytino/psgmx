@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -13,10 +13,11 @@
   --text-muted: #9E9A92; /* Muted ink */
 
   /* Brand/Accent Colors */
-  --accent-coral: #FF6B4A;
-  --illus-terracotta: #E4572E;
-  --illus-sage: #8FB996;
-  --illus-gold: #E8B84B;
+  --brand: #FF5A1F; /* replaced at runtime by the colour chosen in Admin > Settings */
+  --brand-strong: color-mix(in oklab, var(--brand) 86%, black);
+  --on-brand: #FFFFFF;
+  --sage: #5E9169;
+  --gold: #E8B84B;
 
   /* Semantic Colors (Light) */
   --success: #059669;
@@ -31,17 +32,6 @@
   --error: #EF4743;
   --on-error: #FFFFFF;
 
-  /* Legacy variable mappings to maintain compatibility */
-  --primary-purple: var(--accent-coral);
-  --deep-violet: var(--illus-terracotta);
-  --electric-blue: var(--illus-sage);
-  --neon-pink: var(--accent-coral);
-  --rich-black: var(--text-primary);
-  --dark-gray: var(--text-primary);
-  --medium-gray: var(--text-muted);
-  --light-gray: var(--border);
-  --white: #FFFFFF;
-
   /* Theme mapping */
   --text-main: var(--text-primary);
   --text-secondary: var(--text-muted);
@@ -53,7 +43,7 @@
   --card-radius: 24px;
   --btn-radius: 12px;
   --card-shadow: 0 8px 32px rgba(232, 184, 75, 0.05);
-  --primary-red-glow: 0 0 20px rgba(255, 107, 74, 0.2);
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -145,16 +135,23 @@
 }
 
 @theme inline {
-  --color-primary-purple: var(--primary-purple);
-  --color-deep-violet: var(--deep-violet);
-  --color-electric-blue: var(--electric-blue);
-  --color-neon-pink: var(--neon-pink);
-  --color-rich-black: var(--rich-black);
-  --color-dark-gray: var(--dark-gray);
-  --color-medium-gray: var(--medium-gray);
-  --color-light-gray: var(--light-gray);
-  --color-white: var(--white);
-
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-brand-50: color-mix(in oklab, var(--brand) 8%, white);
+  --color-brand-100: color-mix(in oklab, var(--brand) 15%, white);
+  --color-brand-200: color-mix(in oklab, var(--brand) 28%, white);
+  --color-brand-300: color-mix(in oklab, var(--brand) 48%, white);
+  --color-brand-400: color-mix(in oklab, var(--brand) 74%, white);
+  --color-brand-500: var(--brand);
+  --color-brand-600: var(--brand);
+  --color-brand-700: color-mix(in oklab, var(--brand) 80%, black);
+  --color-brand-800: color-mix(in oklab, var(--brand) 64%, black);
+  --color-brand-900: color-mix(in oklab, var(--brand) 50%, black);
+  --color-brand-950: color-mix(in oklab, var(--brand) 34%, black);
+  --color-sage: var(--sage);
+  --color-gold: var(--gold);
+  --color-white: #FFFFFF;
   --color-page-bg: var(--page-bg);
   --color-card-bg: var(--card-bg);
   --color-text-main: var(--text-main);
@@ -265,8 +262,8 @@
     -webkit-font-smoothing: antialiased;
     /* Ambient Glow adapted to cream theme */
     background-image: 
-      radial-gradient(circle at 15% 50%, rgba(255, 107, 74, 0.05) 0%, transparent 25%),
-      radial-gradient(circle at 85% 30%, rgba(228, 87, 46, 0.03) 0%, transparent 25%);
+      radial-gradient(circle at 15% 50%, color-mix(in oklab, var(--brand) 5%, transparent) 0%, transparent 25%),
+      radial-gradient(circle at 85% 30%, color-mix(in oklab, var(--brand) 3%, transparent) 0%, transparent 25%);
     background-attachment: fixed;
     @apply bg-background text-foreground;
   }
@@ -285,8 +282,8 @@
   }
 }
 
-/* --- PSGMX Token Classes --- */
-.psgmx-glass {
+/* --- Shared classes --- */
+.glass {
   background: var(--glass-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -295,44 +292,44 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
-.psgmx-glass-panel {
+.glass-panel {
   background: rgba(255, 255, 255, 0.02);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.04);
   border-radius: 16px;
 }
 
-.psgmx-title {
-  background: linear-gradient(to right, var(--text-primary), var(--illus-terracotta));
+.title-gradient {
+  background: linear-gradient(to right, var(--text-primary), var(--brand-strong));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   font-weight: 900;
   letter-spacing: -0.04em;
 }
 
-.psgmx-subtitle {
+.eyebrow {
   font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.25em;
-  color: var(--primary-purple);
+  color: var(--brand);
 }
 
-.psgmx-btn-primary {
-  background: linear-gradient(135deg, var(--primary-purple), var(--deep-violet));
+.btn-primary {
+  background: linear-gradient(135deg, var(--brand), var(--brand-strong));
   color: white;
   border-radius: var(--btn-radius);
   font-weight: 700;
-  box-shadow: 0 4px 20px rgba(108, 61, 255, 0.4);
+  box-shadow: 0 4px 20px color-mix(in oklab, var(--brand) 35%, transparent);
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   padding: 0.75rem 1.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.psgmx-btn-primary:hover {
+.btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 30px rgba(108, 61, 255, 0.6);
+  box-shadow: 0 8px 30px color-mix(in oklab, var(--brand) 50%, transparent);
 }
 
 /* ── Animations ── */

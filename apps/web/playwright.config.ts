@@ -1,8 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import * as dotenv from 'dotenv'
 
-// Read from default ".env.local" file.
-dotenv.config({ path: '.env.local' })
 
 export default defineConfig({
   testDir: './tests/e2e',

@@ -1,34 +1,37 @@
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { authCookieName, supabaseAnonKey, supabaseServerUrl } from '@/lib/env'
 import type { Database } from '../../../../supabase/types/database.types'
 
-export async function createClient() {
-  const cookieStore = await cookies()
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !anonKey) {
-    throw new Error('NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY must be set.')
-  }
+export interface CookieToSet {
+  name: string
+  value: string
+  options: CookieOptions
+}
 
-  return createServerClient<Database>(
-    url,
-    anonKey,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {
-            // setAll called from a Server Component — cookies cannot be set.
-            // This is safe to ignore; the middleware will refresh the session.
-          }
-        },
-      },
-    }
-  )
+interface CookieAdapter {
+  getAll: () => { name: string; value: string }[]
+  setAll: (cookies: CookieToSet[]) => void
+}
+
+/** A client that acts as the signed-in person, with cookies from anywhere. */
+export function createSessionClient(cookies: CookieAdapter) {
+  const url = supabaseServerUrl()
+  const key = supabaseAnonKey()
+  if (!url || !key) throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be set.')
+  return createServerClient<Database>(url, key, { cookies, cookieOptions: { name: authCookieName() } })
+}
+
+export async function createClient() {
+  const { cookies } = await import('next/headers')
+  const cookieStore = await cookies()
+  return createSessionClient({
+    getAll: () => cookieStore.getAll(),
+    setAll: (cookiesToSet) => {
+      try {
+        cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
+      } catch {
+        // Server Components cannot set cookies. The proxy refreshes the session.
+      }
+    },
+  })
 }

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { Linkedin, Loader2, Mail, Save, Users, ShieldCheck, HeartHandshake } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar'
+import Avatar from '@/components/basic/Avatar'
 import { useUI } from '@/components/providers/ui-provider'
 
 type Person = {
@@ -127,7 +127,7 @@ export default function AlumniLineagePage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     )
   }
@@ -135,12 +135,12 @@ export default function AlumniLineagePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-7 pb-12">
       <header>
-        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-primary-purple">
+        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-brand">
           <Users className="h-4 w-4" /> Department Lineage
         </div>
         <h1 className="text-3xl font-black tracking-tight text-text-main">Your Lineage Tree</h1>
         <p className="mt-1 text-sm text-text-muted">
-          Real people connected across batches by matching register number suffixes maintained by the MCA department.
+          Real people connected across batches by matching register number suffixes.
         </p>
       </header>
 
@@ -175,7 +175,7 @@ export default function AlumniLineagePage() {
           <button
             onClick={() => void saveAvailability()}
             disabled={!me || saving}
-            className="flex items-center gap-2 rounded-xl bg-primary-purple px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-deep-violet disabled:opacity-50 transition-colors"
+            className="flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-brand-strong disabled:opacity-50 transition-colors"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Save Availability
@@ -196,7 +196,7 @@ export default function AlumniLineagePage() {
             ))}
           </div>
           {juniors.length === 0 && (
-            <Empty text="No junior has been assigned to you yet. Assignments automatically happen when the new matching MCA cohort is onboarded." />
+            <Empty text="No junior has been assigned to you yet. Assignments automatically happen when the matching person of a new batch joins." />
           )}
         </section>
 
@@ -213,9 +213,9 @@ export default function AlumniLineagePage() {
       </div>
 
       {/* Explanatory Info Card */}
-      <section className="rounded-3xl border border-violet-100 bg-violet-50/40 p-6">
+      <section className="rounded-3xl border border-brand-100 bg-brand-50/40 p-6">
         <div className="flex items-start gap-3">
-          <HeartHandshake className="h-5 w-5 text-primary-purple shrink-0 mt-0.5" />
+          <HeartHandshake className="h-5 w-5 text-brand shrink-0 mt-0.5" />
           <div>
             <h3 className="text-sm font-black text-text-main">Scalable Lineage Architecture</h3>
             <p className="mt-1 text-xs leading-relaxed text-text-muted">
@@ -232,7 +232,7 @@ function PersonCard({ person, contacts }: { person: Person; contacts: boolean })
   return (
     <article className="rounded-3xl border border-border-light bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex items-start gap-4">
-        <InitialsAvatar name={person.name} size={44} />
+        <Avatar name={person.name} size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-black text-text-main text-sm truncate">{person.name}</h3>
@@ -254,7 +254,7 @@ function PersonCard({ person, contacts }: { person: Person; contacts: boolean })
                   href={person.linkedin_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-1.5 text-xs font-bold text-primary-purple hover:bg-violet-100 transition-colors"
+                  className="flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand-100 transition-colors"
                 >
                   <Linkedin className="h-3.5 w-3.5" /> LinkedIn
                 </a>

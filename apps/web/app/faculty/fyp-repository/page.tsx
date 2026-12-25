@@ -3,7 +3,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Folder, Download, Search, FileCode, CheckCircle, Activity, Archive, Clock, ExternalLink } from 'lucide-react';
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar';
+import Avatar from '@/components/basic/Avatar';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentProfile } from '@/lib/current-profile';
 
@@ -22,10 +22,10 @@ type Project = {
 type ProgressUpdate = { id: string; note: string; created_at: string; project_id: string; project_title: string };
 
 const STATUS_META: Record<Project['status'], { label: string; className: string; barClass: string }> = {
-  proposal: { label: 'Proposal', className: 'border-illus-gold/30 text-illus-gold bg-white', barClass: 'bg-illus-gold' },
-  in_progress: { label: 'In Progress', className: 'border-primary-purple text-primary-purple bg-page-bg', barClass: 'bg-primary-purple' },
-  completed: { label: 'Completed', className: 'border-electric-blue/30 text-electric-blue bg-white', barClass: 'bg-electric-blue' },
-  archived: { label: 'Archived', className: 'border-deep-violet/30 text-deep-violet bg-page-bg', barClass: 'bg-deep-violet' },
+  proposal: { label: 'Proposal', className: 'border-gold/30 text-gold bg-white', barClass: 'bg-gold' },
+  in_progress: { label: 'In Progress', className: 'border-brand text-brand bg-page-bg', barClass: 'bg-brand' },
+  completed: { label: 'Completed', className: 'border-sage/30 text-sage bg-white', barClass: 'bg-sage' },
+  archived: { label: 'Archived', className: 'border-brand-strong/30 text-brand-strong bg-page-bg', barClass: 'bg-brand-strong' },
 };
 
 const TABS = ['All Projects', 'My Mentored', 'Proposal', 'In Progress', 'Completed', 'Archived'] as const;
@@ -121,7 +121,7 @@ export default function FacultyFYPRepositoryDashboard() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-primary-purple flex items-center justify-center shadow-lg shadow-md shadow-primary-purple/10 shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand flex items-center justify-center shadow-lg shadow-md shadow-brand/10 shrink-0">
             <Folder className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -139,10 +139,10 @@ export default function FacultyFYPRepositoryDashboard() {
       {/* Stat Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
-          { title: 'Total Projects', value: projects.length, color: 'var(--primary-purple)', bg: 'bg-page-bg', icon: FileCode },
-          { title: 'In Progress', value: statusCounts.in_progress ?? 0, color: 'var(--primary-purple)', bg: 'bg-page-bg', icon: Activity },
-          { title: 'Completed', value: statusCounts.completed ?? 0, color: 'var(--electric-blue)', bg: 'bg-white', icon: CheckCircle },
-          { title: 'Archived', value: statusCounts.archived ?? 0, color: 'var(--deep-violet)', bg: 'bg-white', icon: Archive },
+          { title: 'Total Projects', value: projects.length, color: 'var(--brand)', bg: 'bg-page-bg', icon: FileCode },
+          { title: 'In Progress', value: statusCounts.in_progress ?? 0, color: 'var(--brand)', bg: 'bg-page-bg', icon: Activity },
+          { title: 'Completed', value: statusCounts.completed ?? 0, color: 'var(--sage)', bg: 'bg-white', icon: CheckCircle },
+          { title: 'Archived', value: statusCounts.archived ?? 0, color: 'var(--brand-strong)', bg: 'bg-white', icon: Archive },
         ].map((stat, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }} className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light flex flex-col justify-between h-[120px]">
             <div className="flex items-center gap-3">
@@ -170,7 +170,7 @@ export default function FacultyFYPRepositoryDashboard() {
                   <button
                     key={tab}
                     onClick={() => setActiveTab(tab)}
-                    className={`text-[14px] pb-4 px-1 whitespace-nowrap transition-colors ${activeTab === tab ? 'font-bold text-primary-purple border-b-2 border-primary-purple' : 'font-semibold text-text-muted hover:text-text-main border-b-2 border-transparent'}`}
+                    className={`text-[14px] pb-4 px-1 whitespace-nowrap transition-colors ${activeTab === tab ? 'font-bold text-brand border-b-2 border-brand' : 'font-semibold text-text-muted hover:text-text-main border-b-2 border-transparent'}`}
                   >
                     {tab}
                   </button>
@@ -178,7 +178,7 @@ export default function FacultyFYPRepositoryDashboard() {
               </div>
               <div className="relative flex-1 md:w-[220px] pb-4">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-                <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search title, guide, reg no…" className="pl-9 pr-4 py-2 border border-border-light rounded-xl text-[13px] w-full outline-none focus:border-primary-purple transition-colors" />
+                <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search title, guide, reg no…" className="pl-9 pr-4 py-2 border border-border-light rounded-xl text-[13px] w-full outline-none focus:border-brand transition-colors" />
               </div>
             </div>
 
@@ -204,7 +204,7 @@ export default function FacultyFYPRepositoryDashboard() {
                       >
                         <div className="flex items-center gap-4 flex-1 min-w-0">
                           <div className="w-14 h-14 rounded-[16px] bg-page-bg flex items-center justify-center shrink-0">
-                            <FileCode className="w-6 h-6 text-primary-purple" />
+                            <FileCode className="w-6 h-6 text-brand" />
                           </div>
                           <div className="min-w-0">
                             <h4 className="text-[15px] font-bold text-text-main truncate mb-1">{project.title}</h4>
@@ -221,9 +221,9 @@ export default function FacultyFYPRepositoryDashboard() {
                           <div className={`px-4 py-1.5 rounded-full border text-[11px] font-bold w-28 text-center ${meta.className}`}>
                             {meta.label}
                           </div>
-                          <InitialsAvatar name={project.users?.name || '?'} size={32} />
+                          <Avatar name={project.users?.name || '?'} size={32} />
                           {project.repository_url && (
-                            <a href={project.repository_url} target="_blank" rel="noreferrer" title="Open repository" className="text-text-muted hover:text-primary-purple">
+                            <a href={project.repository_url} target="_blank" rel="noreferrer" title="Open repository" className="text-text-muted hover:text-brand">
                               <ExternalLink className="w-5 h-5" />
                             </a>
                           )}
@@ -236,7 +236,7 @@ export default function FacultyFYPRepositoryDashboard() {
             </div>
 
             {!loading && visibleCount < filteredProjects.length && (
-              <button onClick={() => setVisibleCount(prev => prev + 6)} className="mt-6 w-full py-3.5 bg-page-bg text-primary-purple rounded-[12px] text-[13px] font-bold hover:bg-border-light/40 transition-colors">
+              <button onClick={() => setVisibleCount(prev => prev + 6)} className="mt-6 w-full py-3.5 bg-page-bg text-brand rounded-[12px] text-[13px] font-bold hover:bg-border-light/40 transition-colors">
                 Load More Projects
               </button>
             )}
@@ -281,7 +281,7 @@ export default function FacultyFYPRepositoryDashboard() {
                     <span className="text-[12px] font-bold text-text-muted">{count}</span>
                   </div>
                   <div className="w-full h-1.5 bg-page-bg rounded-full overflow-hidden">
-                    <div className="h-full rounded-full bg-primary-purple" style={{ width: `${Math.round((count / (guideCounts[0]?.[1] || 1)) * 100)}%` }}></div>
+                    <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round((count / (guideCounts[0]?.[1] || 1)) * 100)}%` }}></div>
                   </div>
                 </div>
               ))}
@@ -296,7 +296,7 @@ export default function FacultyFYPRepositoryDashboard() {
               {updates.map((upd) => (
                 <div key={upd.id} className="flex items-start gap-3">
                   <div className="w-8 h-8 rounded-full bg-page-bg flex items-center justify-center shrink-0 border border-white shadow-sm">
-                    <Clock className="w-3.5 h-3.5 text-primary-purple" />
+                    <Clock className="w-3.5 h-3.5 text-brand" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold text-text-main leading-snug truncate">{upd.project_title}</p>

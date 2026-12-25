@@ -40,7 +40,7 @@ export default function ExamsPage() {
     setError('')
     try {
       const me = await getCurrentProfile(supabase)
-      const isStudent = !me || me.role_label?.toLowerCase() === 'student' || me.roleLabel?.toLowerCase() === 'student' || me.roles?.isStudent === true
+      const isStudent = !me || me.role_label?.toLowerCase() === 'student' || me.role_label?.toLowerCase() === 'student' || me.roles?.isStudent === true
 
       if (me && !isStudent) {
         throw new Error('Sign in as a student to view assessments.')
@@ -113,7 +113,7 @@ export default function ExamsPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple"/>
+        <Loader2 className="h-6 w-6 animate-spin text-brand"/>
       </div>
     )
   }
@@ -127,7 +127,7 @@ export default function ExamsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-            <ClipboardList className="h-6 w-6 text-primary-purple"/>
+            <ClipboardList className="h-6 w-6 text-brand"/>
             Mock Assessments & Proctored Practice
           </h1>
           <p className="mt-1 text-sm text-text-muted">
@@ -156,7 +156,7 @@ export default function ExamsPage() {
       {error && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-bold text-amber-900">
           {error}
-          <button onClick={load} className="ml-2 text-primary-purple underline">Retry</button>
+          <button onClick={load} className="ml-2 text-brand underline">Retry</button>
         </div>
       )}
 
@@ -176,13 +176,13 @@ export default function ExamsPage() {
               const result = results.get(exam.id)
               const started = result?.status === 'in_progress'
               return (
-                <div key={exam.id} className="flex flex-col gap-4 rounded-2xl border border-border-light bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between transition-all hover:border-primary-purple/40">
+                <div key={exam.id} className="flex flex-col gap-4 rounded-2xl border border-border-light bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between transition-all hover:border-brand/40">
                   <div>
                     <h3 className="font-black text-text-main text-base">{exam.title}</h3>
                     <p className="mt-1 text-sm text-text-muted leading-relaxed">{exam.description || 'Placement practice assessment'}</p>
                     <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-text-muted">
                       <span className="flex items-center gap-1.5 text-text-main">
-                        <Clock className="h-3.5 w-3.5 text-primary-purple"/>
+                        <Clock className="h-3.5 w-3.5 text-brand"/>
                         {exam.duration_minutes} minutes
                       </span>
                       <span className="flex items-center gap-1.5 text-text-main">
@@ -194,7 +194,7 @@ export default function ExamsPage() {
                   </div>
                   <Link 
                     href={`/exam/${exam.id}`} 
-                    className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-purple px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-violet-700 transition-colors"
+                    className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 transition-colors"
                   >
                     <Play className="h-4 w-4"/>
                     {started ? 'Continue Exam' : 'Enter Assessment'}
@@ -241,7 +241,7 @@ export default function ExamsPage() {
                           onChange={(event) => setDrafts({...drafts, [exam.id]: event.target.value})} 
                           rows={3} 
                           maxLength={1000} 
-                          className="mt-2 w-full resize-y rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-primary-purple"
+                          className="mt-2 w-full resize-y rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-brand"
                           placeholder="Note down concepts you need to revise..."
                         />
                       </label>
@@ -249,7 +249,7 @@ export default function ExamsPage() {
                         <button 
                           disabled={savingReflection === exam.id} 
                           onClick={() => void saveReflection(exam.id)} 
-                          className="rounded-xl bg-primary-purple px-5 py-2.5 text-xs font-black text-white hover:bg-violet-700 disabled:opacity-50 transition-colors"
+                          className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white hover:bg-brand-700 disabled:opacity-50 transition-colors"
                         >
                           {savingReflection === exam.id ? 'Saving…' : 'Save Reflection'}
                         </button>

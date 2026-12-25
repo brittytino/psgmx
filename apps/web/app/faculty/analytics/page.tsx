@@ -238,7 +238,7 @@ export default function FacultyAnalyticsDashboard() {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `psgmx-analytics-${batchCode || 'batch'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `analytics-${batchCode || 'batch'}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -254,7 +254,7 @@ export default function FacultyAnalyticsDashboard() {
   if (loading && !stats) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     );
   }
@@ -276,21 +276,21 @@ export default function FacultyAnalyticsDashboard() {
       value: stats?.activeStudents ?? 0,
       sub: batchCode ? `Batch ${batchCode}` : 'All students',
       icon: Users,
-      color: 'text-primary-purple',
+      color: 'text-brand',
     },
     {
       title: 'FYP Projects Active',
       value: stats?.activeProjects ?? 0,
       sub: `${stats?.completedProjects ?? 0} completed`,
       icon: FolderOpen,
-      color: 'text-electric-blue',
+      color: 'text-sage',
     },
     {
       title: 'Avg Readiness Score',
       value: stats?.avgReadiness === null || stats?.avgReadiness === undefined ? '—' : `${stats.avgReadiness}%`,
       sub: 'Students with evidence',
       icon: TrendingUp,
-      color: 'text-illus-gold',
+      color: 'text-gold',
     },
     {
       title: 'Avg Attendance',
@@ -304,7 +304,7 @@ export default function FacultyAnalyticsDashboard() {
       value: stats?.leetcodeTotal ?? 0,
       sub: 'Across batch (total)',
       icon: BarChart2,
-      color: 'text-primary-purple',
+      color: 'text-brand',
     },
     {
       title: 'Daily Five Active',
@@ -333,7 +333,7 @@ export default function FacultyAnalyticsDashboard() {
               <select
                 value={selectedBatchId}
                 onChange={(e) => handleBatchChange(e.target.value)}
-                className="rounded-xl border border-border-light bg-white px-3.5 py-2.5 text-sm font-bold text-text-main shadow-2xs outline-none transition focus:border-primary-purple cursor-pointer"
+                className="rounded-xl border border-border-light bg-white px-3.5 py-2.5 text-sm font-bold text-text-main shadow-2xs outline-none transition focus:border-brand cursor-pointer"
               >
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -347,7 +347,7 @@ export default function FacultyAnalyticsDashboard() {
           <button
             onClick={exportCsv}
             disabled={students.length === 0}
-            className="flex items-center gap-2 rounded-xl bg-primary-purple px-5 py-2.5 text-sm font-bold text-white hover:bg-deep-violet transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
+            className="flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-strong transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
           >
             <Download className="h-4 w-4" /> Export CSV
           </button>
@@ -356,7 +356,7 @@ export default function FacultyAnalyticsDashboard() {
 
       {loading && (
         <div className="flex items-center gap-2 text-xs font-semibold text-text-muted">
-          <Loader2 className="h-4 w-4 animate-spin text-primary-purple" /> Updating batch analytics...
+          <Loader2 className="h-4 w-4 animate-spin text-brand" /> Updating batch analytics...
         </div>
       )}
 
@@ -391,7 +391,7 @@ export default function FacultyAnalyticsDashboard() {
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Filter by name or reg no..."
-              className="w-full rounded-xl border border-border-light bg-page-bg py-2 pl-9 pr-3 text-xs font-medium text-text-main outline-none focus:border-primary-purple"
+              className="w-full rounded-xl border border-border-light bg-page-bg py-2 pl-9 pr-3 text-xs font-medium text-text-main outline-none focus:border-brand"
             />
           </div>
         </div>
@@ -417,7 +417,7 @@ export default function FacultyAnalyticsDashboard() {
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-page-bg border border-border-light">
                         <div
-                          className="h-full rounded-full bg-primary-purple"
+                          className="h-full rounded-full bg-brand"
                           style={{ width: `${Math.min(100, Math.max(0, s.readiness ?? 0))}%` }}
                         />
                       </div>

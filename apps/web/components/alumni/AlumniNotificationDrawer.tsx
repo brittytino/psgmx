@@ -222,15 +222,15 @@ export function AlumniNotificationDrawer({
   const getIcon = (type: AlumniNotificationItem['type']) => {
     switch (type) {
       case 'announcement':
-        return <Megaphone className="w-4 h-4 text-primary-purple" />
+        return <Megaphone className="w-4 h-4 text-brand" />
       case 'community':
-        return <Briefcase className="w-4 h-4 text-illus-gold" />
+        return <Briefcase className="w-4 h-4 text-gold" />
       case 'knowledge':
-        return <BookOpen className="w-4 h-4 text-electric-blue" />
+        return <BookOpen className="w-4 h-4 text-sage" />
       case 'lineage':
         return <Users className="w-4 h-4 text-emerald-600" />
       default:
-        return <Sparkles className="w-4 h-4 text-primary-purple" />
+        return <Sparkles className="w-4 h-4 text-brand" />
     }
   }
 
@@ -260,7 +260,7 @@ export function AlumniNotificationDrawer({
               <div className="p-6 border-b border-border-light bg-page-bg/50 shrink-0">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-violet-100 flex items-center justify-center text-primary-purple">
+                    <div className="w-10 h-10 rounded-2xl bg-brand-100 flex items-center justify-center text-brand">
                       <Bell className="w-5 h-5" />
                     </div>
                     <div>
@@ -288,7 +288,7 @@ export function AlumniNotificationDrawer({
                       onClick={() => setActiveTab('all')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
                         activeTab === 'all'
-                          ? 'bg-primary-purple text-white shadow-sm'
+                          ? 'bg-brand text-white shadow-sm'
                           : 'text-text-muted hover:text-text-main'
                       }`}
                     >
@@ -298,7 +298,7 @@ export function AlumniNotificationDrawer({
                       onClick={() => setActiveTab('unread')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
                         activeTab === 'unread'
-                          ? 'bg-primary-purple text-white shadow-sm'
+                          ? 'bg-brand text-white shadow-sm'
                           : 'text-text-muted hover:text-text-main'
                       }`}
                     >
@@ -308,7 +308,7 @@ export function AlumniNotificationDrawer({
                       onClick={() => setActiveTab('community')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
                         activeTab === 'community'
-                          ? 'bg-primary-purple text-white shadow-sm'
+                          ? 'bg-brand text-white shadow-sm'
                           : 'text-text-muted hover:text-text-main'
                       }`}
                     >
@@ -318,7 +318,7 @@ export function AlumniNotificationDrawer({
                       onClick={() => setActiveTab('announcements')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
                         activeTab === 'announcements'
-                          ? 'bg-primary-purple text-white shadow-sm'
+                          ? 'bg-brand text-white shadow-sm'
                           : 'text-text-muted hover:text-text-main'
                       }`}
                     >
@@ -329,7 +329,7 @@ export function AlumniNotificationDrawer({
                   {unreadCount > 0 && (
                     <button
                       onClick={() => void markAllAsRead()}
-                      className="self-end text-xs font-bold text-primary-purple hover:underline flex items-center gap-1"
+                      className="self-end text-xs font-bold text-brand hover:underline flex items-center gap-1"
                     >
                       <CheckCheck className="w-3.5 h-3.5" /> Mark read
                     </button>
@@ -341,7 +341,7 @@ export function AlumniNotificationDrawer({
               <div className="flex-1 overflow-y-auto p-6 space-y-3 custom-scrollbar">
                 {loading ? (
                   <div className="grid min-h-48 place-items-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary-purple" />
+                    <Loader2 className="h-6 w-6 animate-spin text-brand" />
                   </div>
                 ) : loadError ? (
                   <div className="rounded-2xl bg-red-50 p-4 text-center text-xs font-bold text-red-700">
@@ -367,7 +367,7 @@ export function AlumniNotificationDrawer({
                       onClick={() => void markAsRead(item.id)}
                       className={`group relative p-4 rounded-2xl border transition-all duration-200 ${
                         item.unread
-                          ? 'bg-violet-50/40 border-primary-purple/30 shadow-sm'
+                          ? 'bg-brand-50/40 border-brand/30 shadow-sm'
                           : 'bg-white border-border-light hover:border-border-light/80 hover:bg-page-bg/40'
                       }`}
                     >
@@ -380,7 +380,7 @@ export function AlumniNotificationDrawer({
                           <div className="flex items-center justify-between gap-2">
                             <h3
                               className={`text-xs font-bold truncate ${
-                                item.unread ? 'text-primary-purple' : 'text-text-main'
+                                item.unread ? 'text-brand' : 'text-text-main'
                               }`}
                             >
                               {item.title}
@@ -399,14 +399,14 @@ export function AlumniNotificationDrawer({
                             <Link
                               href={item.link}
                               onClick={onClose}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-purple group-hover:translate-x-0.5 transition-transform"
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand group-hover:translate-x-0.5 transition-transform"
                             >
                               {item.actionLabel}
                               <ArrowRight className="w-3 h-3" />
                             </Link>
 
                             {item.unread && (
-                              <span className="w-2 h-2 rounded-full bg-primary-purple animate-pulse" />
+                              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
                             )}
                           </div>
                         </div>
@@ -423,7 +423,7 @@ export function AlumniNotificationDrawer({
                   onClick={onClose}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white border border-border-light text-xs font-bold text-text-main hover:bg-page-bg transition-colors shadow-sm"
                 >
-                  <Megaphone className="w-3.5 h-3.5 text-primary-purple" />
+                  <Megaphone className="w-3.5 h-3.5 text-brand" />
                   View Department Notices
                 </Link>
 

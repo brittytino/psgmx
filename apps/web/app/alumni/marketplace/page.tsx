@@ -17,7 +17,8 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
-import { InitialsAvatar } from '@/components/basic/InitialsAvatar'
+import Avatar from '@/components/basic/Avatar'
+import { useSettings } from '@/components/providers/settings-provider'
 import { useUI } from '@/components/providers/ui-provider'
 import type { Database } from '@/../../supabase/types/database.types'
 
@@ -27,7 +28,6 @@ type PostType = Exclude<Post['post_type'], 'job'>
 interface AuthorInfo {
   id: string
   name: string
-  reg_no: string | null
   current_role_title: string | null
   current_company: string | null
 }
@@ -43,6 +43,7 @@ const typeConfig: Record<PostType, { label: string; icon: React.ComponentType<{ 
 export default function CommunityBoardPage() {
   const supabase = useMemo(() => createClient(), [])
   const { showToast } = useUI()
+  const { legal } = useSettings()
   const [posts, setPosts] = useState<Post[]>([])
   const [authors, setAuthors] = useState<Map<string, AuthorInfo>>(new Map())
   const [userId, setUserId] = useState('')
@@ -83,9 +84,7 @@ export default function CommunityBoardPage() {
       const authorIds = [...new Set(postList.map((p) => p.posted_by).filter((id): id is string => Boolean(id)))]
       if (authorIds.length > 0) {
         const { data: authorRows } = await supabase
-          .from('users')
-          .select('id, name, reg_no, current_role_title, current_company')
-          .in('id', authorIds)
+          .rpc('get_people', { p_ids: authorIds })
 
         const map = new Map<string, AuthorInfo>()
         for (const u of authorRows || []) {
@@ -183,8 +182,8 @@ export default function CommunityBoardPage() {
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-primary-purple">
-            <UsersRound className="h-4 w-4" /> MX Network Community
+          <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-brand">
+            <UsersRound className="h-4 w-4" /> Community
           </div>
           <h1 className="text-3xl font-black tracking-tight text-text-main">Community Board</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-text-muted">
@@ -193,7 +192,7 @@ export default function CommunityBoardPage() {
         </div>
         <button
           onClick={() => setShowForm((value) => !value)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-purple px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-deep-violet transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-brand-strong transition-colors shrink-0"
         >
           {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {showForm ? 'Cancel' : 'Create Community Post'}
@@ -204,7 +203,7 @@ export default function CommunityBoardPage() {
       <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs font-semibold leading-5 text-amber-900">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
         <span>
-          Use NEO PAT for official placement drives, eligibility, applications, and shortlists. Community posts are informal department collaborations.
+          {legal.community_disclaimer}
         </span>
       </div>
 
@@ -236,7 +235,7 @@ export default function CommunityBoardPage() {
                     onClick={() => setType(value)}
                     className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
                       type === value
-                        ? 'bg-primary-purple text-white shadow-sm'
+                        ? 'bg-brand text-white shadow-sm'
                         : 'bg-page-bg text-text-muted hover:text-text-main'
                     }`}
                   >
@@ -256,7 +255,7 @@ export default function CommunityBoardPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Building an Open Source Distributed Cache in Rust"
-              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -268,7 +267,7 @@ export default function CommunityBoardPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Outline the project scope, required prerequisites, schedule, and how interested peers can join or reach out."
-              className="mt-2 min-h-28 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 min-h-28 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -277,9 +276,9 @@ export default function CommunityBoardPage() {
             <select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as Post['visibility'])}
-              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-primary-purple"
+              className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"
             >
-              <option value="department">All MX Batches (Students & Alumni)</option>
+              <option value="department">All batches (students and alumni)</option>
               <option value="batch">My Cohort Only</option>
               <option value="lineage_only">My Register Lineage Only</option>
             </select>
@@ -288,7 +287,7 @@ export default function CommunityBoardPage() {
           <button
             disabled={busy}
             type="submit"
-            className="w-full rounded-xl bg-primary-purple px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-deep-violet disabled:opacity-50 transition-colors"
+            className="w-full rounded-xl bg-brand px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-brand-strong disabled:opacity-50 transition-colors"
           >
             {busy ? 'Publishing…' : 'Publish with Community Disclaimer'}
           </button>
@@ -303,7 +302,7 @@ export default function CommunityBoardPage() {
             onClick={() => setSelectedFilter('all')}
             className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
               selectedFilter === 'all'
-                ? 'bg-primary-purple text-white shadow-sm'
+                ? 'bg-brand text-white shadow-sm'
                 : 'bg-white border border-border-light text-text-muted hover:text-text-main'
             }`}
           >
@@ -317,7 +316,7 @@ export default function CommunityBoardPage() {
                 onClick={() => setSelectedFilter(value)}
                 className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   selectedFilter === value
-                    ? 'bg-primary-purple text-white shadow-sm'
+                    ? 'bg-brand text-white shadow-sm'
                     : 'bg-white border border-border-light text-text-muted hover:text-text-main'
                 }`}
               >
@@ -335,7 +334,7 @@ export default function CommunityBoardPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search posts or authors..."
-            className="w-full rounded-xl border border-border-light bg-white py-2 pl-9 pr-3 text-xs font-semibold outline-none focus:border-primary-purple shadow-sm"
+            className="w-full rounded-xl border border-border-light bg-white py-2 pl-9 pr-3 text-xs font-semibold outline-none focus:border-brand shadow-sm"
           />
         </div>
       </div>
@@ -351,7 +350,7 @@ export default function CommunityBoardPage() {
 
       {!loading && filteredPosts.length === 0 && (
         <div className="rounded-3xl border border-dashed border-border-light bg-white p-14 text-center">
-          <HandHeart className="mx-auto h-10 w-10 text-primary-purple" />
+          <HandHeart className="mx-auto h-10 w-10 text-brand" />
           <h2 className="mt-4 text-lg font-black text-text-main">No active posts in this view</h2>
           <p className="mt-2 text-sm text-text-muted">
             {searchQuery ? 'No community posts match your search.' : 'Start a focused project, learning circle, or mentoring collaboration.'}
@@ -374,11 +373,11 @@ export default function CommunityBoardPage() {
               <div>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-2xl bg-primary-purple/10 text-primary-purple shrink-0">
+                    <div className="grid h-10 w-10 place-items-center rounded-2xl bg-brand/10 text-brand shrink-0">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div>
-                      <span className="block text-[10px] font-black uppercase tracking-[.14em] text-primary-purple">
+                      <span className="block text-[10px] font-black uppercase tracking-[.14em] text-brand">
                         {config.label}
                       </span>
                       <span className="text-[11px] font-bold text-text-muted">
@@ -417,14 +416,14 @@ export default function CommunityBoardPage() {
                 {/* Author Info */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <InitialsAvatar name={author?.name || 'PSGMX Member'} size={28} />
+                    <Avatar name={author?.name || 'Member'} size={28} />
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-text-main truncate">
                         {author?.name || 'Department Member'}
-                        {isMine && <span className="ml-1.5 text-[10px] text-primary-purple font-black">(You)</span>}
+                        {isMine && <span className="ml-1.5 text-[10px] text-brand font-black">(You)</span>}
                       </p>
                       <p className="text-[10px] text-text-muted truncate">
-                        {[author?.reg_no, author?.current_role_title || author?.current_company].filter(Boolean).join(' · ') || 'MCA Alumni Network'}
+                        {[author?.current_role_title || author?.current_company].filter(Boolean).join(' · ') || 'Member'}
                       </p>
                     </div>
                   </div>

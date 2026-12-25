@@ -1,14 +1,10 @@
-import { createClient } from '@/lib/supabase/server'
+import type { NextRequest } from 'next/server'
+import { isAdmin, isSuperadmin, type RoleFlags } from '@/lib/access'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { type NextRequest } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import type { Database } from '../../../supabase/types/database.types'
 
-export interface UserRoles {
-  isStudent?: boolean
-  isTeamLeader?: boolean
-  isCoordinator?: boolean
-  isPlacementRep?: boolean
-  isFaculty?: boolean
-}
+export type UserRoles = RoleFlags
 
 export interface SessionUser {
   id: string
@@ -20,22 +16,17 @@ export interface SessionUser {
   reg_no: string | null
 }
 
-type ProfileRow = {
-  id: string
-  email: string
-  role_label: string
-  roles: UserRoles | null
-  batch_id: string | null
-  name: string
-  reg_no: string | null
-}
+type ProfileRow = Pick<
+  Database['public']['Tables']['users']['Row'],
+  'id' | 'email' | 'role_label' | 'roles' | 'batch_id' | 'name' | 'reg_no'
+>
 
 function sessionUser(profile: ProfileRow): SessionUser {
   return {
     id: profile.id,
     email: profile.email,
     roleLabel: profile.role_label,
-    roles: profile.roles || {},
+    roles: (profile.roles ?? {}) as UserRoles,
     batch_id: profile.batch_id,
     name: profile.name,
     reg_no: profile.reg_no,
@@ -44,94 +35,70 @@ function sessionUser(profile: ProfileRow): SessionUser {
 
 async function profileForAuthId(authUserId: string): Promise<SessionUser | null> {
   const { data: identity } = await supabaseAdmin
-    .from('user_auth_identities')
-    .select('user_id')
-    .eq('auth_user_id', authUserId)
-    .maybeSingle()
-
-  const logicalId = identity?.user_id || authUserId
+    .from('user_auth_identities').select('user_id').eq('auth_user_id', authUserId).maybeSingle()
   const { data: profile } = await supabaseAdmin
     .from('users')
     .select('id, email, role_label, roles, batch_id, name, reg_no')
-    .eq('id', logicalId)
+    .eq('id', identity?.user_id || authUserId)
     .maybeSingle()
-
-  return profile ? sessionUser(profile as unknown as ProfileRow) : null
+  return profile ? sessionUser(profile) : null
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   const supabase = await createClient()
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) return null
-
   const { data: rows } = await supabase.rpc('get_my_profile')
-  const profile = Array.isArray(rows) ? rows[0] : rows
-  if (profile) return sessionUser(profile as unknown as ProfileRow)
-  return profileForAuthId(user.id)
+  return rows?.[0] ? sessionUser(rows[0]) : null
 }
 
+/** The mobile app sends a bearer token, the browser a cookie. */
 export async function getUserFromRequest(req: NextRequest): Promise<SessionUser | null> {
   const bearer = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
-  if (bearer) {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(bearer)
-    if (!error && user) return profileForAuthId(user.id)
-    return null
-  }
-  return getSessionUser()
+  if (!bearer) return getSessionUser()
+  const { data: { user }, error } = await supabaseAdmin.auth.getUser(bearer)
+  return error || !user ? null : profileForAuthId(user.id)
 }
 
-export async function requireRole(
-  reqOrUser: NextRequest | SessionUser | null,
-  allowedRoles: string | string[],
-): Promise<SessionUser | null> {
-  const user = reqOrUser && 'headers' in reqOrUser
-    ? await getUserFromRequest(reqOrUser as NextRequest)
-    : reqOrUser as SessionUser | null
-  if (!user) return null
-  const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles]
-  return roles.some((role) => role.toLowerCase() === user.roleLabel.toLowerCase()) ? user : null
+type Caller = NextRequest | SessionUser | null
+
+async function resolve(caller: Caller): Promise<SessionUser | null> {
+  return caller && 'headers' in caller ? getUserFromRequest(caller) : caller
 }
 
-export async function requireAppRole(
-  reqOrUser: NextRequest | SessionUser | null,
-  allowedRoles: string | string[],
-): Promise<SessionUser | null> {
-  const user = reqOrUser && 'headers' in reqOrUser
-    ? await getUserFromRequest(reqOrUser as NextRequest)
-    : reqOrUser as SessionUser | null
-  if (!user) return null
-  const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles]
-  const match = roles.some((role) => {
-    const value = role.toLowerCase()
-    if (value === 'placement_rep' || value === 'placementrep') return user.roles.isPlacementRep === true
-    if (value === 'coordinator') return user.roles.isCoordinator === true
-    if (value === 'team_leader' || value === 'teamleader') return user.roles.isTeamLeader === true
-    if (value === 'student') return user.roleLabel.toLowerCase() === 'student' && user.roles.isStudent === true
-    return user.roleLabel.toLowerCase() === value
-  })
-  return match ? user : null
+/** The caller, if their role label (Student, Faculty, HOD, Alumni) is one of these. */
+export async function requireRole(caller: Caller, allowed: string | string[]): Promise<SessionUser | null> {
+  const user = await resolve(caller)
+  const labels = (Array.isArray(allowed) ? allowed : [allowed]).map((role) => role.toLowerCase())
+  return user && labels.includes(user.roleLabel.toLowerCase()) ? user : null
 }
 
-export async function isAdminUser(reqOrUser: NextRequest | SessionUser | null): Promise<boolean> {
-  const user = reqOrUser && 'headers' in reqOrUser
-    ? await getUserFromRequest(reqOrUser as NextRequest)
-    : reqOrUser as SessionUser | null
-  if (!user) return false
-  return user.roles.isPlacementRep === true
+/** The caller, if they are the Placement Representative. */
+export async function requireSuperadmin(caller: Caller): Promise<SessionUser | null> {
+  const user = await resolve(caller)
+  return user && isSuperadmin(user) ? user : null
 }
 
-export function isStudent(user: SessionUser | null): boolean {
-  return Boolean(user && user.roleLabel.toLowerCase() === 'student' && user.roles.isStudent === true)
+/** The caller, if they are a superadmin or a coordinator. */
+export async function requireAdmin(caller: Caller): Promise<SessionUser | null> {
+  const user = await resolve(caller)
+  return user && isAdmin(user) ? user : null
 }
 
-export function isFaculty(user: SessionUser | null): boolean {
-  return user?.roleLabel.toLowerCase() === 'faculty'
+/** Do they hold this permission, and does their authority cover this batch? */
+export async function canManage(user: SessionUser, permission: string, batchId: string | null): Promise<boolean> {
+  const [{ data: allowed }, { data: covered }] = await Promise.all([
+    supabaseAdmin.rpc('user_has_permission', { p_user_id: user.id, p_key: permission }),
+    batchId
+      ? supabaseAdmin.rpc('can_manage_batch', { p_user_id: user.id, p_batch_id: batchId })
+      : supabaseAdmin.rpc('manages_all_batches', { p_user_id: user.id }),
+  ])
+  return Boolean(allowed && covered)
 }
 
-export function isHOD(user: SessionUser | null): boolean {
-  return user?.roleLabel.toLowerCase() === 'hod'
-}
+const hasLabel = (user: SessionUser | null, label: string) => user?.roleLabel.toLowerCase() === label
 
-export function isAlumni(user: SessionUser | null): boolean {
-  return user?.roleLabel.toLowerCase() === 'alumni'
-}
+export const isStudent = (user: SessionUser | null) => hasLabel(user, 'student')
+export const isFaculty = (user: SessionUser | null) => hasLabel(user, 'faculty')
+export const isHOD = (user: SessionUser | null) => hasLabel(user, 'hod')
+export const isAlumni = (user: SessionUser | null) => hasLabel(user, 'alumni')
