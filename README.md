@@ -4,7 +4,10 @@ An open-source platform that helps a college department prepare its students for
 placements. It is run by the students and staff themselves, on their own server, and
 is one app for phones and laptops.
 
-![The admin console](docs/images/admin.png)
+<p align="center">
+  <img src="docs/images/admin.png" alt="The admin console on a laptop" width="74%">
+  <img src="docs/images/student.png" alt="The student page on a phone" width="21%">
+</p>
 
 **For students:** five questions a day, coding problems with real test cases, mock
 exams, communication practice, a knowledge base written by seniors, squads and

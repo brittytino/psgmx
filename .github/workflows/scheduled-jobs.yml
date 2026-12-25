@@ -15,13 +15,15 @@ on:
     - cron: '30 3 * * 1' # knowledge-review
     - cron: '30 4 * * 0' # freshness
     - cron: '0 4 * * 1,4' # mock-test-auto
+    - cron: '15 13 * * *' # daily-reminder
+    - cron: '*/5 * * * *' # push: sends waiting notifications
   workflow_dispatch:
     inputs:
       job:
         description: Job to run now
         type: choice
         required: true
-        options: [daily-maintenance, sync-leetcode, knowledge-review, freshness, mock-test-auto]
+        options: [daily-maintenance, sync-leetcode, knowledge-review, freshness, mock-test-auto, daily-reminder, push]
 
 permissions: {}
 
@@ -46,6 +48,8 @@ jobs:
               '30 3 * * 1') JOB=knowledge-review ;;
               '30 4 * * 0') JOB=freshness ;;
               '0 4 * * 1,4') JOB=mock-test-auto ;;
+              '15 13 * * *') JOB=daily-reminder ;;
+              '*/5 * * * *') JOB=push ;;
               *) echo "::error::No job for schedule $SCHEDULE"; exit 1 ;;
             esac
           fi

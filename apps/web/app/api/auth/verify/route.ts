@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'This address is not on the roster. Ask your placement team to add it.' }, { status: 403 })
   }
 
-  const clientName = request.headers.get('x-client') || request.headers.get('x-psgmx-client') // the second is sent by older mobile releases
+  const clientName = request.headers.get('x-client')
   const response = NextResponse.json({
     success: true,
     redirect: dashboardPath(profile.role_label, profile.roles as RoleFlags),

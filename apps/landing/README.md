@@ -14,3 +14,5 @@ Later pushes to the main branch update it.
 - `index.html` holds the texts, `script.js` the hill, the questions and the preview.
 - `shots/` are pictures of the real app with invented names. Take new ones when it
   looks different.
+- Some apps show the preview picture of a shared link only with a full address: once you
+  know yours, write it in front of `/share.jpg` in `index.html`.
