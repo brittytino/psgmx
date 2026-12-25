@@ -9,6 +9,7 @@ import { usePulse } from '@/components/admin/use-pulse'
 import { useSession } from '@/components/portal/session-context'
 import { navigationFor } from '@/components/portal/navigation'
 import { useSettings } from '@/components/providers/settings-provider'
+import { greetingName } from '@/lib/names'
 import { createClient } from '@/lib/supabase/client'
 
 export default function AdminOverviewPage() {
@@ -20,7 +21,7 @@ const BANDS = [['strong', 'Strong', 'bg-emerald-600'], ['building', 'Building', 
 function Overview({ batch }: { batch: Batch }) {
   const session = useSession()
   const { can } = useMemo(() => ({ can: (permission: string) => session.isSuperadmin || session.permissions.includes(permission) }), [session])
-  const firstName = session.name.split(' ')[0]
+  const firstName = greetingName(session.name)
   return (
     <>
       <PageHeader title={`Hello, ${firstName}`} description={`Batch ${batch.batch_code} at a glance.`} />

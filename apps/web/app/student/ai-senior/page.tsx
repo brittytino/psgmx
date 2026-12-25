@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, SendHorizontal } from 'lucide-react'
-import { Button, Mascot, PageHeader } from '@/components/kit'
+import { Button, EmptyState, Mascot, PageHeader } from '@/components/kit'
 import { inputClass } from '@/components/styles'
 import { Markdown } from '@/components/student/Markdown'
 
@@ -76,6 +76,7 @@ export default function AISeniorPage() {
 
       <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border-light bg-white">
         <div aria-live="polite" className="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+          {empty && !available && <EmptyState title="AI Senior is resting" pose="robot">It is not set up here yet. Your placement team can switch it on.</EmptyState>}
           {empty && available && (
             <div className="mx-auto max-w-xl">
               <h2 className="text-lg">Not sure what to ask?</h2>
@@ -102,7 +103,7 @@ export default function AISeniorPage() {
           <div ref={end} />
         </div>
 
-        {!available && <p role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">AI Senior is not set up here yet. Your placement team can switch it on.</p>}
+        {!empty && !available && <p role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">AI Senior is not set up here yet. Your placement team can switch it on.</p>}
         <form onSubmit={(event) => { event.preventDefault(); void send(input) }} className="border-t border-border-light p-3">
           <div className="flex items-end gap-2">
             <textarea

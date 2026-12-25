@@ -11,6 +11,7 @@ import { topicName } from '@/components/student/Question'
 import { TodayTasks, type Task } from '@/components/student/TodayTasks'
 import { getCurrentProfile } from '@/lib/current-profile'
 import { formatDate, formatDateTime, localDay } from '@/lib/dates'
+import { greetingName } from '@/lib/names'
 import { createClient } from '@/lib/supabase/client'
 
 interface Upcoming { id: string; title: string; at: string | null; detail: string; href?: string }
@@ -82,7 +83,7 @@ export default function TodayPage() {
   useEffect(() => { void load() }, [load])
 
   const streak = today?.streak ?? 0
-  const header = <PageHeader title={`Hello, ${session.name.split(' ')[0]}`} pose="wave" description={streak > 1 ? `You practised ${streak} days in a row. Keep it going!` : 'A little practice every day goes a long way.'} />
+  const header = <PageHeader title={`Hello, ${greetingName(session.name)}`} pose="wave" description={streak > 1 ? `You practised ${streak} days in a row. Keep it going!` : 'A little practice every day goes a long way.'} />
   if (!today) return <>{header}<Loading /></>
 
   const exam = today.openExams[0]

@@ -11,7 +11,7 @@ const make = (tag, props = {}, ...children) => {
 
 const STOPS = [
   { at: .1, name: 'Practise', pose: 'wave', says: 'It starts small. Five questions, every day.' },
-  { at: .3, name: 'Code', pose: 'read', says: 'Then code: 200 problems, checked against real tests.' },
+  { at: .3, name: 'Code', pose: 'read', says: 'Then code, right in the browser, checked against real tests.' },
   { at: .5, name: 'Squad', pose: 'wave', says: 'Never alone. Your squad and a senior are with you.' },
   { at: .7, name: 'Interview', pose: 'work', says: 'Read what seniors were asked. Record your answers.' },
   { at: .89, name: 'Offer', pose: 'jump', says: 'And one day, you are the senior who helps the next batch.' },

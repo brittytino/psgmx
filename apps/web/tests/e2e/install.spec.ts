@@ -89,6 +89,32 @@ test('the superadmin adds a coordinator and a student', async () => {
   await expect(rep.getByLabel('Withdraw the role from Test Coordinator')).toBeVisible()
 })
 
+test('every department page opens for a head of department', async ({ browser }) => {
+  test.setTimeout(90_000)
+  await rep.goto('/admin/members')
+  await rep.getByRole('tab', { name: 'Staff' }).click()
+  await rep.getByRole('button', { name: 'Add person' }).click()
+  const dialog = rep.getByRole('dialog')
+  await dialog.getByLabel('Role').selectOption('HOD')
+  await dialog.getByLabel('Name', { exact: true }).fill('Dr. Test Head')
+  await dialog.getByLabel('Personal email').fill('head@college.example')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+
+  const page = await signIn(browser, 'head@college.example')
+  if (page.url().includes('/onboarding')) await page.getByRole('button', { name: 'Start' }).click()
+  await page.waitForURL('**/faculty')
+  const problems: string[] = []
+  page.on('pageerror', (error) => problems.push(`${page.url()}: ${error.message}`))
+  page.on('response', (response) => { if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`) })
+  for (const path of ['', '/students', '/assessment-studio', '/mentorship', '/analytics', '/recovery-hub', '/fyp-repository', '/knowledge-brain', '/ai-insights', '/announcements', '/batch-management', '/faculty-management', '/governance', '/settings']) {
+    await page.goto(`/faculty${path}`, { waitUntil: 'networkidle' })
+    if (!(await page.locator('h1').count())) problems.push(`/faculty${path} has no heading`)
+  }
+  expect(problems).toEqual([])
+  await page.context().close()
+})
+
 test('every admin page opens for the superadmin', async () => {
   test.setTimeout(90_000)
   const problems: string[] = []

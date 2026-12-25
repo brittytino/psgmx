@@ -18,6 +18,9 @@ const PAGE = 30
 const matches = (quest: Quest, filter: Filter, solved: Set<string>) =>
   filter === 'all' || (filter === 'solved' ? solved.has(quest.id) : filter === 'easy' ? quest.difficulty < 3 : filter === 'medium' ? quest.difficulty === 3 : quest.difficulty > 3)
 
+/** The built-in problems come in sixteen variants. Show one of each before the next set. */
+const round = (title: string) => Number(/Set (\d+)$/.exec(title)?.[1] ?? 0)
+
 export default function CodeBoxPage() {
   const supabase = useMemo(() => createClient(), [])
   const session = useSession()
@@ -34,7 +37,7 @@ export default function CodeBoxPage() {
       supabase.from('code_submissions').select('quest_id').eq('student_id', session.id).eq('is_verified_complete', true),
     ]).then(([list, submissions]) => {
       if (list.error) failure('The problems could not be loaded. Check your connection and open this page again.')
-      setQuests(list.data ?? [])
+      setQuests((list.data ?? []).sort((a, b) => round(a.title) - round(b.title)))
       setSolved(new Set((submissions.data ?? []).map((row) => row.quest_id)))
     })
   }, [supabase, session.id, failure])

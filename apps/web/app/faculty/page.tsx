@@ -9,6 +9,7 @@ import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import { formatDate } from '@/lib/dates'
 import { isPathEnabled } from '@/lib/settings/schema'
+import { greetingName } from '@/lib/names'
 import { createClient } from '@/lib/supabase/client'
 
 interface Article { id: string; title: string; created_at: string; users: { name: string } | null }
@@ -84,7 +85,7 @@ export default function FacultyHomePage() {
 
   return (
     <>
-      <PageHeader title={`Hello, ${session.name.split(' ')[0]}`} description="Start with the students and reviews that are waiting for you." />
+      <PageHeader title={`Hello, ${greetingName(session.name)}`} description="Start with the students and reviews that are waiting for you." />
       <Notice notice={notice} onClose={clear} />
 
       {attention.length === 0 ? (

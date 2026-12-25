@@ -9,6 +9,7 @@ import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import { getCurrentProfile } from '@/lib/current-profile'
 import { formatDate } from '@/lib/dates'
+import { greetingName } from '@/lib/names'
 import { createClient } from '@/lib/supabase/client'
 
 interface Entry { id: string; title: string; created_at: string }
@@ -83,7 +84,7 @@ export default function AlumniHomePage() {
 
   return (
     <>
-      <PageHeader title={`Hello, ${session.name.split(' ')[0]}`} description="You have been where our students are now. A few minutes from you can help a lot." />
+      <PageHeader title={`Hello, ${greetingName(session.name)}`} description="You have been where our students are now. A few minutes from you can help a lot." />
       <Notice notice={notice} onClose={clear} />
 
       <Card className="!bg-brand-50">

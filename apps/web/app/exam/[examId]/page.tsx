@@ -25,6 +25,7 @@ export default function ExamPage({ params }: { params: Promise<{ examId: string 
   const [submitting, setSubmitting] = React.useState(false)
   const [seconds, setSeconds] = React.useState(0)
   const [startedAt, setStartedAt] = React.useState(0)
+  const [endsAt, setEndsAt] = React.useState(0)
   const [flags, setFlags] = React.useState<Array<{ type: string; at: string }>>([])
   const [result, setResult] = React.useState<Result | null>(null)
   const [reflection, setReflection] = React.useState('')
@@ -80,11 +81,24 @@ export default function ExamPage({ params }: { params: Promise<{ examId: string 
   }, [answers, examId, flags, profileId, result, startedAt, submitting])
 
   React.useEffect(() => {
-    if (!started || result || seconds <= 0) return
-    const timer = window.setInterval(() => setSeconds((value) => value - 1), 1000)
+    if (!started || result) return
+    // Reads the clock instead of counting, because a sleeping phone pauses timers.
+    const timer = window.setInterval(() => setSeconds(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))), 500)
     return () => window.clearInterval(timer)
-  }, [started, result, seconds])
-  React.useEffect(() => { if (started && !result && seconds === 0) void submit() }, [seconds, started, result, submit])
+  }, [started, result, endsAt])
+  React.useEffect(() => {
+    if (!started || result || submitting || seconds > 0) return
+    const timer = window.setTimeout(() => void submit(), error ? 5000 : 0)
+    return () => window.clearTimeout(timer)
+  }, [seconds, started, result, submitting, error, submit])
+
+  // Kept on this device until they are sent, so a reload does not lose them.
+  const draftKey = `exam-${examId}-${profileId}`
+  React.useEffect(() => {
+    if (!started) return
+    if (result) localStorage.removeItem(draftKey)
+    else localStorage.setItem(draftKey, JSON.stringify({ startedAt, answers }))
+  }, [started, result, startedAt, answers, draftKey])
 
   async function begin() {
     setError('')
@@ -95,7 +109,12 @@ export default function ExamPage({ params }: { params: Promise<{ examId: string 
     const began = new Date(session.started_at).getTime()
     const durationSeconds = Number(session.duration_minutes) * 60
     setStartedAt(began)
+    setEndsAt(began + durationSeconds * 1000)
     setSeconds(Math.max(0, durationSeconds - Math.floor((Date.now() - began) / 1000)))
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey) ?? 'null')
+      if (draft?.startedAt === began) setAnswers(draft.answers)
+    } catch { /* an unreadable draft is ignored */ }
     setStarted(true)
     await document.documentElement.requestFullscreen().catch(() => {})
   }
@@ -125,6 +144,7 @@ export default function ExamPage({ params }: { params: Promise<{ examId: string 
         <ul className="mt-5 list-disc space-y-1.5 pl-5 text-[15px] leading-6 text-text-muted">
           <li>The time starts when you press Start and does not stop.</li>
           <li>Stay on this page. Leaving it or closing full screen is recorded.</li>
+          <li>If the page closes by accident, open it again and press Start. Your answers are still there.</li>
           <li>Your camera and microphone are not used.</li>
         </ul>
         {error && <p role="alert" className="mt-4 text-sm font-semibold text-red-700">{error}</p>}

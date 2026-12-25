@@ -33,7 +33,7 @@ const NAVIGATION: Record<Portal, NavGroup[]> = {
     { title: 'People', items: [
       { name: 'Members', href: '/admin/members', icon: UserRoundCog, permission: 'manage_members' },
       { name: 'Attendance', href: '/admin/attendance', icon: ClipboardCheck, permission: 'mark_preparation_participation' },
-      { name: 'Squads & mentors', href: '/admin/squads', icon: Users, permission: 'configure_teams' },
+      { name: 'Squads and mentors', href: '/admin/squads', icon: Users, permission: 'configure_teams' },
     ] },
     { title: 'Programme', items: [
       { name: 'Daily tasks', href: '/admin/tasks', icon: CheckSquare, permission: 'publish_quests' },
@@ -79,15 +79,15 @@ const NAVIGATION: Record<Portal, NavGroup[]> = {
   faculty: [
     { title: 'Teaching', items: [
       { name: 'Dashboard', href: '/faculty', icon: Home },
-      { name: 'AI Senior insights', href: '/faculty/ai-insights', icon: BrainCircuit },
-      { name: 'Assessment studio', href: '/faculty/assessment-studio', icon: ClipboardList },
-      { name: 'Knowledge Brain', href: '/faculty/knowledge-brain', icon: BookOpen },
+      { name: 'AI Senior', href: '/faculty/ai-insights', icon: BrainCircuit },
+      { name: 'Mock exams', href: '/faculty/assessment-studio', icon: ClipboardList },
+      { name: 'Review articles', href: '/faculty/knowledge-brain', icon: BookOpen },
     ] },
     { title: 'Mentoring', items: [
       { name: 'Students', href: '/faculty/students', icon: Users },
-      { name: 'Mentorship', href: '/faculty/mentorship', icon: GraduationCap },
+      { name: 'Mentoring', href: '/faculty/mentorship', icon: GraduationCap },
       { name: 'Final-year projects', href: '/faculty/fyp-repository', icon: Folder },
-      { name: 'Recovery hub', href: '/faculty/recovery-hub', icon: Target },
+      { name: 'Support plans', href: '/faculty/recovery-hub', icon: Target },
     ] },
     { title: 'Reports', items: [
       { name: 'Analytics', href: '/faculty/analytics', icon: BarChart3 },
@@ -104,11 +104,11 @@ const NAVIGATION: Record<Portal, NavGroup[]> = {
       { name: 'Dashboard', href: '/alumni', icon: Home },
       { name: 'Knowledge Brain', href: '/alumni/knowledge-brain', icon: BookOpen },
       { name: 'My journey', href: '/alumni/journey', icon: Award },
-      { name: 'My lineage', href: '/alumni/lineage', icon: Users },
+      { name: 'My juniors', href: '/alumni/lineage', icon: Users },
     ] },
     { title: 'Give back', items: [
       { name: 'Share a story', href: '/alumni/contribute', icon: PenLine },
-      { name: 'Community board', href: '/alumni/community-board', icon: Briefcase },
+      { name: 'Community', href: '/alumni/community-board', icon: Briefcase },
       { name: 'Inbox', href: '/alumni/announcements', icon: Inbox },
     ] },
   ],
