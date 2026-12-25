@@ -7,9 +7,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
 import '../../providers/announcement_provider.dart';
 import '../../providers/daily_five_provider.dart';
 import '../../providers/navigation_provider.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/companion_page_header.dart';
@@ -44,36 +46,38 @@ class _TodayScreenState extends State<TodayScreen> {
         loadError = null;
       });
     }
+    final settings = context.read<OrgSettingsProvider>().settings;
     try {
       await Future.wait([
-        context.read<DailyFiveProvider>().loadState(user.uid),
-        context.read<AnnouncementProvider>().fetchAnnouncements(),
+        if (settings.isEnabled(OrgFeature.dailyFive))
+          context.read<DailyFiveProvider>().loadState(user.uid),
+        if (settings.isEnabled(OrgFeature.announcements))
+          context.read<AnnouncementProvider>().fetchAnnouncements(),
       ]);
       final supabase = Supabase.instance.client;
-      final today = DateTime.now().toIso8601String().split('T').first;
+      final now = DateTime.now();
+      final today =
+          DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
       final scoreResult = await supabase
           .from('current_readiness_scores')
           .select('score')
           .eq('user_id', user.uid)
           .maybeSingle();
-      // Communication Practice is the second half of "the five-minute loop"
-      // (Daily Five ~3 min + this ~2 min). Checked via the real
-      // communication_attempts table (supabase/migrations/22) rather than
-      // the unrelated daily_tasks/task_completions tables, which powered a
-      // different admin-assigned task feature whose only student-facing
-      // screen (ui/tasks/tasks_screen.dart) was removed as dead code.
-      final commResult = await supabase
-          .from('communication_attempts')
-          .select('id')
-          .eq('student_id', user.uid)
-          .gte('created_at', today)
-          .limit(1);
+      // Communication practice is the second half of the five-minute loop.
+      final communicationAttempts = settings.isEnabled(OrgFeature.communication)
+          ? await supabase
+              .from('communication_attempts')
+              .select('id')
+              .eq('student_id', user.uid)
+              .gte('created_at', today)
+              .limit(1)
+          : const [];
       if (!mounted) return;
       setState(() {
         readiness = scoreResult == null
             ? null
             : double.tryParse(scoreResult['score'].toString());
-        communicationDoneToday = (commResult as List).isNotEmpty;
+        communicationDoneToday = communicationAttempts.isNotEmpty;
         loading = false;
       });
     } catch (_) {
@@ -97,8 +101,16 @@ class _TodayScreenState extends State<TodayScreen> {
         : hour < 17
             ? 'Good afternoon'
             : 'Good evening';
-    final batchCode =
-        RegExp(r'\d{2}MX').firstMatch(user.regNo)?.group(0) ?? 'MCA';
+    final settings = context.watch<OrgSettingsProvider>().settings;
+    final showDailyFive = settings.isEnabled(OrgFeature.dailyFive);
+    final showCommunication = settings.isEnabled(OrgFeature.communication);
+    final showAiSenior = settings.isEnabled(OrgFeature.aiSenior);
+    final loop = [
+      if (showDailyFive) dailyFive.completedToday,
+      if (showCommunication) communicationDoneToday,
+    ];
+    final showAnnouncement = announcements.isNotEmpty &&
+        settings.isEnabled(OrgFeature.announcements);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
@@ -117,29 +129,32 @@ class _TodayScreenState extends State<TodayScreen> {
                               ? 'Ready to turn preparation into proof?'
                               : 'Let\'s build one strong step today.',
                           actions: [
-                            Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 7),
-                                decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(99),
-                                    border:
-                                        Border.all(color: AppTheme.cardBorder)),
-                                child: Text(batchCode,
-                                    style: GoogleFonts.sora(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppTheme.accentCoral))),
+                            if (user.batchCode.isNotEmpty)
+                              Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 7),
+                                  decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                          color: AppTheme.cardBorder)),
+                                  child: Text(user.batchCode,
+                                      style: GoogleFonts.sora(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppTheme.accentCoral))),
                           ],
                         ))),
-                SliverToBoxAdapter(
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: _HeroCard(
-                            completed: dailyFive.completedToday,
-                            streak: dailyFive.streak?.currentStreak ?? 0,
-                            onTap: () => context.push('/daily-five')))),
-                if (user.isActiveJunior &&
+                if (showDailyFive)
+                  SliverToBoxAdapter(
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _HeroCard(
+                              completed: dailyFive.completedToday,
+                              streak: dailyFive.streak?.currentStreak ?? 0,
+                              onTap: () => context.push('/daily-five')))),
+                if (settings.isEnabled(OrgFeature.leetcode) &&
+                    user.isActiveJunior &&
                     (user.leetcodeUsername == null ||
                         user.leetcodeUsername!.isEmpty))
                   SliverToBoxAdapter(
@@ -147,9 +162,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
-                        onTap: () => context
-                            .read<NavigationProvider>()
-                            .setIndex(user.isActiveSenior ? 4 : 3),
+                        onTap: () =>
+                            context.read<NavigationProvider>().setIndex(4),
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -168,7 +182,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                       .withValues(alpha: .12),
                                   borderRadius: BorderRadius.circular(13),
                                 ),
-                                child: const Icon(LucideIcons.code2,
+                                child: Icon(LucideIcons.code2,
                                     color: AppTheme.accentCoral, size: 21),
                               ),
                               const SizedBox(width: 12),
@@ -189,7 +203,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   ],
                                 ),
                               ),
-                              const Icon(LucideIcons.chevronRight,
+                              Icon(LucideIcons.chevronRight,
                                   size: 18, color: AppTheme.accentCoral),
                             ],
                           ),
@@ -210,7 +224,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(14),
                             child: Row(children: [
-                              const Icon(LucideIcons.wifiOff,
+                              Icon(LucideIcons.wifiOff,
                                   size: 19, color: AppTheme.accentCoral),
                               const SizedBox(width: 10),
                               Expanded(
@@ -232,40 +246,41 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                     ),
                   ),
-                SliverToBoxAdapter(
-                    child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-                        child: Row(children: [
-                          Text('Your five-minute loop',
-                              style: GoogleFonts.sora(
-                                  fontSize: 17, fontWeight: FontWeight.w800)),
-                          const Spacer(),
-                          Text(
-                              loading
-                                  ? '…'
-                                  : '${[
-                                      dailyFive.completedToday,
-                                      communicationDoneToday
-                                    ].where((v) => v).length}/2',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.accentCoral))
-                        ]))),
+                if (loop.isNotEmpty || showAiSenior)
+                  SliverToBoxAdapter(
+                      child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+                          child: Row(children: [
+                            Text('Your five-minute loop',
+                                style: GoogleFonts.sora(
+                                    fontSize: 17, fontWeight: FontWeight.w800)),
+                            const Spacer(),
+                            if (loop.isNotEmpty)
+                              Text(
+                                  loading
+                                      ? '…'
+                                      : '${loop.where((done) => done).length}/${loop.length}',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.accentCoral))
+                          ]))),
                 SliverToBoxAdapter(
                     child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Column(children: [
-                          _LoopTile(
-                              icon: LucideIcons.brain,
-                              title: 'Complete Daily Five',
-                              subtitle: dailyFive.completedToday
-                                  ? 'Done for today · ${dailyFive.streak?.currentStreak ?? 0} day streak'
-                                  : 'Five focused questions · about 3 minutes',
-                              done: dailyFive.completedToday,
-                              primary: !dailyFive.completedToday,
-                              onTap: () => context.push('/daily-five')),
-                          if (!dailyFive.completedToday &&
+                          if (showDailyFive)
+                            _LoopTile(
+                                icon: LucideIcons.brain,
+                                title: 'Complete Daily Five',
+                                subtitle: dailyFive.completedToday
+                                    ? 'Done for today · ${dailyFive.streak?.currentStreak ?? 0} day streak'
+                                    : 'Five focused questions · about 3 minutes',
+                                done: dailyFive.completedToday,
+                                primary: !dailyFive.completedToday,
+                                onTap: () => context.push('/daily-five')),
+                          if (showDailyFive &&
+                              !dailyFive.completedToday &&
                               (dailyFive.streak?.currentStreak ?? 0) > 0 &&
                               (dailyFive.streak?.hasFreeze ?? false)) ...[
                             const SizedBox(height: 10),
@@ -285,24 +300,28 @@ class _TodayScreenState extends State<TodayScreen> {
                                   );
                                 }),
                           ],
-                          const SizedBox(height: 10),
-                          _LoopTile(
-                              icon: LucideIcons.mic,
-                              title: 'Interview Audio Practice',
-                              subtitle: communicationDoneToday
-                                  ? 'Done for today · keep the streak going tomorrow'
-                                  : '2-min response practice evaluated on clarity & structure',
-                              done: communicationDoneToday,
-                              onTap: () =>
-                                  context.push('/train/communication')),
-                          const SizedBox(height: 10),
-                          _LoopTile(
-                              icon: LucideIcons.bot,
-                              title: 'Ask AI Senior',
-                              subtitle:
-                                  'Instant guidance grounded in approved Knowledge Brain',
-                              done: false,
-                              onTap: () => context.push('/ai-mentor')),
+                          if (showCommunication) ...[
+                            const SizedBox(height: 10),
+                            _LoopTile(
+                                icon: LucideIcons.mic,
+                                title: 'Interview Audio Practice',
+                                subtitle: communicationDoneToday
+                                    ? 'Done for today · keep the streak going tomorrow'
+                                    : '2-min response practice evaluated on clarity & structure',
+                                done: communicationDoneToday,
+                                onTap: () =>
+                                    context.push('/train/communication')),
+                          ],
+                          if (showAiSenior) ...[
+                            const SizedBox(height: 10),
+                            _LoopTile(
+                                icon: LucideIcons.bot,
+                                title: 'Ask AI Senior',
+                                subtitle:
+                                    'Instant guidance grounded in approved Knowledge Brain',
+                                done: false,
+                                onTap: () => context.push('/ai-mentor')),
+                          ],
                         ]))),
                 SliverToBoxAdapter(
                     child: Padding(
@@ -360,7 +379,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   icon: const Icon(LucideIcons.chevronRight,
                                       color: Color(0xFF16A34A)))
                             ])))),
-                if (announcements.isNotEmpty)
+                if (showAnnouncement)
                   SliverToBoxAdapter(
                       child: Padding(
                           padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
@@ -378,7 +397,7 @@ class _TodayScreenState extends State<TodayScreen> {
                               child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(LucideIcons.megaphone,
+                                    Icon(LucideIcons.megaphone,
                                         size: 19, color: AppTheme.accentCoral),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -400,7 +419,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                                   color: AppTheme.mutedText))
                                         ]))
                                   ])))),
-                if (announcements.isEmpty)
+                if (!showAnnouncement)
                   const SliverToBoxAdapter(child: SizedBox(height: 120)),
               ])),
     );
@@ -487,8 +506,7 @@ class _StreakFreezeBanner extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFFFD4BF))),
         child: Row(children: [
-          const Icon(LucideIcons.snowflake,
-              size: 18, color: AppTheme.accentCoral),
+          Icon(LucideIcons.snowflake, size: 18, color: AppTheme.accentCoral),
           const SizedBox(width: 10),
           Expanded(
               child: Text(

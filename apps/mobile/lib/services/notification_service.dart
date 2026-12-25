@@ -9,14 +9,31 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/notification.dart';
 import '../core/logical_identity.dart';
 
-/// Real-time Notification Service with Supabase Integration
-/// Features:
-/// - Real-time notifications from database
-/// - Push notifications for announcements
-/// - Birthday notifications for all users
-/// - Attendance reminders for team leaders
-/// - Daily LeetCode reminders
+/// Shows the notifications the server has sent to this member, and schedules
+/// reminders on this device.
+///
+/// Notifications for other people are only ever created by the server or by an
+/// administrator publishing an announcement. Nothing here writes them.
 class NotificationService extends ChangeNotifier {
+  // Android lists these under the app's own name in system settings.
+  static const _generalChannel = AndroidNotificationChannel(
+    'general',
+    'Announcements and updates',
+    description: 'News from your placement team',
+    importance: Importance.high,
+  );
+  static const _leetcodeChannel = AndroidNotificationChannel(
+    'leetcode',
+    'LeetCode reminders',
+    description: 'Daily LeetCode problem reminders',
+  );
+  static const _birthdayChannel = AndroidNotificationChannel(
+    'birthday',
+    'Birthdays',
+    description: 'Birthday wishes for you and your batchmates',
+    importance: Importance.high,
+  );
+
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
@@ -60,6 +77,9 @@ class NotificationService extends ChangeNotifier {
         _notificationChannel = null;
         _notificationReadsChannel?.unsubscribe();
         _notificationReadsChannel = null;
+        // The next person to sign in on this device must not see them.
+        _cachedNotifications = [];
+        notifyListeners();
       }
     });
 
@@ -74,62 +94,15 @@ class NotificationService extends ChangeNotifier {
 
     tz.initializeTimeZones();
 
-    // Create notification channels for Android
-    const AndroidNotificationChannel mainChannel = AndroidNotificationChannel(
-      'psgmx_channel_main',
-      'PSGMX Notifications',
-      description: 'Important updates and announcements from PSGMX',
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    const AndroidNotificationChannel leetcodeChannel =
-        AndroidNotificationChannel(
-      'psgmx_leetcode',
-      'LeetCode Reminders',
-      description: 'Daily LeetCode problem reminders',
-      importance: Importance.defaultImportance,
-      playSound: true,
-    );
-
-    const AndroidNotificationChannel birthdayChannel =
-        AndroidNotificationChannel(
-      'psgmx_birthday',
-      'Birthday Notifications',
-      description: 'Birthday wishes and celebrations',
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    const AndroidNotificationChannel attendanceChannel =
-        AndroidNotificationChannel(
-      'psgmx_attendance',
-      'Attendance Reminders',
-      description: 'Daily attendance marking reminders for team leaders',
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    const AndroidNotificationChannel caExamChannel = AndroidNotificationChannel(
-      'psgmx_ca_exam',
-      'CA Exam Reminders',
-      description: '"All the best" notifications on your CA exam days',
-      importance: Importance.max,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    // Register channels
     final androidPlugin = _notifications.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.createNotificationChannel(mainChannel);
-    await androidPlugin?.createNotificationChannel(leetcodeChannel);
-    await androidPlugin?.createNotificationChannel(birthdayChannel);
-    await androidPlugin?.createNotificationChannel(attendanceChannel);
-    await androidPlugin?.createNotificationChannel(caExamChannel);
+    for (final channel in const [
+      _generalChannel,
+      _leetcodeChannel,
+      _birthdayChannel,
+    ]) {
+      await androidPlugin?.createNotificationChannel(channel);
+    }
 
     // Initialize settings
     const androidSettings =
@@ -173,8 +146,6 @@ class NotificationService extends ChangeNotifier {
           schema: 'public',
           table: 'notifications',
           callback: (payload) {
-            debugPrint(
-                '[Notification] New notification received: ${payload.newRecord}');
             _handleNewNotification(payload.newRecord);
           },
         )
@@ -182,7 +153,7 @@ class NotificationService extends ChangeNotifier {
 
     // Read-state is written on whichever device the user acts on (mobile or
     // web); this channel keeps the *other* device's unread badge/list live
-    // instead of only catching up on the next manual fetch (PRD Ch. 13.4).
+    // instead of only catching up on the next manual fetch.
     _notificationReadsChannel?.unsubscribe();
     _notificationReadsChannel = _supabase
         .channel('notification_reads_channel')
@@ -241,24 +212,10 @@ class NotificationService extends ChangeNotifier {
 
       final notification = AppNotification.fromMap(data);
 
-      // Audience check: skip if not for this user.
-      // `targetAudience` is a category string ('all', 'user', 'students',
-      // etc.), never a UUID, so it can only ever equal `profileId` by
-      // coincidence — comparing it directly against the UUID silently
-      // dropped every personal notification (POTD / task reminders, sent
-      // with target_audience: 'user') for its own intended recipient. The
-      // actual recipient for a personal notification lives in the
-      // `target_user_id` column (see models/notification.dart /
-      // supabase/migrations/21_companion_product_model.sql).
-      final audience = notification.targetAudience;
-      final isForThisUser =
-          audience == 'all' || notification.targetUserId == profileId;
-      if (!isForThisUser) {
-        // In a more complex system, we'd also check role-based audiences
-        // (e.g. audience == 'coordinators'); those already reach every
-        // client via 'all'-scoped realtime + RLS-scoped fetches today.
-        return;
-      }
+      // The database only delivers notifications this member may read, role
+      // audiences included. Drop one only if it names somebody else.
+      final recipient = notification.targetUserId;
+      if (recipient != null && recipient != profileId) return;
 
       // Deduplication: Skip if already in cache
       if (_cachedNotifications.any((n) => n.id == notification.id)) {
@@ -295,7 +252,7 @@ class NotificationService extends ChangeNotifier {
       return;
     }
 
-    // PRD Ch. 16.2 ethical guardrail: never push between 10 PM and 7 AM.
+    // Never disturb students between 10 PM and 7 AM.
     // The notification still lands in-app (already added to the cache and
     // stream by the caller) — only the OS-level push/vibration is suppressed.
     final hour = DateTime.now().hour;
@@ -305,31 +262,32 @@ class NotificationService extends ChangeNotifier {
       return;
     }
 
-    final isBirthday = notification.notificationType == NotificationType.birthday;
-    final isUrgentOrImportant = notification.notificationType == NotificationType.announcement ||
-        notification.notificationType == NotificationType.alert ||
-        notification.category == 'action_required' ||
-        notification.category == 'announcement' ||
-        notification.category == 'system';
+    final isBirthday =
+        notification.notificationType == NotificationType.birthday;
+    final isUrgentOrImportant =
+        notification.notificationType == NotificationType.announcement ||
+            notification.notificationType == NotificationType.alert ||
+            notification.category == 'action_required' ||
+            notification.category == 'announcement' ||
+            notification.category == 'system';
 
     // Routine background types (motivation only) are quieted to prevent notification spam
-    if (!isBirthday && !isUrgentOrImportant && notification.notificationType == NotificationType.motivation) {
+    if (!isBirthday &&
+        !isUrgentOrImportant &&
+        notification.notificationType == NotificationType.motivation) {
       debugPrint(
           '[Notification] Routine motivation — in-app delivery only, no individual push');
       return;
     }
 
-    final channelId = isBirthday ? 'psgmx_birthday' : 'psgmx_channel_main';
-    final channelName = isBirthday ? 'Birthday Wishes' : 'PSGMX Notifications';
-    final channelDescription = isBirthday
-        ? 'Birthday celebrations for you and your batchmates'
-        : 'Important updates and announcements from PSGMX';
-    final accentColor = isBirthday ? const Color(0xFF9333EA) : const Color(0xFFFF6600);
+    final channel = isBirthday ? _birthdayChannel : _generalChannel;
+    final accentColor =
+        isBirthday ? const Color(0xFF9333EA) : const Color(0xFFFF6600);
 
     final androidDetails = AndroidNotificationDetails(
-      channelId,
-      channelName,
-      channelDescription: channelDescription,
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
       importance: Importance.max,
       priority: Priority.high,
       color: accentColor,
@@ -395,30 +353,14 @@ class NotificationService extends ChangeNotifier {
             reads?.any((r) => r['dismissed_at'] != null) == true;
         if (isDismissed) continue;
 
-        final notification = AppNotification(
-          id: data['id'] ?? '',
-          title: data['title'] ?? '',
-          message: data['message'] ?? '',
-          notificationType: NotificationType.fromString(
-              data['notification_type'] ?? 'announcement'),
-          tone: data['tone'] != null
-              ? NotificationTone.fromString(data['tone'])
-              : null,
-          targetAudience: data['target_audience'] ?? 'all',
-          generatedAt:
-              DateTime.tryParse(data['generated_at'] ?? '') ?? DateTime.now(),
-          validUntil: data['valid_until'] != null
-              ? DateTime.tryParse(data['valid_until'])
-              : null,
-          createdBy: data['created_by'],
-          isActive: data['is_active'] ?? true,
+        final notification =
+            AppNotification.fromMap(Map<String, dynamic>.from(data as Map))
+                .copyWith(
           isRead: hasRead,
-          readAt: hasRead && reads!.isNotEmpty
-              ? DateTime.tryParse(reads.first['read_at'] ?? '')
-              : null,
+          readAt:
+              hasRead ? DateTime.tryParse(reads!.first['read_at'] ?? '') : null,
         );
-        // Every notification has an expiry (PRD Ch. 13.4) — an expired one is
-        // never shown, whether or not it's been read/dismissed.
+        // An expired notification is never shown, read or not.
         if (notification.isExpired) continue;
         notifications.add(notification);
       }
@@ -478,17 +420,23 @@ class NotificationService extends ChangeNotifier {
     }
   }
 
+  /// Notifications created on this device have no server record to update.
+  static const _localIdPrefix = 'local_';
+  static bool _isLocal(String id) => id.startsWith(_localIdPrefix);
+
   /// Mark notification as read in database
   Future<void> markAsRead(String notificationId) async {
     try {
-      final profileId = await LogicalIdentity.currentUserId(_supabase);
-      if (profileId == null) return;
+      if (!_isLocal(notificationId)) {
+        final profileId = await LogicalIdentity.currentUserId(_supabase);
+        if (profileId == null) return;
 
-      await _supabase.from('notification_reads').upsert({
-        'notification_id': notificationId,
-        'user_id': profileId,
-        'read_at': DateTime.now().toIso8601String(),
-      });
+        await _supabase.from('notification_reads').upsert({
+          'notification_id': notificationId,
+          'user_id': profileId,
+          'read_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'notification_id,user_id');
+      }
 
       // Update cache
       final index =
@@ -506,23 +454,12 @@ class NotificationService extends ChangeNotifier {
   }
 
   /// Mark all notifications as read
-  // Fixed: Marks all UNREAD notifications as read in the database, regardless of whether they are cached or not
   Future<void> markAllAsRead() async {
     try {
       final profileId = await LogicalIdentity.currentUserId(_supabase);
       if (profileId == null) return;
 
-      final nowStr = DateTime.now().toIso8601String();
-
-      // OPTIMIZATION: Instead of finding unread IDs locally, we should ideally call a stored procedure or update
-      // But adhering to the current pattern, we try to mark what we know about or fetch unread first.
-
-      // Strategy:
-      // 1. Get ALL unread notification IDs for this user from DB (not just cache)
-      // Since 'notification_reads' is a join table, we need notifications that DO NOT have a read entry.
-      // Supabase-js has easier filtering for "not in", but here we might have to rely on the cached list for UI responsiveness
-      // and maybe a backend trigger for true clean up.
-      // For now, let's stick to marking the cached ones to avoid heavy queries, but let's do it robustly.
+      final nowStr = DateTime.now().toUtc().toIso8601String();
 
       final unreadNotifications =
           _cachedNotifications.where((n) => n.isRead != true).toList();
@@ -530,6 +467,7 @@ class NotificationService extends ChangeNotifier {
       if (unreadNotifications.isEmpty) return;
 
       final List<Map<String, dynamic>> upsertData = unreadNotifications
+          .where((n) => !_isLocal(n.id))
           .map((n) => {
                 'notification_id': n.id,
                 'user_id': profileId,
@@ -537,8 +475,11 @@ class NotificationService extends ChangeNotifier {
               })
           .toList();
 
-      // Batch upsert
-      await _supabase.from('notification_reads').upsert(upsertData);
+      if (upsertData.isNotEmpty) {
+        await _supabase
+            .from('notification_reads')
+            .upsert(upsertData, onConflict: 'notification_id,user_id');
+      }
 
       // Update cache
       for (int i = 0; i < _cachedNotifications.length; i++) {
@@ -558,217 +499,21 @@ class NotificationService extends ChangeNotifier {
   /// Delete/dismiss notification
   Future<void> deleteNotification(String notificationId) async {
     try {
-      final profileId = await LogicalIdentity.currentUserId(_supabase);
-      if (profileId == null) return;
+      if (!_isLocal(notificationId)) {
+        final profileId = await LogicalIdentity.currentUserId(_supabase);
+        if (profileId == null) return;
 
-      await _supabase.from('notification_reads').upsert({
-        'notification_id': notificationId,
-        'user_id': profileId,
-        'dismissed_at': DateTime.now().toIso8601String(),
-      });
+        await _supabase.from('notification_reads').upsert({
+          'notification_id': notificationId,
+          'user_id': profileId,
+          'dismissed_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'notification_id,user_id');
+      }
 
       _cachedNotifications.removeWhere((n) => n.id == notificationId);
       notifyListeners();
     } catch (e) {
       debugPrint('[Notification] Error deleting notification: $e');
-    }
-  }
-
-  /// Send announcement with push notification to all users
-  Future<bool> sendAnnouncement({
-    required String title,
-    required String message,
-    String targetAudience = 'all',
-    NotificationTone? tone,
-  }) async {
-    try {
-      final user = _supabase.auth.currentUser;
-      if (user == null) return false;
-      final profileId = await LogicalIdentity.currentUserId(_supabase);
-      if (profileId == null) return false;
-
-      // Insert into database (triggers real-time for other users)
-      await _supabase.from('notifications').insert({
-        'title': title,
-        'message': message,
-        'notification_type': 'announcement',
-        'tone': tone?.name ?? 'friendly',
-        'target_audience': targetAudience,
-        'created_by': profileId,
-        'is_active': true,
-        'generated_at': DateTime.now().toIso8601String(),
-      });
-
-      // Show local push (without persisting to DB again or adding to cache duplicates)
-      if (!kIsWeb) {
-        final androidDetails = AndroidNotificationDetails(
-          'psgmx_channel_main',
-          'PSGMX Notifications',
-          channelDescription: 'Important updates and announcements from PSGMX',
-          importance: Importance.max,
-          priority: Priority.high,
-          color: const Color(0xFFFF6600),
-          styleInformation: BigTextStyleInformation(message),
-        );
-        const iosDetails = DarwinNotificationDetails();
-
-        await _notifications.show(
-          id: DateTime.now().millisecondsSinceEpoch % 100000,
-          title: '📢 $title',
-          body: message,
-          notificationDetails:
-              NotificationDetails(android: androidDetails, iOS: iosDetails),
-        );
-      }
-
-      return true;
-    } catch (e) {
-      debugPrint('[Notification] Error sending announcement: $e');
-      return false;
-    }
-  }
-
-  /// Send birthday notification to all users for a specific person.
-  /// Inserts a DB row (for the in-app list / realtime) AND fires a local
-  /// Android / iOS push so the user sees it even when the app is backgrounded.
-  Future<bool> sendBirthdayNotification({
-    required String birthdayPersonName,
-    required String birthdayPersonId,
-  }) async {
-    try {
-      final firstName = birthdayPersonName.split(' ').first;
-      final title = '🎂 Happy Birthday, $firstName!';
-      final body = 'Let\'s wish $birthdayPersonName a wonderful birthday! 🎉🎈';
-
-      // 1. Persist to database — realtime subscription surfaces it in the
-      //    in-app notification list for all online users.
-      await _supabase.from('notifications').insert({
-        'title': title,
-        'message': body,
-        'notification_type': 'announcement',
-        'tone': 'friendly',
-        'target_audience': 'all',
-        'is_active': true,
-        'generated_at': DateTime.now().toIso8601String(),
-      });
-
-      // 2. Fire a local OS-level push notification on Android/iOS.
-      //    Realtime alone only works while the app is foregrounded, so we
-      //    explicitly call _notifications.show() to reach backgrounded users.
-      if (!kIsWeb) {
-        // Use a stable ID derived from the person name so repeated calls in
-        // the same session don't stack duplicate system notifications.
-        final notifId = 600 + (birthdayPersonName.hashCode.abs() % 399);
-
-        await _notifications.show(
-          id: notifId,
-          title: title,
-          body: body,
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'psgmx_birthday',
-              'Birthday Notifications',
-              channelDescription: 'Birthday wishes and celebrations',
-              importance: Importance.high,
-              priority: Priority.high,
-              color: Color(0xFFFF6B6B),
-              playSound: true,
-              enableVibration: true,
-              enableLights: true,
-              ledColor: Color(0xFFFF6B6B),
-              ledOnMs: 1000,
-              ledOffMs: 500,
-            ),
-            iOS: DarwinNotificationDetails(
-              presentSound: true,
-              presentAlert: true,
-              presentBadge: true,
-            ),
-          ),
-          payload: 'birthday:$birthdayPersonId',
-        );
-        debugPrint(
-            '[Notification] 🎂 Local birthday push fired for $birthdayPersonName (id=$notifId)');
-      }
-
-      return true;
-    } catch (e) {
-      debugPrint('[Notification] Error sending birthday notification: $e');
-      return false;
-    }
-  }
-
-  /// Check and send birthday notifications for today
-  Future<void> checkAndSendBirthdayNotifications() async {
-    try {
-      final now = DateTime.now();
-      final todayStr =
-          '${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-
-      debugPrint(
-          '[Notification] 🎂 Checking birthdays for today: $todayStr (${now.year}-${now.month}-${now.day})');
-
-      final usersResponse = await _supabase
-          .from('users')
-          .select('id, email, name, dob')
-          .eq('show_birthday_publicly', true)
-          .not('dob', 'is', null) as List;
-
-      debugPrint(
-          '[Notification] Found ${usersResponse.length} opted-in profiles to check for birthdays');
-
-      int birthdaysFound = 0;
-      for (var user in usersResponse) {
-        final dobStr = user['dob'] as String?;
-        final dob = DateTime.tryParse(dobStr ?? '');
-
-        // Skip invalid dobs
-        if (dob == null) continue;
-
-        debugPrint(
-            '[Notification] Checking user: ${user['name']} - DOB: $dobStr');
-
-        if (dob.month == now.month && dob.day == now.day) {
-          birthdaysFound++;
-          final name = user['name'] as String? ?? 'Student';
-          final userId = user['id'] ?? user['email'] ?? '';
-
-          // Check if birthday notification already sent today for this SPECIFIC user
-          // Using a more precise check than just title matching
-          final startOfDay =
-              DateTime(now.year, now.month, now.day).toIso8601String();
-
-          final existingNotif = await _supabase
-              .from('notifications')
-              .select('id')
-              .eq('notification_type', 'announcement')
-              .eq('target_audience',
-                  'all') // Birthdays are usually public announcements
-              .ilike('message',
-                  '%$name%') // Ensure message contains full name to differentiate John vs Johnny
-              .gte('generated_at', startOfDay)
-              .maybeSingle();
-
-          if (existingNotif == null) {
-            await sendBirthdayNotification(
-              birthdayPersonName: name,
-              birthdayPersonId: userId,
-            );
-            debugPrint('[Notification] ✅ Birthday notification sent for $name');
-          } else {
-            debugPrint(
-                '[Notification] ⏭️  Birthday notification already sent for $name today');
-          }
-        }
-      }
-
-      if (birthdaysFound == 0) {
-        debugPrint('[Notification] No birthdays found for today');
-      } else {
-        debugPrint('[Notification] Found $birthdaysFound birthday(s) today');
-      }
-    } catch (e) {
-      debugPrint('[Notification] ❌ Error checking birthdays: $e');
     }
   }
 
@@ -781,7 +526,7 @@ class NotificationService extends ChangeNotifier {
       body: 'Keep your streak alive! Solve today\'s problem.',
       hour: 18,
       minute: 0,
-      channel: 'psgmx_leetcode',
+      channel: _leetcodeChannel,
     );
 
     // Remove the retired peer-leaderboard reminder from existing installs.
@@ -792,220 +537,6 @@ class NotificationService extends ChangeNotifier {
     if (kIsWeb) return;
     await _notifications.cancel(id: 100);
     await _notifications.cancel(id: 101);
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // CA EXAM "ALL THE BEST" NOTIFICATIONS
-  // IDs 500-598 are reserved for CA exam day notifications.
-  // ─────────────────────────────────────────────────────────────────────────
-
-  /// Cancel all previously scheduled CA exam notifications (IDs 500–598).
-  Future<void> cancelCaExamNotifications() async {
-    if (kIsWeb) return;
-    for (int i = 500; i <= 598; i++) {
-      await _notifications.cancel(id: i);
-    }
-    debugPrint('[CaExam] All scheduled CA exam notifications cancelled');
-  }
-
-  /// Parse a PSG eCampus exam date string  (e.g. "06/MAR/26", "06-MAR-26",
-  /// "06/03/2026", "March 6, 2026") into a [DateTime].
-  /// Returns null when the string cannot be parsed.
-  DateTime? parseCaExamDate(String raw) {
-    if (raw.isEmpty) return null;
-    raw = raw.trim();
-
-    // ── Format: 06/MAR/26, 06-MAR-26, 06/MAR/2026 ──────────────────────────
-    final alphaMonthRe = RegExp(r'(\d{1,2})[/\-]([A-Za-z]{3})[/\-](\d{2,4})');
-    final m1 = alphaMonthRe.firstMatch(raw);
-    if (m1 != null) {
-      final day = int.tryParse(m1.group(1)!) ?? 0;
-      final monStr = m1.group(2)!.toUpperCase();
-      final yearRaw = int.tryParse(m1.group(3)!) ?? 0;
-      final year = yearRaw < 100 ? 2000 + yearRaw : yearRaw;
-      const monthMap = {
-        'JAN': 1,
-        'FEB': 2,
-        'MAR': 3,
-        'APR': 4,
-        'MAY': 5,
-        'JUN': 6,
-        'JUL': 7,
-        'AUG': 8,
-        'SEP': 9,
-        'OCT': 10,
-        'NOV': 11,
-        'DEC': 12,
-      };
-      final month = monthMap[monStr] ?? 0;
-      if (day > 0 && month > 0 && year > 0) return DateTime(year, month, day);
-    }
-
-    // ── Format: 06/03/2026 or 06-03-2026 ────────────────────────────────────
-    final numericRe = RegExp(r'(\d{1,2})[/\-](\d{1,2})[/\-](\d{2,4})');
-    final m2 = numericRe.firstMatch(raw);
-    if (m2 != null) {
-      final day = int.tryParse(m2.group(1)!) ?? 0;
-      final month = int.tryParse(m2.group(2)!) ?? 0;
-      final yearRaw = int.tryParse(m2.group(3)!) ?? 0;
-      final year = yearRaw < 100 ? 2000 + yearRaw : yearRaw;
-      if (day > 0 && month > 0 && year > 0) return DateTime(year, month, day);
-    }
-
-    // ── ISO fallback ─────────────────────────────────────────────────────────
-    return DateTime.tryParse(raw);
-  }
-
-  /// Schedule or immediately fire an "All the best!" notification for a CA exam.
-  ///
-  /// [index]      : used to derive a stable notification ID (0-based, max 98).
-  /// [examDate]   : the exam date (must be today or in the future).
-  /// [courseName] : course title to include in the message.
-  /// [courseCode] : course code badge.
-  /// [slotNo]     : slot (e.g. Q1, Q2).
-  /// [session]    : time slot string (e.g. "10:15 AM – 11:45 AM").
-  Future<void> scheduleCaExamNotification({
-    required int index,
-    required DateTime examDate,
-    required String courseName,
-    required String courseCode,
-    String slotNo = '',
-    String session = '',
-  }) async {
-    if (kIsWeb) return;
-
-    final id = 500 + (index % 99);
-    const title = '✍️ All the best for your CA exam today!';
-    final shortCourse =
-        courseName.length > 40 ? '${courseName.substring(0, 37)}…' : courseName;
-    final slotPart = slotNo.isNotEmpty ? ' • Slot $slotNo' : '';
-    final timePart = session.isNotEmpty ? ' • $session' : '';
-    final body =
-        '$shortCourse ($courseCode)$slotPart$timePart\n💪 You\'ve prepared well — go crush it!';
-
-    final now = tz.TZDateTime.now(tz.local);
-    final examDay = tz.TZDateTime(
-      tz.local,
-      examDate.year,
-      examDate.month,
-      examDate.day,
-      7,
-      30,
-    );
-
-    const notifDetails = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'psgmx_ca_exam',
-        'CA Exam Reminders',
-        channelDescription: '"All the best" notifications on your CA exam days',
-        importance: Importance.max,
-        priority: Priority.high,
-        color: Color(0xFFFF9800),
-        playSound: true,
-        enableVibration: true,
-        enableLights: true,
-        ledColor: Color(0xFFFF9800),
-        ledOnMs: 1000,
-        ledOffMs: 500,
-        icon: '@mipmap/ic_launcher',
-      ),
-      iOS: DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: true,
-        presentSound: true,
-      ),
-    );
-
-    final payload = 'ca_exam:${examDate.toIso8601String().split('T').first}';
-
-    if (examDay.isAfter(now)) {
-      // Schedule for 7:30 AM on the exam day.
-      await _notifications.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: examDay,
-        notificationDetails: notifDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: payload,
-      );
-      debugPrint(
-          '[CaExam] Scheduled notification #$id for $courseName on ${examDate.toIso8601String().split('T').first} at 07:30');
-    } else if (examDate.year == now.year &&
-        examDate.month == now.month &&
-        examDate.day == now.day) {
-      // Exam is today and it's already past 7:30 AM — fire immediately.
-      await _notifications.show(
-          id: id,
-          title: title,
-          body: body,
-          notificationDetails: notifDetails,
-          payload: payload);
-      debugPrint(
-          '[CaExam] Fired immediate notification #$id for $courseName (exam is today)');
-    }
-    // Past exams → do nothing.
-  }
-
-  /// Reschedule ALL CA exam notifications from a list of timetable rows.
-  ///
-  /// [rows] mirrors [EcampusCaTimetable.rows] — maps with keys like
-  /// ``test_date``, ``course_name``/``course_title``, ``course_code``,
-  /// ``slot_no``, ``session``.
-  Future<void> rescheduleCaExamNotifications(
-    List<Map<String, String>> rows,
-  ) async {
-    await cancelCaExamNotifications();
-    if (rows.isEmpty) return;
-
-    String pickValue(Map<String, String> row, List<String> keys) {
-      for (final k in keys) {
-        final v = row[k]?.trim();
-        if (v != null && v.isNotEmpty) return v;
-      }
-      return '';
-    }
-
-    int scheduled = 0;
-    for (int i = 0; i < rows.length; i++) {
-      final row = rows[i];
-      final raw = pickValue(row, const ['test_date', 'date', 'exam_date']);
-      final examDate = parseCaExamDate(raw);
-      if (examDate == null) continue;
-
-      // Skip exams that already passed (yesterday or earlier)
-      final today = DateTime.now();
-      final todayDate = DateTime(today.year, today.month, today.day);
-      if (examDate.isBefore(todayDate)) continue;
-
-      final courseName = pickValue(row, const [
-        'course_name',
-        'course_title',
-        'subject',
-        'title',
-        'paper',
-        'course',
-      ]);
-      final courseCode = pickValue(row, const [
-        'course_code',
-        'code',
-        'subject_code',
-      ]);
-      final slotNo = pickValue(row, const ['slot_no', 'slot']);
-      final session = pickValue(row, const ['session', 'time', 'timing']);
-
-      await scheduleCaExamNotification(
-        index: i,
-        examDate: examDate,
-        courseName: courseName.isNotEmpty ? courseName : courseCode,
-        courseCode: courseCode,
-        slotNo: slotNo,
-        session: session,
-      );
-      scheduled++;
-    }
-    debugPrint(
-        '[CaExam] Rescheduled $scheduled upcoming CA exam notification(s)');
   }
 
   /// Schedule personal birthday notification
@@ -1042,16 +573,16 @@ class NotificationService extends ChangeNotifier {
         body:
             'Wishing you a fantastic year ahead filled with success and happiness! 🎉',
         scheduledDate: birthdayDate,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            'psgmx_birthday',
-            'Birthday Notifications',
+            _birthdayChannel.id,
+            _birthdayChannel.name,
             importance: Importance.high,
             priority: Priority.high,
-            color: Color(0xFFFF6B6B),
+            color: const Color(0xFFFF6B6B),
             playSound: true,
           ),
-          iOS: DarwinNotificationDetails(
+          iOS: const DarwinNotificationDetails(
             presentSound: true,
             presentAlert: true,
             presentBadge: true,
@@ -1078,7 +609,7 @@ class NotificationService extends ChangeNotifier {
     required String body,
     required int hour,
     required int minute,
-    String channel = 'psgmx_leetcode',
+    required AndroidNotificationChannel channel,
   }) async {
     if (kIsWeb) return;
 
@@ -1096,10 +627,8 @@ class NotificationService extends ChangeNotifier {
       scheduledDate: scheduledDate,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          channel,
-          channel == 'psgmx_attendance'
-              ? 'Attendance Reminders'
-              : 'LeetCode Reminders',
+          channel.id,
+          channel.name,
           importance: Importance.high,
           priority: Priority.high,
         ),
@@ -1134,94 +663,19 @@ class NotificationService extends ChangeNotifier {
     return status.isGranted;
   }
 
+  /// Shows a notification on this device and in its in-app list. It is not
+  /// stored on the server.
   Future<void> showNotification({
     required int id,
     required String title,
     required String body,
     String? payload,
     NotificationType type = NotificationType.announcement,
-    String channel = 'psgmx_channel_main',
-    bool persistToDatabase = true, // Save to DB for in-app viewing
-    String? uniqueKey, // For deduplication (e.g., 'potd_2026-02-10')
   }) async {
-    // Persist to database for in-app notification list (production-grade UX)
-    if (persistToDatabase) {
-      try {
-        final user = _supabase.auth.currentUser;
-        if (user != null) {
-          final profileId = await LogicalIdentity.currentUserId(_supabase);
-          if (profileId == null) return;
-          // Check for duplicates if uniqueKey provided
-          if (uniqueKey != null) {
-            final today = DateTime.now().toIso8601String().split('T')[0];
-            final existing = await _supabase
-                .from('notifications')
-                .select('id')
-                .eq('created_by', profileId)
-                .eq('title', title)
-                .gte('generated_at', today) // Safer date comparison
-                .maybeSingle();
-
-            if (existing != null) {
-              debugPrint('[Notification] ⏭️ Skipping duplicate: $title');
-              // If it exists in DB, we rely on Realtime/Load to show it.
-              // However, if we want to force show LOCAL notification anyway (e.g. for user feedback), proceed.
-              // But usually uniqueKey implies "don't do it again".
-              return;
-            }
-          }
-
-          // Map to safe DB types
-          String dbType = 'announcement';
-          if (type == NotificationType.motivation) {
-            dbType = 'motivation';
-          }
-          if (type == NotificationType.reminder ||
-              type == NotificationType.leetcode) {
-            dbType = 'reminder';
-          }
-          if (type == NotificationType.alert ||
-              type == NotificationType.attendance) {
-            dbType = 'alert';
-          }
-
-          // Insert without manually adding to cache (let realtime handle it)
-          await _supabase.from('notifications').insert({
-            'title': title,
-            'message': body,
-            'notification_type': dbType,
-            'tone': 'friendly',
-            'target_audience': 'user', // Personal notification
-            'created_by': profileId,
-            'is_active': true,
-            'generated_at': DateTime.now().toIso8601String(),
-          });
-
-          // DO NOT add to cache here - realtime subscription will handle it
-          debugPrint('[Notification] ✅ Persisted to database: $title');
-        }
-      } catch (e) {
-        debugPrint('[Notification] Failed to persist to DB: $e');
-        // Fallback: Add to cache only without realtime
-        final transientNotif = AppNotification(
-          id: 'local_${DateTime.now().millisecondsSinceEpoch}',
-          title: title,
-          message: body,
-          notificationType: type,
-          tone: NotificationTone.friendly,
-          targetAudience: 'user',
-          generatedAt: DateTime.now(),
-          isActive: true,
-          createdBy: 'system',
-          isRead: false,
-        );
-        _cachedNotifications.insert(0, transientNotif);
-        notifyListeners();
-      }
-    } else {
-      // Transient notification (not persisted)
-      final transientNotif = AppNotification(
-        id: 'local_${DateTime.now().millisecondsSinceEpoch}',
+    _cachedNotifications.insert(
+      0,
+      AppNotification(
+        id: '$_localIdPrefix${DateTime.now().millisecondsSinceEpoch}',
         title: title,
         message: body,
         notificationType: type,
@@ -1229,12 +683,10 @@ class NotificationService extends ChangeNotifier {
         targetAudience: 'user',
         generatedAt: DateTime.now(),
         isActive: true,
-        createdBy: 'system',
         isRead: false,
-      );
-      _cachedNotifications.insert(0, transientNotif);
-      notifyListeners();
-    }
+      ),
+    );
+    notifyListeners();
 
     if (kIsWeb) {
       debugPrint('[Notification] Web: $title - $body');
@@ -1242,9 +694,9 @@ class NotificationService extends ChangeNotifier {
     }
 
     final androidDetails = AndroidNotificationDetails(
-      channel,
-      'PSGMX Notifications',
-      channelDescription: 'Important updates and announcements from PSGMX',
+      _generalChannel.id,
+      _generalChannel.name,
+      channelDescription: _generalChannel.description,
       importance: Importance.max,
       priority: Priority.high,
       color: const Color(0xFFFF6600),
@@ -1305,18 +757,6 @@ class NotificationService extends ChangeNotifier {
     await _notifications.cancelAll();
   }
 
-  /// Show test notification
-  Future<void> showTestNotification() async {
-    await showNotification(
-      id: DateTime.now().millisecondsSinceEpoch % 100000,
-      title: '🎉 Welcome to PSGMX Notifications!',
-      body:
-          'Stay updated with announcements, reminders, and important updates!',
-      type: NotificationType.announcement,
-      persistToDatabase: true, // Save to in-app list
-    );
-  }
-
   int getUnreadCount(List<AppNotification> notifications) {
     return notifications.where((n) => n.isRead != true).length;
   }
@@ -1361,102 +801,21 @@ class NotificationService extends ChangeNotifier {
     }
   }
 
-  // ========================================
-  // B2: TASK DEADLINE REMINDERS
-  // ========================================
+  // ── Practice reminder ─────────────────────────────────────────────────────
 
-  /// Schedule one low-pressure reminder for verified preparation evidence.
-  Future<void> scheduleTaskDeadlineReminder() async {
-    try {
-      // Check if user has task reminders enabled
-      final shouldSend = await shouldSendNotification('task_reminder');
-      if (!shouldSend) {
-        debugPrint('[Notification] Task reminders disabled, skipping schedule');
-        return;
-      }
-
-      await _scheduleDaily(
-        id: 400, // Unique ID for task deadline
-        title: '📝 Preparation Check-in',
-        body:
-            'If you practised today, submit the attempt so it can count as verified evidence.',
-        hour: 21, // 9 PM
+  /// One low-pressure reminder in the evening.
+  Future<void> scheduleTaskReminder() => _scheduleDaily(
+        id: 400,
+        title: 'Preparation check-in',
+        body: 'If you practised today, submit the attempt so it counts.',
+        hour: 21,
         minute: 0,
-        channel: 'psgmx_channel_main',
+        channel: _generalChannel,
       );
 
-      if (!kIsWeb) await _notifications.cancel(id: 401);
-      debugPrint('[Notification] Preparation reminder scheduled for 9 PM');
-    } catch (e) {
-      debugPrint('[Notification] Error scheduling task reminder: $e');
-    }
-  }
-
-  /// Cancel task deadline reminder
-  Future<void> cancelTaskDeadlineReminder() async {
+  Future<void> cancelTaskReminder() async {
     if (kIsWeb) return;
     await _notifications.cancel(id: 400);
-    await _notifications.cancel(id: 401);
-  }
-
-  /// Send immediate task reminder (called if task not completed)
-  Future<void> sendTaskIncompleteReminder() async {
-    try {
-      final shouldSend = await shouldSendNotification('task_reminder');
-      if (!shouldSend) return;
-
-      await showNotification(
-        id: 401,
-        title: '📝 Preparation Check-in',
-        body:
-            'Submit a practice attempt when you are ready so your progress is based on verified evidence.',
-        type: NotificationType.reminder,
-      );
-    } catch (e) {
-      debugPrint('[Notification] Error sending task reminder: $e');
-    }
-  }
-
-  /// Send announcement respecting user preference
-  Future<bool> sendAnnouncementWithPreference({
-    required String title,
-    required String message,
-    String targetAudience = 'all',
-    NotificationTone? tone,
-  }) async {
-    try {
-      final shouldSend = await shouldSendNotification('announcement');
-      if (!shouldSend) {
-        debugPrint('[Notification] User has announcements disabled');
-        // Still insert to database for in-app viewing
-        final user = _supabase.auth.currentUser;
-        if (user != null) {
-          final profileId = await LogicalIdentity.currentUserId(_supabase);
-          if (profileId == null) return false;
-          await _supabase.from('notifications').insert({
-            'title': title,
-            'message': message,
-            'notification_type': 'announcement',
-            'tone': tone?.name ?? 'friendly',
-            'target_audience': targetAudience,
-            'created_by': profileId,
-            'is_active': true,
-          });
-        }
-        return true; // DB insertion succeeded
-      }
-
-      // Full send with push notification
-      return await sendAnnouncement(
-        title: title,
-        message: message,
-        targetAudience: targetAudience,
-        tone: tone,
-      );
-    } catch (e) {
-      debugPrint('[Notification] Error sending announcement: $e');
-      return false;
-    }
   }
 
   /// Cleanup subscriptions

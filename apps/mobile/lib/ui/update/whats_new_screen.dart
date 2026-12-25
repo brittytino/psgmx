@@ -138,7 +138,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen>
                               const SizedBox(height: 12),
 
                               Text(
-                                'PSGMX v$version',
+                                'Version $version',
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 10,
                                   color: subtitleColor.withValues(alpha: 0.6),
@@ -183,8 +183,7 @@ class _HeaderSection extends StatelessWidget {
       children: [
         // Badge
         Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
@@ -232,9 +231,7 @@ class _HeaderSection extends StatelessWidget {
                   : [const Color(0xFFEEF3FF), const Color(0xFFDDE8FF)],
             ),
             border: Border.all(
-              color: isDark
-                  ? const Color(0xFF2A4070)
-                  : const Color(0xFFBDD0FF),
+              color: isDark ? const Color(0xFF2A4070) : const Color(0xFFBDD0FF),
               width: 1.5,
             ),
           ),
@@ -308,14 +305,13 @@ class _ReleaseNoteCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF6366F1).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color:
-                            const Color(0xFF6366F1).withValues(alpha: 0.3),
+                        color: const Color(0xFF6366F1).withValues(alpha: 0.3),
                       ),
                     ),
                     child: Text(
@@ -341,8 +337,7 @@ class _ReleaseNoteCard extends StatelessWidget {
                 ],
               ),
 
-              if (note.description != null &&
-                  note.description!.isNotEmpty) ...[
+              if (note.description != null && note.description!.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
                   note.description!,
@@ -399,9 +394,8 @@ class _HighlightRow extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 height: 1.45,
-                color: isDark
-                    ? const Color(0xFFCDD8EE)
-                    : const Color(0xFF1E3358),
+                color:
+                    isDark ? const Color(0xFFCDD8EE) : const Color(0xFF1E3358),
               ),
             ),
           ),
@@ -452,9 +446,7 @@ class _EmptyNotesCard extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 12,
               height: 1.55,
-              color: isDark
-                  ? const Color(0xFF8CAAD4)
-                  : const Color(0xFF4B6B9A),
+              color: isDark ? const Color(0xFF8CAAD4) : const Color(0xFF4B6B9A),
             ),
           ),
         ],

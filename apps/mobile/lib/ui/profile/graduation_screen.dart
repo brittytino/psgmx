@@ -122,7 +122,7 @@ class _GraduationScreenState extends State<GraduationScreen> {
     final firstName = user?.name.split(' ').first ?? 'Alumni';
 
     if (_isLoading) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
             child: CircularProgressIndicator(color: AppTheme.accentCoral)),
       );

@@ -86,31 +86,14 @@ class _EmergencyBlockScreenState extends State<EmergencyBlockScreen> {
                 children: [
                   const Spacer(),
 
-                  // Image — transparent PNG, no wrapper needed
-                  Image.asset(
-                    'assets/images/app_crash.png',
-                    height: 240,
-                    fit: BoxFit.contain,
-                  ),
-                  const SizedBox(height: 40),
-
-                  // Title with pulsing effect
-                  Text(
-                    '⚠️ EMERGENCY BLOCK ⚠️',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red,
-                      letterSpacing: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
+                  const Icon(Icons.construction_rounded,
+                      size: 88, color: Colors.orange),
+                  const SizedBox(height: 32),
 
                   Text(
-                    'App Temporarily Disabled',
+                    'App temporarily unavailable',
                     style: GoogleFonts.poppins(
-                      fontSize: 12,
+                      fontSize: 18,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),

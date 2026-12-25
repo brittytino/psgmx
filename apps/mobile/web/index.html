@@ -5,13 +5,13 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="PSGMX - Placement Excellence Companion for PSG College of Technology MCA">
+  <meta name="description" content="Placement preparation for students">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="PSGMX">
+  <meta name="apple-mobile-web-app-title" content="Placement">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-precomposed.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -23,7 +23,7 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
-  <title>PSGMX - Placement Readiness Companion</title>
+  <title>Placement Platform</title>
   <link rel="manifest" href="manifest.json">
 
   <style>
@@ -69,8 +69,8 @@
 <body>
   <div id="loading" class="loading-container">
     <div class="spinner"></div>
-    <div style="font-size: 18px; font-weight: 700; letter-spacing: -0.02em;">PSG<span style="color: #FF5A1F;">MX</span></div>
-    <div style="font-size: 13px; color: #94A3B8; margin-top: 4px;">Loading Placement Companion...</div>
+    <div style="font-size: 18px; font-weight: 700; letter-spacing: -0.02em;">Placement Platform</div>
+    <div style="font-size: 13px; color: #94A3B8; margin-top: 4px;">Loading…</div>
   </div>
 
   <script>
@@ -108,7 +108,7 @@
 
     // ── Safe one-time legacy Service Worker & Cache cleanup ─────────────────
     try {
-      var CLEANUP_KEY = 'psgmx_cleanup_v20261027';
+      var CLEANUP_KEY = 'legacy_cleanup_v20261027';
       if (!localStorage.getItem(CLEANUP_KEY)) {
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function (registrations) {

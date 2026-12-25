@@ -21,7 +21,7 @@ void main() {
                 title: 'Alexandria',
                 subtitle: 'Let\'s build one strong step today.',
                 actions: [
-                  Chip(label: Text('26MX')),
+                  Chip(label: Text('2026')),
                 ],
               ),
             ),

@@ -153,7 +153,15 @@ class AppTheme {
   static const Color _darkTextMuted = Color(0xFF6B7078);
 
   // --- Brand / Illustration Colors ---
-  static const Color accentCoral = Color(0xFFFF6B4A);
+  static const Color _defaultAccent = Color(0xFFFF6B4A);
+  static Color _accent = _defaultAccent;
+
+  /// Main accent. The administrators can choose their own colour.
+  static Color get accentCoral => _accent;
+
+  /// Uses [color] as the accent, or the default when it is null.
+  static void useAccent(Color? color) => _accent = color ?? _defaultAccent;
+
   static const Color illusTerracotta = Color(0xFFE4572E);
   static const Color illusSage = Color(0xFF8FB996);
   static const Color illusGold = Color(0xFFE8B84B);
@@ -161,7 +169,7 @@ class AppTheme {
   // --- Methods ---
 
   static ThemeData light() {
-    const colorScheme = ColorScheme.light(
+    final colorScheme = ColorScheme.light(
       primary: accentCoral,
       onPrimary: Colors.white,
       secondary: accentCoral,
@@ -187,7 +195,7 @@ class AppTheme {
   }
 
   static ThemeData dark() {
-    const colorScheme = ColorScheme.dark(
+    final colorScheme = ColorScheme.dark(
       primary: accentCoral,
       onPrimary: Colors.white,
       secondary: accentCoral,
@@ -287,7 +295,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: accentCoral, width: 1),
+          borderSide: BorderSide(color: accentCoral, width: 1),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -349,7 +357,7 @@ class AppTheme {
         indicatorColor: accentCoral.withValues(alpha: 0.1),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
+            return TextStyle(
                 fontSize: 12, fontWeight: FontWeight.w600, color: accentCoral);
           }
           return TextStyle(
@@ -357,7 +365,7 @@ class AppTheme {
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: accentCoral, size: 24);
+            return IconThemeData(color: accentCoral, size: 24);
           }
           return IconThemeData(color: textMuted, size: 24);
         }),
@@ -389,7 +397,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: accentCoral,
         linearMinHeight: 4,
       ),

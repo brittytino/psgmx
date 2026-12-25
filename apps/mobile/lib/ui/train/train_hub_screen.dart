@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
 import '../../providers/daily_five_provider.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/companion_page_header.dart';
@@ -22,10 +24,16 @@ class _TrainHubScreenState extends State<TrainHubScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final user = context.read<UserProvider>().currentUser;
-      if (user != null) context.read<DailyFiveProvider>().loadState(user.uid);
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDailyFive());
+  }
+
+  Future<void> _loadDailyFive() async {
+    if (!mounted) return;
+    final user = context.read<UserProvider>().currentUser;
+    final enabled =
+        context.read<OrgSettingsProvider>().isEnabled(OrgFeature.dailyFive);
+    if (user == null || !enabled) return;
+    await context.read<DailyFiveProvider>().loadState(user.uid);
   }
 
   @override
@@ -34,14 +42,15 @@ class _TrainHubScreenState extends State<TrainHubScreen> {
     final user = context.watch<UserProvider>().currentUser;
     final streak = dailyFive.streak?.currentStreak ?? 0;
     final completedToday = dailyFive.completedToday;
+    final settings = context.watch<OrgSettingsProvider>().settings;
+    final showCodebox = settings.isEnabled(OrgFeature.codebox);
+    final showMockExams = settings.isEnabled(OrgFeature.mockExams);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async {
-            if (user != null) await dailyFive.loadState(user.uid);
-          },
+          onRefresh: _loadDailyFive,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
@@ -52,12 +61,14 @@ class _TrainHubScreenState extends State<TrainHubScreen> {
                     ? 'Turn preparation into interview-ready proof.'
                     : 'Small, focused practice that compounds every day.',
               ),
-              const SizedBox(height: 18),
-              _DailyFiveHero(
-                completed: completedToday,
-                streak: streak,
-                onTap: () => context.push('/train/daily-five'),
-              ),
+              if (settings.isEnabled(OrgFeature.dailyFive)) ...[
+                const SizedBox(height: 18),
+                _DailyFiveHero(
+                  completed: completedToday,
+                  streak: streak,
+                  onTap: () => context.push('/train/daily-five'),
+                ),
+              ],
               const SizedBox(height: 24),
               Text('Quick practice',
                   style: GoogleFonts.sora(
@@ -71,32 +82,42 @@ class _TrainHubScreenState extends State<TrainHubScreen> {
                 action: 'Launch sprint',
                 onTap: () => context.push('/train/sprint'),
               ),
-              const SizedBox(height: 10),
-              _PracticeCard(
-                icon: LucideIcons.mic,
-                title: 'Communication Practice',
-                subtitle:
-                    'Record a private two-minute answer and receive clear feedback.',
-                action: 'Record audio',
-                onTap: () => context.push('/train/communication'),
-              ),
-              const SizedBox(height: 10),
-              _PracticeCard(
-                icon: LucideIcons.libraryBig,
-                title: 'Interview Pattern Library',
-                subtitle:
-                    'Learn reusable round patterns contributed by seniors and alumni.',
-                action: 'Explore patterns',
-                onTap: () => context.push('/interview-patterns'),
-              ),
-              const SizedBox(height: 24),
-              Text('Deep work',
-                  style: GoogleFonts.sora(
-                      fontSize: 17, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              _DeepWorkGateway(
-                onTap: () => context.push('/train/deep-work'),
-              ),
+              if (settings.isEnabled(OrgFeature.communication)) ...[
+                const SizedBox(height: 10),
+                _PracticeCard(
+                  icon: LucideIcons.mic,
+                  title: 'Communication Practice',
+                  subtitle:
+                      'Record a private two-minute answer and receive clear feedback.',
+                  action: 'Record audio',
+                  onTap: () => context.push('/train/communication'),
+                ),
+              ],
+              if (settings.isEnabled(OrgFeature.interviewPatterns)) ...[
+                const SizedBox(height: 10),
+                _PracticeCard(
+                  icon: LucideIcons.libraryBig,
+                  title: 'Interview Pattern Library',
+                  subtitle:
+                      'Learn reusable round patterns contributed by seniors and alumni.',
+                  action: 'Explore patterns',
+                  onTap: () => context.push('/interview-patterns'),
+                ),
+              ],
+              if (showCodebox || showMockExams) ...[
+                const SizedBox(height: 24),
+                Text('Deep work',
+                    style: GoogleFonts.sora(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                _DeepWorkGateway(
+                  title: [
+                    if (showCodebox) 'CodeBox',
+                    if (showMockExams) 'Mock assessments',
+                  ].join(' & '),
+                  onTap: () => context.push('/train/deep-work'),
+                ),
+              ],
             ],
           ),
         ),
@@ -239,7 +260,7 @@ class _PracticeCard extends StatelessWidget {
                           color: AppTheme.accentCoral)),
                 ),
                 const SizedBox(width: 4),
-                const Icon(LucideIcons.arrowRight,
+                Icon(LucideIcons.arrowRight,
                     size: 14, color: AppTheme.accentCoral),
               ]),
             ]),
@@ -249,8 +270,9 @@ class _PracticeCard extends StatelessWidget {
 }
 
 class _DeepWorkGateway extends StatelessWidget {
+  final String title;
   final VoidCallback onTap;
-  const _DeepWorkGateway({required this.onTap});
+  const _DeepWorkGateway({required this.title, required this.onTap});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -265,14 +287,14 @@ class _DeepWorkGateway extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(17),
             child: Row(children: [
-              const Icon(LucideIcons.monitorUp,
+              Icon(LucideIcons.monitorUp,
                   color: AppTheme.accentCoral, size: 23),
               const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('CodeBox & mock assessments',
+                    Text(title,
                         style: GoogleFonts.inter(
                             fontSize: 13, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
@@ -287,7 +309,7 @@ class _DeepWorkGateway extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(LucideIcons.chevronRight,
+              Icon(LucideIcons.chevronRight,
                   color: AppTheme.accentCoral, size: 18),
             ]),
           ),

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_theme.dart';
+import '../../providers/org_settings_provider.dart';
 
 // Navigation away from /splash is NOT handled here — it is driven entirely
 // by AppRouter's `redirect` callback (core/app_router.dart), which reacts to
@@ -54,17 +58,34 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           ),
 
-          // Center Content (Mascot & Logo)
+          // Logo and name
           Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.asset(
-                  'assets/images/splash/splash1.png',
-                  width: 300,
-                  cacheWidth: 600,
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 120,
+                      height: 120,
+                      cacheWidth: 360,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    context.watch<OrgSettingsProvider>().settings.appName,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.sora(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.headingText,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 

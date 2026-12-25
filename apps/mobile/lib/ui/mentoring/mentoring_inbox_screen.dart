@@ -8,12 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/user_provider.dart';
+import '../../services/people_service.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/premium_card.dart';
 
-/// The alumni side of PRD Ch. 14.2's lineage request model: accept,
-/// decline, or redirect a junior's specific topic/question. The junior's
-/// side (sending a request) lives in community_screen.dart.
+/// Questions juniors have sent to this member. The junior's side is in
+/// lineage_screen.dart.
 class MentoringInboxScreen extends StatefulWidget {
   const MentoringInboxScreen({super.key});
 
@@ -23,7 +23,9 @@ class MentoringInboxScreen extends StatefulWidget {
 
 class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
   bool _loading = true;
+  String? _error;
   List<Map<String, dynamic>> _requests = const [];
+  Map<String, String> _names = const {};
   final Set<String> _responding = {};
 
   @override
@@ -33,24 +35,33 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final userId = context.read<UserProvider>().currentUser?.uid;
       if (userId == null) throw Exception('Not signed in.');
-      final rows = await Supabase.instance.client
+      final client = Supabase.instance.client;
+      final rows = await client
           .from('lineage_requests')
-          .select(
-              'id, topic, question, status, created_at, student:student_id(name, reg_no)')
+          .select('id, student_id, topic, question, status, created_at')
           .eq('alumni_id', userId)
           .order('created_at', ascending: false);
+      final names = await PeopleService(client)
+          .fetchNames(rows.map((row) => row['student_id']).whereType<String>());
       if (!mounted) return;
       setState(() {
         _requests = List<Map<String, dynamic>>.from(rows);
+        _names = names;
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _error = 'Requests could not be refreshed. Pull down to try again.';
+      });
     }
   }
 
@@ -59,7 +70,7 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
     try {
       await Supabase.instance.client.from('lineage_requests').update({
         'status': status,
-        'responded_at': DateTime.now().toIso8601String()
+        'responded_at': DateTime.now().toUtc().toIso8601String()
       }).eq('id', id);
       if (!mounted) return;
       setState(() {
@@ -91,7 +102,7 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
             onPressed: () => context.pop()),
       ),
       body: _loading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppTheme.accentCoral))
           : RefreshIndicator(
               onRefresh: _load,
@@ -99,7 +110,13 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                 children: [
-                  if (pending.isEmpty && resolved.isEmpty)
+                  if (_error != null)
+                    EmptyState(
+                      icon: LucideIcons.wifiOff,
+                      title: 'Could not refresh',
+                      message: _error!,
+                    )
+                  else if (pending.isEmpty && resolved.isEmpty)
                     const EmptyState(
                       icon: LucideIcons.handshake,
                       title: 'No requests yet',
@@ -114,6 +131,7 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
                       const SizedBox(height: 10),
                       ...pending.map((r) => _RequestCard(
                             request: r,
+                            studentName: _names[r['student_id']],
                             responding: _responding.contains(r['id']),
                             onAccept: () =>
                                 _respond(r['id'] as String, 'accepted'),
@@ -127,8 +145,10 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
                           style: GoogleFonts.sora(
                               fontSize: 14, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 10),
-                      ...resolved.map(
-                          (r) => _RequestCard(request: r, responding: false)),
+                      ...resolved.map((r) => _RequestCard(
+                          request: r,
+                          studentName: _names[r['student_id']],
+                          responding: false)),
                     ],
                   ],
                 ],
@@ -140,19 +160,19 @@ class _MentoringInboxScreenState extends State<MentoringInboxScreen> {
 
 class _RequestCard extends StatelessWidget {
   final Map<String, dynamic> request;
+  final String? studentName;
   final bool responding;
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
   const _RequestCard(
       {required this.request,
+      required this.studentName,
       required this.responding,
       this.onAccept,
       this.onDecline});
 
   @override
   Widget build(BuildContext context) {
-    final student =
-        Map<String, dynamic>.from(request['student'] as Map? ?? const {});
     final status = request['status'] as String;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -162,8 +182,7 @@ class _RequestCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text(
-                  '${student['name'] ?? 'A student'} · ${request['topic']}',
+              child: Text('${studentName ?? 'A student'} · ${request['topic']}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(

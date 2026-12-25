@@ -2,7 +2,6 @@
 ///
 /// KEY DESIGN: [DailyFiveSession] is intentionally ephemeral — it is never
 /// written to the database. Only [DailyFiveStreak] is persisted centrally.
-/// This is a deliberate product decision per Agent.md Section 6.
 library;
 
 // ── Question ──────────────────────────────────────────────────────────────────
@@ -213,10 +212,11 @@ class DailyFiveStreak {
     );
   }
 
-  /// True if today's session has already been completed.
+  /// True if today's session has already been completed. The server records the
+  /// date in UTC, so "today" is the UTC day here too.
   bool get completedToday {
     if (lastCompletedDate == null) return false;
-    final today = DateTime.now();
+    final today = DateTime.now().toUtc();
     return lastCompletedDate!.year == today.year &&
         lastCompletedDate!.month == today.month &&
         lastCompletedDate!.day == today.day;

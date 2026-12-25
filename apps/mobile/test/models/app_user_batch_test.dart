@@ -2,13 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:psgmx_mobile/models/app_user.dart';
 
 void main() {
-  test('26MX pending onboarding follows junior experience', () {
+  test('a batch that is being onboarded gets the junior experience', () {
     final user = AppUser.fromMap({
       'id': 'student-id',
       'email': 'student@example.com',
-      'reg_no': '26MX001',
+      'reg_no': '2026001',
       'name': 'Student',
-      'batch': 'G1',
       'roles': {'isStudent': true},
       'batches': {'status': 'pending_onboarding'},
     });
@@ -16,13 +15,12 @@ void main() {
     expect(user.isActiveSenior, isFalse);
   });
 
-  test('25MX active senior receives placement-log experience', () {
+  test('an active senior batch gets the senior experience', () {
     final user = AppUser.fromMap({
       'id': 'student-id',
-      'email': 'student@psgtech.ac.in',
-      'reg_no': '25MX001',
+      'email': 'student@example.com',
+      'reg_no': '2025001',
       'name': 'Student',
-      'batch': 'G1',
       'roles': {'isStudent': true},
       'batches': {'status': 'active_senior'},
     });
@@ -34,15 +32,14 @@ void main() {
     final user = AppUser.fromMap({
       'id': 'student-id',
       'email': 'student@example.com',
-      'reg_no': '25MX001',
+      'reg_no': '2025001',
       'name': 'Student',
-      'batch': 'G1',
       'roles': {'isStudent': true},
-      'github_url': 'https://github.com/psgmx-student',
+      'github_url': 'https://github.com/example-student',
       'batches': {'status': 'active_senior'},
     });
 
-    expect(user.githubUrl, 'https://github.com/psgmx-student');
-    expect(user.toMap()['github_url'], 'https://github.com/psgmx-student');
+    expect(user.githubUrl, 'https://github.com/example-student');
+    expect(user.toMap()['github_url'], 'https://github.com/example-student');
   });
 }

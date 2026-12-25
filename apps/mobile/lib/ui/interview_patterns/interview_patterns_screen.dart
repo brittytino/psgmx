@@ -82,12 +82,11 @@ class _InterviewPatternsScreenState extends State<InterviewPatternsScreen> {
                     borderRadius: BorderRadius.circular(19),
                     border: Border.all(color: const Color(0xFFFFD4BF))),
                 child: Row(children: [
-                  const Icon(LucideIcons.shieldCheck,
-                      color: AppTheme.accentCoral),
+                  Icon(LucideIcons.shieldCheck, color: AppTheme.accentCoral),
                   const SizedBox(width: 12),
                   Expanded(
                       child: Text(
-                          'Historical, faculty-reviewed interview accounts—not an official drive list. Use NEO PAT for current placement operations.',
+                          'Past interview accounts, reviewed before they are published. This is not a list of official drives: check current opportunities with your placement office.',
                           style: GoogleFonts.inter(
                               fontSize: 11,
                               height: 1.45,
@@ -108,7 +107,7 @@ class _InterviewPatternsScreenState extends State<InterviewPatternsScreen> {
                   icon: LucideIcons.libraryBig,
                   title: 'No approved patterns yet',
                   message:
-                      'Faculty-reviewed senior and alumni insight will appear here.',
+                      'Reviewed accounts from seniors and alumni will appear here.',
                 ),
               ..._patterns.map((pattern) {
                 final type = pattern['pattern_type']?.toString() ?? '';
@@ -128,7 +127,7 @@ class _InterviewPatternsScreenState extends State<InterviewPatternsScreen> {
                     collapsedShape: RoundedRectangleBorder(
                         side: const BorderSide(color: AppTheme.cardBorder),
                         borderRadius: BorderRadius.circular(18)),
-                    leading: const Icon(LucideIcons.messagesSquare,
+                    leading: Icon(LucideIcons.messagesSquare,
                         color: AppTheme.accentCoral),
                     title: Text(pattern['title']?.toString() ?? '',
                         style: GoogleFonts.inter(

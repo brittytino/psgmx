@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/companion_page_header.dart';
@@ -154,7 +156,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return 'Verified $days days ago';
   }
 
-  /// Mirrors the Freshness Job's own confidence tiers (PRD Ch. 5.3) so the
+  /// Mirrors the server's own freshness tiers so the
   /// "best next move" pick accounts for stale evidence, not just the raw
   /// weakest number — a 70 last refreshed 2 months ago is a worse signal
   /// than a 65 refreshed yesterday.
@@ -167,7 +169,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   /// Diffs consecutive `readiness_scores` rows (newest-first) into up to 3
-  /// "this changed because..." entries (PRD Ch. 5.1).
+  /// "this changed because..." entries.
   List<_ScoreChange> get _scoreChanges {
     final changes = <_ScoreChange>[];
     for (var i = 0; i < _scoreHistory.length - 1 && changes.length < 3; i++) {
@@ -338,13 +340,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         suffix: 'days',
                         icon: LucideIcons.trophy)),
               ]),
-              const SizedBox(height: 10),
-              _MessageCard(
-                icon: LucideIcons.code2,
-                message: _leetcodeSolved == null
-                    ? 'Connect LeetCode in You to add verified coding evidence.'
-                    : '$_leetcodeSolved problems verified · ${_freshness(_leetcodeUpdatedAt)}',
-              ),
+              if (context
+                  .watch<OrgSettingsProvider>()
+                  .isEnabled(OrgFeature.leetcode)) ...[
+                const SizedBox(height: 10),
+                _MessageCard(
+                  icon: LucideIcons.code2,
+                  message: _leetcodeSolved == null
+                      ? 'Connect LeetCode in You to add verified coding evidence.'
+                      : '$_leetcodeSolved problems verified · ${_freshness(_leetcodeUpdatedAt)}',
+                ),
+              ],
             ],
           ),
         ),
@@ -442,7 +448,7 @@ class _NextMoveCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(19),
             border: Border.all(color: const Color(0xFFFFD4BF))),
         child: Row(children: [
-          const Icon(LucideIcons.sparkles, color: AppTheme.accentCoral),
+          Icon(LucideIcons.sparkles, color: AppTheme.accentCoral),
           const SizedBox(width: 12),
           Expanded(
               child: Column(

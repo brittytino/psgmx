@@ -6,16 +6,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/user_permission.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../services/people_service.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/premium_card.dart';
 
-/// PRD Ch. 14.3 — Community Board: project collaboration, open-source
-/// opportunities, alumni-hosted events, career info sessions, mentoring
-/// circles. Posts are visible immediately and can be hidden by a faculty/
-/// HOD/PR moderator (see migration 48 for why this is post-hoc, not a
-/// pre-publish queue). Backed by the real `collaboration_posts` table that
-/// already existed but had no mobile UI and no student-facing web route.
+/// Project collaboration, opportunities, events and mentoring offers posted by
+/// members. Posts appear immediately; a moderator can hide them afterwards.
 class CommunityBoardScreen extends StatefulWidget {
   const CommunityBoardScreen({super.key});
 
@@ -23,10 +22,8 @@ class CommunityBoardScreen extends StatefulWidget {
   State<CommunityBoardScreen> createState() => _CommunityBoardScreenState();
 }
 
-// Matches the real post_type CHECK constraint (migrations 04 + 21) and the
-// same 5 user-facing categories apps/web/app/alumni/marketplace/page.tsx
-// offers — 'job' still exists in the DB as a legacy value but isn't offered
-// as a choice on either surface, `unofficial_opportunity` replaced it.
+// The post types offered in the app. The database also accepts the older value
+// 'job', which is shown as an opportunity.
 const _postTypes = [
   ('project', 'Project', LucideIcons.folderKanban),
   ('mentorship', 'Mentorship', LucideIcons.handshake),
@@ -39,6 +36,7 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _posts = const [];
+  Map<String, String> _names = const {};
   String? _filterType;
 
   @override
@@ -53,15 +51,20 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
       _error = null;
     });
     try {
-      final rows = await Supabase.instance.client
+      final client = Supabase.instance.client;
+      final rows = await client
           .from('collaboration_posts')
           .select(
-              'id, post_type, title, description, visibility, posted_by, created_at, poster:posted_by(name)')
+              'id, post_type, title, description, visibility, posted_by, created_at')
+          .eq('moderation_status', 'approved')
           .order('created_at', ascending: false)
           .limit(50);
+      final names = await PeopleService(client)
+          .fetchNames(rows.map((row) => row['posted_by']).whereType<String>());
       if (!mounted) return;
       setState(() {
         _posts = List<Map<String, dynamic>>.from(rows);
+        _names = names;
         _loading = false;
       });
     } catch (_) {
@@ -210,7 +213,9 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
     final canModerate = user != null &&
         (user.roleLabel == 'Faculty' ||
             user.roleLabel == 'HOD' ||
-            user.isPlacementRep);
+            user.hasPermission(UserPermission.moderateInterviewPatterns));
+    final disclaimer =
+        context.watch<OrgSettingsProvider>().settings.communityDisclaimer;
     final filtered = _filterType == null
         ? _posts
         : _posts
@@ -238,12 +243,18 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(color: AppTheme.accentCoral))
             : ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 90),
                 children: [
+                  Text(disclaimer,
+                      style: GoogleFonts.inter(
+                          fontSize: 11,
+                          height: 1.45,
+                          color: AppTheme.mutedText)),
+                  const SizedBox(height: 12),
                   Wrap(spacing: 8, children: [
                     ChoiceChip(
                         label: const Text('All'),
@@ -265,7 +276,7 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
                             color: const Color(0xFFFFF4ED),
                             borderRadius: BorderRadius.circular(16)),
                         child: Row(children: [
-                          const Icon(LucideIcons.wifiOff,
+                          Icon(LucideIcons.wifiOff,
                               size: 18, color: AppTheme.accentCoral),
                           const SizedBox(width: 10),
                           Expanded(
@@ -285,16 +296,12 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
                     )
                   else
                     ...filtered.map((post) {
-                      // Legacy 'job' rows (pre-migration-21 data) display as
-                      // "Opportunity", matching the web page's normalization.
                       final effectiveType = post['post_type'] == 'job'
                           ? 'unofficial_opportunity'
                           : post['post_type'];
                       final typeInfo = _postTypes.firstWhere(
                           (t) => t.$1 == effectiveType,
                           orElse: () => _postTypes.first);
-                      final poster = Map<String, dynamic>.from(
-                          post['poster'] as Map? ?? const {});
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: PremiumCard(
@@ -348,7 +355,8 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
                                         height: 1.4,
                                         color: AppTheme.mutedText)),
                                 const SizedBox(height: 8),
-                                Text('by ${poster['name'] ?? 'a member'}',
+                                Text(
+                                    'by ${_names[post['posted_by']] ?? 'a member'}',
                                     style: GoogleFonts.inter(
                                         fontSize: 9,
                                         fontWeight: FontWeight.w700,

@@ -132,16 +132,9 @@ class LeetCodeProvider extends ChangeNotifier with SafeChangeNotifier {
 
   /// Syncs the caller's own LeetCode stats via the trusted server endpoint.
   ///
-  /// SECURITY: the client used to fetch straight from leetcode.com/graphql
-  /// and alfa-leetcode-api.onrender.com and then upsert the result into
-  /// `leetcode_stats` using the student's own anon-key session — a modified
-  /// client could write fabricated numbers to inflate its own readiness
-  /// score. `POST /api/user/leetcode-sync` re-derives the caller's own
-  /// `leetcode_username` server-side, fetches LeetCode stats itself, and
-  /// writes with a privileged server key; direct client INSERT/UPDATE on
-  /// `leetcode_stats` is now revoked at the RLS level (see
-  /// supabase/migrations/58_lock_down_leetcode_writes.sql), so this is the
-  /// only way stats can be refreshed.
+  /// The server reads the caller's own username, fetches the statistics from
+  /// LeetCode and stores them. Clients cannot write `leetcode_stats`, so nobody
+  /// can inflate their own readiness score.
   Future<LeetCodeStats?> _syncViaTrustedApi(String username) async {
     try {
       final token = _supabaseService.client.auth.currentSession?.accessToken;
@@ -151,7 +144,7 @@ class LeetCodeProvider extends ChangeNotifier with SafeChangeNotifier {
       }
 
       final response = await http.post(
-        Uri.parse('${SupabaseConfig.appApiUrl}/api/user/leetcode-sync'),
+        Uri.parse('${SupabaseConfig.webAppUrl}/api/user/leetcode-sync'),
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
@@ -269,7 +262,6 @@ class LeetCodeProvider extends ChangeNotifier with SafeChangeNotifier {
           body: '${potd['difficulty']} • AR: ${potd['acRate']}',
           type: NotificationType.leetcode,
           payload: 'https://leetcode.com${potd['link']}',
-          uniqueKey: 'potd_$todayStr', // Deduplicate by date
         );
 
         // Mark as done for today

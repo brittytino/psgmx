@@ -1,4 +1,4 @@
-/// Model for a single subject's attendance data from PSG eCampus.
+/// Model for a single subject's attendance data from the college portal.
 class SubjectAttendance {
   final String courseCode;
   final String courseTitle;

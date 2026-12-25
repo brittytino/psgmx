@@ -27,15 +27,9 @@ class OptionalUpdateSheet extends StatefulWidget {
 
 class _OptionalUpdateSheetState extends State<OptionalUpdateSheet> {
   bool _openingStore = false;
-  bool _closingWithFunImage = false;
 
-  Future<void> _handleCancel() async {
-    if (_openingStore || _closingWithFunImage || !mounted) return;
-
-    setState(() => _closingWithFunImage = true);
-    await Future.delayed(const Duration(seconds: 5));
-
-    if (!mounted) return;
+  void _handleCancel() {
+    if (_openingStore) return;
     context.read<UpdateService>().dismissOptionalUpdate();
     Navigator.pop(context);
   }
@@ -156,22 +150,14 @@ class _OptionalUpdateSheetState extends State<OptionalUpdateSheet> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 260),
-                          child: Image.asset(
-                            _closingWithFunImage
-                                ? 'assets/images/app_update_cancelled.png'
-                                : 'assets/images/app_update_available.png',
-                            key: ValueKey(_closingWithFunImage),
-                            height: imageHeight,
-                            fit: BoxFit.contain,
-                          ),
+                        Image.asset(
+                          'assets/images/onboarding/JumpingMascot.png',
+                          height: imageHeight,
+                          fit: BoxFit.contain,
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          _closingWithFunImage
-                              ? 'No Problem, Catch You Later'
-                              : 'A Better Version Is Ready',
+                          'A new version is ready',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.poppins(
                             fontSize: constraints.maxWidth < 360 ? 24 : 27,
@@ -181,9 +167,7 @@ class _OptionalUpdateSheetState extends State<OptionalUpdateSheet> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _closingWithFunImage
-                              ? 'We will remind you again soon.'
-                              : 'Update now to get the newest improvements and bug fixes for PSGMX.',
+                          'Update now to get the latest improvements and bug fixes.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.inter(
                             fontSize: 11,
@@ -191,128 +175,109 @@ class _OptionalUpdateSheetState extends State<OptionalUpdateSheet> {
                             color: textColor,
                           ),
                         ),
-                        if (!_closingWithFunImage) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF17263F)
+                                : const Color(0xFFF5F9FF),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
                               color: isDark
-                                  ? const Color(0xFF17263F)
-                                  : const Color(0xFFF5F9FF),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isDark
-                                    ? const Color(0xFF2E466A)
-                                    : const Color(0xFFDCE8FF),
-                              ),
-                            ),
-                            child: Wrap(
-                              alignment: WrapAlignment.center,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 10,
-                              runSpacing: 8,
-                              children: [
-                                _VersionPill(
-                                  label: 'Current',
-                                  value:
-                                      'v${updateService.currentVersion ?? "?"}',
-                                  color: const Color(0xFFEF4444),
-                                ),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: isDark
-                                      ? const Color(0xFF93C5FD)
-                                      : const Color(0xFF2563EB),
-                                  size: 16,
-                                ),
-                                _VersionPill(
-                                  label: 'Latest',
-                                  value: 'v${config?.latestVersion ?? "?"}',
-                                  color: const Color(0xFF22C55E),
-                                ),
-                              ],
+                                  ? const Color(0xFF2E466A)
+                                  : const Color(0xFFDCE8FF),
                             ),
                           ),
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            height: 54,
-                            child: FilledButton.icon(
-                              onPressed: _openingStore ? null : _handleUpdate,
-                              icon: _openingStore
-                                  ? const SizedBox(
-                                      width: 17,
-                                      height: 17,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.system_update_alt_rounded,
-                                      size: 16),
-                              label: Text(
-                                _openingStore
-                                    ? 'Opening Store...'
-                                    : 'Update Now',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              _VersionPill(
+                                label: 'Current',
+                                value:
+                                    'v${updateService.currentVersion ?? "?"}',
+                                color: const Color(0xFFEF4444),
                               ),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFF59E0B),
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor: const Color(0xFFF59E0B)
-                                    .withValues(alpha: 0.7),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(15),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 48,
-                            child: OutlinedButton.icon(
-                              onPressed: _openingStore ? null : _handleCancel,
-                              icon:
-                                  const Icon(Icons.schedule_rounded, size: 12),
-                              label: Text(
-                                'Maybe Later',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: isDark
-                                    ? const Color(0xFFD4E0F5)
-                                    : const Color(0xFF415576),
-                                side: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF3C5578)
-                                      : const Color(0xFFC5D7F2),
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ] else ...[
-                          const SizedBox(height: 18),
-                          Center(
-                            child: SizedBox(
-                              width: 26,
-                              height: 26,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
+                              Icon(
+                                Icons.arrow_forward_rounded,
                                 color: isDark
                                     ? const Color(0xFF93C5FD)
                                     : const Color(0xFF2563EB),
+                                size: 16,
+                              ),
+                              _VersionPill(
+                                label: 'Latest',
+                                value: 'v${config?.latestVersion ?? "?"}',
+                                color: const Color(0xFF22C55E),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 54,
+                          child: FilledButton.icon(
+                            onPressed: _openingStore ? null : _handleUpdate,
+                            icon: _openingStore
+                                ? const SizedBox(
+                                    width: 17,
+                                    height: 17,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.system_update_alt_rounded,
+                                    size: 16),
+                            label: Text(
+                              _openingStore ? 'Opening Store...' : 'Update Now',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFF59E0B),
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.7),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
                               ),
                             ),
                           ),
-                        ],
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: _openingStore ? null : _handleCancel,
+                            icon: const Icon(Icons.schedule_rounded, size: 12),
+                            label: Text(
+                              'Maybe Later',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: isDark
+                                  ? const Color(0xFFD4E0F5)
+                                  : const Color(0xFF415576),
+                              side: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF3C5578)
+                                    : const Color(0xFFC5D7F2),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),

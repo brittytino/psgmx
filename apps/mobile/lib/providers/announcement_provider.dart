@@ -51,11 +51,14 @@ class AnnouncementProvider extends ChangeNotifier {
     }
   }
 
+  /// Publishes an announcement to one batch, or to everyone when [batchId] is
+  /// null.
   Future<void> createAnnouncement({
     required String title,
     required String message,
     required bool isPriority,
-    required DateTime? expiry,
+    required String? batchId,
+    DateTime? expiry,
   }) async {
     final user = _supabaseService.client.auth.currentUser;
     if (user == null) return;
@@ -69,8 +72,9 @@ class AnnouncementProvider extends ChangeNotifier {
         'title': title,
         'message': message,
         'is_priority': isPriority,
-        'expiry_date': expiry?.toIso8601String(),
+        'expiry_date': expiry?.toUtc().toIso8601String(),
         'created_by': profileId,
+        'batch_id': batchId,
       });
 
       // 2. If priority, trigger a system-wide notification
@@ -84,16 +88,14 @@ class AnnouncementProvider extends ChangeNotifier {
               'tone': 'friendly',
               'target_audience': 'all',
               'created_by': profileId,
-              'generated_at': DateTime.now().toIso8601String(),
+              'batch_id': batchId,
+              'generated_at': DateTime.now().toUtc().toIso8601String(),
             })
             .select('id')
             .single();
 
-        // Best-effort real push (PRD Ch. 13.1) — never blocks the
-        // announcement itself. Returns 501 until FCM_SERVICE_ACCOUNT_JSON is
-        // configured (see supabase/functions/send-push); harmless either way
-        // since in-app delivery (Realtime + the notifications feed) already
-        // happened via the insert above.
+        // Push is best effort: the notification above already reaches everyone
+        // in the app, and push needs FCM to be configured on the server.
         try {
           await _supabaseService.client.functions
               .invoke('send-push', body: {'notification_id': inserted['id']});
@@ -110,8 +112,8 @@ class AnnouncementProvider extends ChangeNotifier {
     }
   }
 
-  /// Delete an announcement by ID
-  /// Only placement reps and coordinators can delete
+  /// Deletes an announcement. The database allows it only to administrators who
+  /// may publish announcements.
   Future<void> deleteAnnouncement(String announcementId) async {
     final user = _supabaseService.client.auth.currentUser;
     if (user == null) return;
@@ -130,31 +132,6 @@ class AnnouncementProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error deleting announcement: $e');
       rethrow;
-    }
-  }
-
-  /// Check if current user can manage announcements
-  Future<bool> canManageAnnouncements() async {
-    final user = _supabaseService.client.auth.currentUser;
-    if (user == null) return false;
-    final profileId =
-        await LogicalIdentity.currentUserId(_supabaseService.client);
-    if (profileId == null) return false;
-
-    try {
-      final userData = await _supabaseService.client
-          .from('users')
-          .select('roles')
-          .eq('id', profileId)
-          .maybeSingle();
-
-      if (userData == null) return false;
-
-      final roles = userData['roles'] as Map<String, dynamic>?;
-      return (roles?['isPlacementRep'] ?? false) ||
-          (roles?['isCoordinator'] ?? false);
-    } catch (e) {
-      return false;
     }
   }
 

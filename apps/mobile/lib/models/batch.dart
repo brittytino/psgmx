@@ -1,8 +1,7 @@
-/// Represents one MCA batch (e.g. "25MX" or "26MX").
+/// One intake of students, for example "2025".
 ///
-/// At any point exactly two batches are active — one [activeSenior] going
-/// through placements and one [activeJunior] one year behind them.
-/// Graduated batches keep their data visible but lose login access.
+/// Batches move from pending onboarding to junior, senior and graduated. The
+/// administrators choose the batch codes and move the stages.
 enum BatchStatus { activeSenior, activeJunior, pendingOnboarding, graduated }
 
 extension BatchStatusExtension on BatchStatus {
@@ -40,7 +39,7 @@ extension BatchStatusExtension on BatchStatus {
 
 class Batch {
   final String id;
-  final String batchCode; // e.g. '25MX'
+  final String batchCode;
   final int startYear;
   final int endYear;
   final BatchStatus status;
@@ -84,15 +83,6 @@ class Batch {
       status == BatchStatus.activeJunior ||
       status == BatchStatus.pendingOnboarding;
   bool get isGraduated => status == BatchStatus.graduated;
-
-  /// Parses the batch code from a roll number string.
-  /// Roll numbers contain a 2-digit year prefix, e.g. "25MX001" → "25MX".
-  static String? parseBatchCodeFromRollNo(String rollNo) {
-    final cleaned = rollNo.trim().toUpperCase();
-    // Match patterns like "25MX", "26MX" at the start of the roll number
-    final match = RegExp(r'^(\d{2}MX)').firstMatch(cleaned);
-    return match?.group(1);
-  }
 
   @override
   String toString() => 'Batch($batchCode, $status)';

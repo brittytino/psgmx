@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 
@@ -26,7 +28,7 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
     final value = await _showEditor(
       title: 'Connect LeetCode',
       description:
-          'Your public activity becomes readiness evidence after PSGMX syncs it.',
+          'Your public activity counts towards readiness once it has synced.',
       label: 'Username or profile URL',
       initialValue: provider.currentUser?.leetcodeUsername ?? '',
       hint: 'leetcode.com/u/your-name',
@@ -194,20 +196,24 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
                 fontSize: 12, height: 1.5, color: AppTheme.mutedText),
           ),
           const SizedBox(height: 18),
-          _ServiceCard(
-            icon: LucideIcons.code2,
-            color: const Color(0xFFEA580C),
-            title: 'LeetCode',
-            value: leetCode.isEmpty ? 'Not connected' : leetCode,
-            description: 'Problem-solving activity and consistency signals.',
-            connected: leetCode.isNotEmpty,
-            saving: _savingLeetCode,
-            onEdit: _editLeetCode,
-            onOpen: leetCode.isEmpty
-                ? null
-                : () => _open('https://leetcode.com/u/$leetCode'),
-          ),
-          const SizedBox(height: 12),
+          if (context
+              .watch<OrgSettingsProvider>()
+              .isEnabled(OrgFeature.leetcode)) ...[
+            _ServiceCard(
+              icon: LucideIcons.code2,
+              color: const Color(0xFFEA580C),
+              title: 'LeetCode',
+              value: leetCode.isEmpty ? 'Not connected' : leetCode,
+              description: 'Problem-solving activity and consistency signals.',
+              connected: leetCode.isNotEmpty,
+              saving: _savingLeetCode,
+              onEdit: _editLeetCode,
+              onOpen: leetCode.isEmpty
+                  ? null
+                  : () => _open('https://leetcode.com/u/$leetCode'),
+            ),
+            const SizedBox(height: 12),
+          ],
           _ServiceCard(
             icon: LucideIcons.gitFork,
             color: const Color(0xFF334155),
@@ -233,7 +239,7 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
                 const SizedBox(width: 11),
                 Expanded(
                   child: Text(
-                    'A connection is never counted as achievement by itself. PSGMX uses synced, verified evidence and always shows the source.',
+                    'A connection is never counted as achievement by itself. Only synced, verified evidence is used, and its source is always shown.',
                     style: GoogleFonts.inter(
                         fontSize: 11,
                         height: 1.5,

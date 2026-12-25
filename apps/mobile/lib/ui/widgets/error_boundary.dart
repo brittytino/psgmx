@@ -1,59 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_dimens.dart';
 
 class GlobalErrorWidget extends StatelessWidget {
   final FlutterErrorDetails errorDetails;
 
   const GlobalErrorWidget({super.key, required this.errorDetails});
-
-  Future<void> _reportIssueOnGitHub(BuildContext context) async {
-    final error = errorDetails.exception.toString();
-    final stackTrace = errorDetails.stack.toString();
-
-    // Format error for GitHub issue
-    final issueTitle =
-        Uri.encodeComponent('App Crash: ${error.split('\n').first}');
-    final issueBody = Uri.encodeComponent('''
-## 🐛 App Crash Report
-
-**Error:**
-```
-$error
-```
-
-**Stack Trace:**
-```
-${stackTrace.length > 3000 ? '${stackTrace.substring(0, 3000)}...(truncated)' : stackTrace}
-```
-
-**Device Info:**
-- Platform: ${Theme.of(context).platform}
-- Reported: ${DateTime.now()}
-
----
-*Auto-generated crash report*
-    ''');
-
-    final url =
-        'https://github.com/brittytino/psgmx-placement-platform/issues/new?title=$issueTitle&body=$issueBody';
-
-    try {
-      final uri = Uri.parse(url);
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not open GitHub: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
 
   Future<void> _copyErrorDetails(BuildContext context) async {
     final errorText = '''
@@ -94,49 +48,15 @@ ${errorDetails.stack}
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Rajinikanth Thairyama Iru Kanna Image
-                Hero(
-                  tag: 'error_crash',
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color.fromARGB(76, 255, 152, 0),
-                          blurRadius: 20,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Image.asset(
-                        'assets/images/app_crash.png',
-                        height: 220,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-
-                // Title with Tamil cinema flair
-                Text(
-                  'Thairyama Iru Kanna! 🔥',
-                  style: GoogleFonts.poppins(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.orange,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
+                const Icon(Icons.error_outline_rounded,
+                    size: 72, color: Colors.orange),
+                const SizedBox(height: 24),
 
                 Text(
-                  'App crashed, but don\'t worry!',
+                  'Something went wrong',
                   style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                     color: isDark ? Colors.white : const Color(0xFF2D3748),
                   ),
                   textAlign: TextAlign.center,
@@ -144,7 +64,7 @@ ${errorDetails.stack}
                 const SizedBox(height: 8),
 
                 Text(
-                  'We\'ve got your back. Let\'s fix this together.',
+                  'This screen could not be shown. Go back, or close the app and open it again. If it keeps happening, copy the details and send them to your placement team.',
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -159,32 +79,6 @@ ${errorDetails.stack}
                   constraints: const BoxConstraints(maxWidth: 400),
                   child: Column(
                     children: [
-                      // Report Issue Button (Primary)
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _reportIssueOnGitHub(context),
-                          icon: const Icon(Icons.bug_report_rounded),
-                          label: Text(
-                            'Report Issue on GitHub',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orange,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
                       // Copy Error Button
                       SizedBox(
                         width: double.infinity,
@@ -193,7 +87,7 @@ ${errorDetails.stack}
                           onPressed: () => _copyErrorDetails(context),
                           icon: const Icon(Icons.copy_rounded),
                           label: Text(
-                            'Copy Error Details',
+                            'Copy error details',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -212,26 +106,27 @@ ${errorDetails.stack}
                       ),
                       const SizedBox(height: 12),
 
-                      // Restart App Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: TextButton.icon(
-                          onPressed: () => SystemNavigator.pop(),
-                          icon: const Icon(Icons.restart_alt_rounded),
-                          label: Text(
-                            'Restart App',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                      // The system does not let a web page close itself.
+                      if (!kIsWeb)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: TextButton.icon(
+                            onPressed: () => SystemNavigator.pop(),
+                            icon: const Icon(Icons.close_rounded),
+                            label: Text(
+                              'Close app',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor:
+                                  isDark ? Colors.grey[400] : Colors.grey[700],
                             ),
                           ),
-                          style: TextButton.styleFrom(
-                            foregroundColor:
-                                isDark ? Colors.grey[400] : Colors.grey[700],
-                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -241,7 +136,7 @@ ${errorDetails.stack}
                 // Error details (expandable)
                 ExpansionTile(
                   title: Text(
-                    'Technical Details',
+                    'Technical details',
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: isDark ? Colors.grey[400] : Colors.grey[600],

@@ -4,6 +4,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/utils/version_comparator.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 
 import '../../services/notification_service.dart';
@@ -41,8 +43,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final userProvider = Provider.of<UserProvider>(context);
     final user = userProvider.currentUser;
+    final settings = context.watch<OrgSettingsProvider>().settings;
 
-    // A2: Read preferences from DB-backed user model
     final taskReminders = user?.taskRemindersEnabled ?? true;
     final attendanceAlerts = user?.attendanceAlertsEnabled ?? true;
     final announcements = user?.announcementsEnabled ?? true;
@@ -86,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildModernToggle(
                         context,
                         title: 'Task Reminders',
-                        subtitle: 'Daily coding problem reminders at 9 PM',
+                        subtitle: 'A daily practice reminder at 9 PM',
                         icon: Icons.task_alt,
                         value: taskReminders,
                         isLoading: _isSaving,
@@ -106,31 +108,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           () => userProvider.updateAttendanceAlertsEnabled(val),
                         ),
                       ),
-                      const Divider(height: 1),
-                      _buildModernToggle(
-                        context,
-                        title: 'Announcements',
-                        subtitle: 'Important updates from placement team',
-                        icon: Icons.campaign_outlined,
-                        value: announcements,
-                        isLoading: _isSaving,
-                        onChanged: (val) => _updatePreference(
-                          () => userProvider.updateAnnouncementsEnabled(val),
+                      if (settings.isEnabled(OrgFeature.announcements)) ...[
+                        const Divider(height: 1),
+                        _buildModernToggle(
+                          context,
+                          title: 'Announcements',
+                          subtitle: 'Updates from the placement team',
+                          icon: Icons.campaign_outlined,
+                          value: announcements,
+                          isLoading: _isSaving,
+                          onChanged: (val) => _updatePreference(
+                            () => userProvider.updateAnnouncementsEnabled(val),
+                          ),
                         ),
-                      ),
-                      const Divider(height: 1),
-                      _buildModernToggle(
-                        context,
-                        title: 'LeetCode Reminders',
-                        subtitle:
-                            'Daily problem and personal progress reminders',
-                        icon: Icons.code,
-                        value: leetcodeNotifications,
-                        isLoading: _isSaving,
-                        onChanged: (val) => _updatePreference(
-                          () => userProvider.updateLeetCodeNotification(val),
+                      ],
+                      if (settings.isEnabled(OrgFeature.leetcode)) ...[
+                        const Divider(height: 1),
+                        _buildModernToggle(
+                          context,
+                          title: 'LeetCode Reminders',
+                          subtitle:
+                              'Daily problem and personal progress reminders',
+                          icon: Icons.code,
+                          value: leetcodeNotifications,
+                          isLoading: _isSaving,
+                          onChanged: (val) => _updatePreference(
+                            () => userProvider.updateLeetCodeNotification(val),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -159,10 +165,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onTap: () {
                           showAboutDialog(
                             context: context,
-                            applicationName: 'PSGMX Flutter',
+                            applicationName: settings.appName,
                             applicationVersion: _appVersion,
-                            applicationLegalese:
-                                '© ${DateTime.now().year} PSGMX. All rights reserved.',
+                            applicationLegalese: settings.footerText.isEmpty
+                                ? settings.institutionLine
+                                : settings.footerText,
                           );
                         },
                       ),
@@ -201,7 +208,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // A2: Helper to update preferences with loading state
   Future<void> _updatePreference(Future<void> Function() update) async {
     setState(() => _isSaving = true);
     try {

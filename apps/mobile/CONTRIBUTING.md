@@ -1,92 +1,21 @@
-# Contributing to PSGMX - Placement Excellence Program
+# Contributing to the mobile app
 
-Thank you for your interest in contributing! This guide will help you get started.
+The general process is described in the [contributing guide](../../CONTRIBUTING.md)
+of the repository. [README.md](README.md) explains how to configure and run the
+app.
 
-## 👨‍💻 Project Maintainer
-
-**Tino Britty J**
-- GitHub: [@brittytino](https://github.com/brittytino)
-- Portfolio: [tinobritty.in](https://tinobritty.in)
-
-## Getting Started
-
-1. **Fork the Repository**
-   ```bash
-   git clone https://github.com/brittytino/psgmx-flutter.git
-   cd psgmx-flutter
-   ```
-
-2. **Create a Feature Branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-3. **Make Your Changes**
-   - Follow the existing code style
-   - Write clean, well-commented code
-   - Test thoroughly
-
-## Development Setup
+Before you open a pull request, run in `apps/mobile`:
 
 ```bash
-# Install dependencies
-flutter pub get
-
-# Run analyzer
-dart analyze
-
-# Run tests
+dart run build_runner build --delete-conflicting-outputs
+dart format lib test
+flutter analyze
 flutter test
-
-# Format code
-dart format lib/
 ```
 
-## Commit Guidelines
-
-- Write clear commit messages
-- Reference issues when applicable: `Fixes #123`
-- Keep commits focused and atomic
-
-## Pull Request Process
-
-1. Update documentation if needed
-2. Add/update tests for new features
-3. Ensure `dart analyze` passes with no errors
-4. Create a descriptive PR with context
-5. Link related issues
-
-## Code Style
-
-- Follow [Flutter style guidelines](https://dart.dev/guides/language/effective-dart/style)
-- Use meaningful variable and function names
-- Maximum line length: 80 characters for comments, 120 for code
-- Use `final` by default, `const` when appropriate
-
-## Testing
-
-- Write tests for new features
-- Ensure existing tests pass
-- Aim for >80% code coverage
-
-## Reporting Bugs
-
-Include:
-- Device/OS details
-- Steps to reproduce
-- Expected vs actual behavior
-- Screenshots/logs if applicable
-
-## Feature Requests
-
-- Describe the use case
-- Explain the proposed solution
-- Consider backwards compatibility
-
-## License
-
-By contributing, you agree your code will be licensed under MIT License.
-
----
-
-Questions? Open a discussion or issue!
+- Institution names, people, domains and register number formats never go into the
+  code. Read them from `OrgSettingsProvider`.
+- Check access with `UserProvider.access`, which reflects what the database
+  allows. The database enforces the same rules.
+- Never compile a server secret into the app. Calls that need one go through the
+  web app.

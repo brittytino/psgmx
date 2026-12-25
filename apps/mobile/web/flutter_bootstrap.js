@@ -15,7 +15,7 @@
 
   // Safe one-time legacy cache and worker cleanup
   try {
-    var CLEANUP_KEY = 'psgmx_cleanup_v20261027';
+    var CLEANUP_KEY = 'legacy_cleanup_v20261027';
     if (!localStorage.getItem(CLEANUP_KEY)) {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then(function (registrations) {
@@ -60,10 +60,10 @@
 
         await appRunner.runApp();
       } catch (err) {
-        console.error('[PSGMX Engine Initialization Error]', err);
+        console.error('[Engine initialization error]', err);
         // Fallback: try basic CPU-only single-surface initialization
-        if (engineInitializer && !window.__psgmx_fallback_attempted) {
-          window.__psgmx_fallback_attempted = true;
+        if (engineInitializer && !window.__engineFallbackAttempted) {
+          window.__engineFallbackAttempted = true;
           const fallbackRunner = await engineInitializer.initializeEngine({
             canvasKitForceCpuOnly: true,
             canvasKitMaximumSurfaces: 1,

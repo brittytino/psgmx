@@ -37,6 +37,9 @@ class _CommunicationPracticeScreenState
   bool _recording = false;
   bool _evaluating = false;
 
+  /// Whether the server can score answers. Null until it has said so.
+  bool? _automaticScores;
+
   String? get _accessToken =>
       Supabase.instance.client.auth.currentSession?.accessToken;
 
@@ -65,11 +68,12 @@ class _CommunicationPracticeScreenState
     }
 
     List<Map<String, dynamic>> prompts = [];
+    var failed = false;
+    bool? automaticScores;
 
-    // 1. Primary path: try web API proxy
     try {
       final response = await http.get(
-        Uri.parse('${SupabaseConfig.appApiUrl}/api/communication/evaluate'),
+        Uri.parse('${SupabaseConfig.webAppUrl}/api/communication/evaluate'),
         headers: {'Authorization': 'Bearer $token'},
       ).timeout(const Duration(seconds: 8));
 
@@ -77,15 +81,18 @@ class _CommunicationPracticeScreenState
         response,
         fallbackMessage: 'Unable to load practice prompts right now.',
       );
+      automaticScores = body['automatic_scores'] as bool?;
       prompts = (body['prompts'] as List? ?? const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
     } catch (e) {
-      debugPrint('[CommPractice] Web proxy load failed, trying Supabase directly: $e');
+      debugPrint(
+          '[CommPractice] Web proxy load failed, trying Supabase directly: $e');
     }
 
-    // 2. Direct Supabase database fallback if web proxy failed or returned HTML
+    // The prompts are also readable from the database, for when the web app is
+    // not reachable.
     if (prompts.isEmpty) {
       try {
         final dbData = await Supabase.instance.client
@@ -101,42 +108,10 @@ class _CommunicationPracticeScreenState
               .toList();
         }
       } catch (dbError) {
-        debugPrint('[CommPractice] Supabase table direct load failed: $dbError');
+        debugPrint(
+            '[CommPractice] Supabase table direct load failed: $dbError');
+        failed = true;
       }
-    }
-
-    // 3. Resilient offline fallback prompts
-    if (prompts.isEmpty) {
-      prompts = const [
-        {
-          'id': '00000000-0000-0000-0000-000000000001',
-          'prompt_text': 'Introduce yourself in 90 seconds for a software engineering interview.',
-          'category': 'introduction',
-          'difficulty': 'easy',
-          'evaluation_focus': ['clarity', 'structure', 'relevance']
-        },
-        {
-          'id': '00000000-0000-0000-0000-000000000002',
-          'prompt_text': 'Explain one technical project without using jargon that a non-technical interviewer would understand.',
-          'category': 'project_defence',
-          'difficulty': 'medium',
-          'evaluation_focus': ['clarity', 'audience awareness', 'impact']
-        },
-        {
-          'id': '00000000-0000-0000-0000-000000000003',
-          'prompt_text': 'Describe a disagreement in a team and how you helped the group reach a decision.',
-          'category': 'behavioural',
-          'difficulty': 'medium',
-          'evaluation_focus': ['STAR structure', 'ownership', 'reflection']
-        },
-        {
-          'id': '00000000-0000-0000-0000-000000000004',
-          'prompt_text': 'Explain database indexing and one situation where an index can make performance worse.',
-          'category': 'technical_explanation',
-          'difficulty': 'hard',
-          'evaluation_focus': ['accuracy', 'trade-offs', 'examples']
-        },
-      ];
     }
 
     if (!mounted) return;
@@ -145,8 +120,13 @@ class _CommunicationPracticeScreenState
         ..clear()
         ..addAll(prompts);
       _selectedPrompt = prompts.isEmpty ? null : prompts.first;
+      _automaticScores = automaticScores;
       _loading = false;
-      _error = null;
+      _error = prompts.isNotEmpty
+          ? null
+          : failed
+              ? 'Practice prompts could not be loaded. Pull down to try again.'
+              : 'There are no practice prompts yet.';
     });
   }
 
@@ -159,12 +139,14 @@ class _CommunicationPracticeScreenState
         return;
       }
       await deleteRecordedAudio(_recordedPath);
-      final isSafariWeb = kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+      final isSafariWeb = kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.iOS ||
+              defaultTargetPlatform == TargetPlatform.macOS);
       final webEncoder = isSafariWeb ? AudioEncoder.aacLc : AudioEncoder.opus;
-      
+
       final path = kIsWeb
           ? ''
-          : '${(await getTemporaryDirectory()).path}/psgmx_answer_${DateTime.now().millisecondsSinceEpoch}.m4a';
+          : '${(await getTemporaryDirectory()).path}/practice_answer_${DateTime.now().millisecondsSinceEpoch}.m4a';
       await _recorder.start(
         kIsWeb
             ? RecordConfig(
@@ -239,11 +221,13 @@ class _CommunicationPracticeScreenState
     });
     try {
       final bytes = await readRecordedAudio(path);
-      final isSafariWeb = kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+      final isSafariWeb = kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.iOS ||
+              defaultTargetPlatform == TargetPlatform.macOS);
       final isWebm = kIsWeb && !isSafariWeb;
       final request = http.MultipartRequest(
         'POST',
-        Uri.parse('${SupabaseConfig.appApiUrl}/api/communication/evaluate'),
+        Uri.parse('${SupabaseConfig.webAppUrl}/api/communication/evaluate'),
       )
         ..headers['Authorization'] = 'Bearer $token'
         ..fields['prompt_id'] = promptId
@@ -252,16 +236,15 @@ class _CommunicationPracticeScreenState
           'audio',
           bytes,
           filename: isWebm ? 'answer.webm' : 'answer.m4a',
-          contentType: isWebm
-              ? MediaType('audio', 'webm')
-              : MediaType('audio', 'mp4'),
+          contentType:
+              isWebm ? MediaType('audio', 'webm') : MediaType('audio', 'mp4'),
         ));
       final streamed =
-          await request.send().timeout(const Duration(seconds: 60));
+          await request.send().timeout(const Duration(seconds: 95));
       final response = await http.Response.fromStream(streamed);
       final body = decodeTrustedJson(
         response,
-        fallbackMessage: 'Evaluation is temporarily unavailable.',
+        fallbackMessage: 'The recording could not be sent. Please try again.',
       );
       if (!mounted) return;
       setState(() {
@@ -275,10 +258,10 @@ class _CommunicationPracticeScreenState
       setState(() {
         _evaluating = false;
         _error = error is TimeoutException
-            ? 'Evaluation timed out. Your clip was not retained; please retry.'
+            ? 'This is taking too long. Your recording is still on this device, so you can send it again.'
             : trustedApiErrorMessage(error,
                 fallbackMessage:
-                    'Your answer could not be evaluated. Please retry.');
+                    'The recording could not be sent. Please try again.');
       });
     }
   }
@@ -288,7 +271,6 @@ class _CommunicationPracticeScreenState
 
   @override
   Widget build(BuildContext context) {
-    final scores = _result?['scores'] as Map<String, dynamic>?;
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg,
       appBar: AppBar(
@@ -315,9 +297,9 @@ class _CommunicationPracticeScreenState
                 const SizedBox(height: 14),
                 _messageCard(_error!, Colors.red.shade700, Icons.info_outline),
               ],
-              if (scores != null) ...[
+              if (_result != null) ...[
                 const SizedBox(height: 20),
-                _feedbackCard(scores),
+                CommunicationResultCard(result: _result!, seconds: _seconds),
               ],
             ],
           ],
@@ -399,7 +381,7 @@ class _CommunicationPracticeScreenState
             _recording
                 ? 'Speak naturally, then tap stop'
                 : _recordedPath != null
-                    ? 'Recording ready for private evaluation'
+                    ? 'Recording ready to send'
                     : 'Tap to start recording',
             style: GoogleFonts.inter(
                 fontSize: 13,
@@ -417,51 +399,22 @@ class _CommunicationPracticeScreenState
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Evaluate with AI Senior'),
+                    : Text(_automaticScores == false
+                        ? 'Save recording'
+                        : 'Save and get feedback'),
               ),
             ),
+            if (_automaticScores == false) ...[
+              const SizedBox(height: 10),
+              Text(
+                  'Automatic scores are not set up, so this one is only saved.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: AppTheme.mutedText)),
+            ],
           ],
         ]),
       );
-
-  Widget _feedbackCard(Map<String, dynamic> scores) => PremiumCard(
-        padding: const EdgeInsets.all(20),
-        radius: AppRadius.card,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('EVIDENCE-BASED FEEDBACK',
-              style:
-                  GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 13)),
-          const SizedBox(height: 14),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            _scoreChip('Clarity', scores['clarity_score']),
-            _scoreChip('Structure', scores['structure_score']),
-            _scoreChip('Relevance', scores['relevance_score']),
-            _scoreChip('Fillers', scores['filler_word_count'], outOfTen: false),
-          ]),
-          const SizedBox(height: 16),
-          Text(scores['brief_feedback']?.toString() ?? '',
-              style: GoogleFonts.inter(height: 1.45)),
-          const SizedBox(height: 10),
-          Text('Next attempt: ${scores['suggested_improvement'] ?? ''}',
-              style: GoogleFonts.inter(
-                  height: 1.45,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.primaryPurple)),
-          if ((_result?['transcript']?.toString() ?? '').isNotEmpty) ...[
-            const Divider(height: 28),
-            Text('TRANSCRIPT',
-                style: GoogleFonts.inter(
-                    fontWeight: FontWeight.bold, fontSize: 11)),
-            const SizedBox(height: 6),
-            Text(_result!['transcript'].toString(),
-                style:
-                    GoogleFonts.inter(color: AppTheme.mutedText, height: 1.4)),
-          ],
-        ]),
-      );
-
-  Widget _scoreChip(String label, dynamic value, {bool outOfTen = true}) =>
-      Chip(label: Text('$label: ${value ?? 0}${outOfTen ? '/10' : ''}'));
 
   Widget _messageCard(String message, Color color, IconData icon) => Container(
         padding: const EdgeInsets.all(14),
@@ -475,4 +428,88 @@ class _CommunicationPracticeScreenState
               child: Text(message, style: GoogleFonts.inter(color: color))),
         ]),
       );
+}
+
+/// What the server returned for a saved recording. The scores and the
+/// transcript are missing when no service could produce them; nothing is made
+/// up in their place.
+class CommunicationResultCard extends StatelessWidget {
+  final Map<String, dynamic> result;
+  final int seconds;
+
+  const CommunicationResultCard({
+    super.key,
+    required this.result,
+    required this.seconds,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rawScores = result['scores'];
+    final scores = rawScores is Map ? rawScores : null;
+    final transcript = _text(result['transcript']);
+    final message = _text(result['message']);
+    final feedback = _text(scores?['brief_feedback']);
+    final improvement = _text(scores?['suggested_improvement']);
+    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final rest = (seconds % 60).toString().padLeft(2, '0');
+
+    return PremiumCard(
+      padding: const EdgeInsets.all(20),
+      radius: AppRadius.card,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.check_circle_rounded, color: Colors.green.shade700),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Recording saved · $minutes:$rest',
+                style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w800, fontSize: 14)),
+          ),
+        ]),
+        if (scores == null) ...[
+          const SizedBox(height: 10),
+          Text(
+              message.isEmpty
+                  ? 'There are no automatic scores for this recording.'
+                  : message,
+              style: GoogleFonts.inter(height: 1.45)),
+        ] else ...[
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (label, value, suffix) in [
+              ('Clarity', scores['clarity_score'], '/10'),
+              ('Structure', scores['structure_score'], '/10'),
+              ('Relevance', scores['relevance_score'], '/10'),
+              ('Fillers', scores['filler_word_count'], ''),
+            ])
+              if (value != null) Chip(label: Text('$label: $value$suffix')),
+          ]),
+          if (feedback.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(feedback, style: GoogleFonts.inter(height: 1.45)),
+          ],
+          if (improvement.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text('Next attempt: $improvement',
+                style: GoogleFonts.inter(
+                    height: 1.45,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryPurple)),
+          ],
+        ],
+        if (transcript.isNotEmpty) ...[
+          const Divider(height: 28),
+          Text('TRANSCRIPT',
+              style:
+                  GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11)),
+          const SizedBox(height: 6),
+          Text(transcript,
+              style: GoogleFonts.inter(color: AppTheme.mutedText, height: 1.4)),
+        ],
+      ]),
+    );
+  }
+
+  static String _text(Object? value) => value?.toString().trim() ?? '';
 }

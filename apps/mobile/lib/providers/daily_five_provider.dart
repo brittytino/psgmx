@@ -28,8 +28,9 @@ class DailyFiveProvider with ChangeNotifier, SafeChangeNotifier {
   String? get error => _error;
 
   bool get completedToday => _streak?.completedToday ?? false;
-  bool get sessionActive => _session != null && !(_session!.allAnswered);
-  bool get sessionFinished => _session != null && _session!.allAnswered;
+  bool get sessionActive => _session != null && !sessionFinished;
+  bool get sessionFinished =>
+      _session != null && (_session!.isComplete || _session!.allAnswered);
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -52,39 +53,31 @@ class DailyFiveProvider with ChangeNotifier, SafeChangeNotifier {
     try {
       _streak = await _service.fetchStreak(userId);
 
-      if (_streak == null || !_streak!.completedToday) {
-        final questions = await _service.fetchDailyQuestions(userId);
-        if (questions.isNotEmpty) {
-          _session = DailyFiveSession(questions: questions);
-        } else {
-          final fallback = await _service.fetchTodaysSession(userId);
-          _session = fallback;
-        }
-      } else {
-        // User already completed today's quiz — load full Q&A review
+      if (completedToday) {
+        // Already taken today: load the review of the answers.
         _session = await _service.fetchCompletedTodaysSession(userId);
+      } else {
+        _session = await _service.fetchTodaysSession(userId);
       }
     } catch (e) {
       debugPrint('[DailyFiveProvider] loadState error: $e');
-      if (_session == null && (_streak == null || !_streak!.completedToday)) {
-        try {
-          final fallbackSession = await _service.fetchTodaysSession(userId);
-          _session = fallbackSession;
-          _error = null;
-        } catch (_) {
-          _error = _friendlyLoadError(e);
-        }
-      } else {
-        _error = _friendlyLoadError(e);
-      }
+      // The streak could not be read, or this device's clock is off, but the
+      // server knows today's set has been taken.
+      _session = _isAlreadyCompleted(e)
+          ? await _service.fetchCompletedTodaysSession(userId)
+          : null;
+      if (_session == null) _error = _friendlyLoadError(e);
     } finally {
       _setLoading(false);
     }
   }
 
+  static bool _isAlreadyCompleted(Object error) =>
+      error.toString().toLowerCase().contains('already completed');
+
   String _friendlyLoadError(Object error) {
     final value = error.toString().toLowerCase();
-    if (value.contains('already completed')) {
+    if (_isAlreadyCompleted(error)) {
       return 'Today\'s Daily Five is already complete. Refresh to see your result.';
     }
     if (value.contains('not authenticated') || value.contains('jwt')) {
@@ -93,6 +86,7 @@ class DailyFiveProvider with ChangeNotifier, SafeChangeNotifier {
     if (value.contains('offline') ||
         value.contains('network') ||
         value.contains('socket') ||
+        value.contains('failed to fetch') ||
         value.contains('clientexception')) {
       return 'Daily Five could not connect. Reconnect and tap retry.';
     }
@@ -143,13 +137,8 @@ class DailyFiveProvider with ChangeNotifier, SafeChangeNotifier {
     }
   }
 
-  /// Calls the RPC to grade + update streak, then refreshes local streak
-  /// state. Grading now happens server-side (see DailyFiveService.
-  /// submitSession) — this just packages the selected answers by
-  /// question id; it no longer computes or reports a score itself.
-  /// NOTE: The readiness score is automatically recomputed by a Supabase
-  /// database trigger that fires on daily_five_streaks UPDATE.
-  /// Do NOT call the Edge Function or RPC from here — the trigger handles it.
+  /// Sends the answers for grading and shows the updated streak. The server
+  /// also recomputes the readiness score.
   Future<void> finalizeSession({required String userId}) async {
     if (_session == null) return;
     _isSubmitting = true;
@@ -167,14 +156,9 @@ class DailyFiveProvider with ChangeNotifier, SafeChangeNotifier {
         answersByQuestionId: answers,
       );
       _streak = updatedStreak;
-      // The readiness score is updated automatically by:
-      //   trigger: trig_daily_five_streaks_readiness on daily_five_streaks
-      // No action needed here.
 
-      // Now that the attempt is submitted, it's safe to reveal correct
-      // answers for the "why was I wrong" explanation (ai_mentor_service
-      // .explainWrongAnswer needs question.correctOption). Best-effort —
-      // if offline (queued for later sync) there's nothing to reveal yet.
+      // The attempt is submitted, so the correct answers can be shown. Offline
+      // there is nothing to show until the queued answers have been graded.
       try {
         final results = await _service.fetchTodaysResults(userId);
         final revealed = _session!.questions

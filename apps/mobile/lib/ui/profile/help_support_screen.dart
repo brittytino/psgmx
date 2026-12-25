@@ -1,24 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/supabase_config.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
+import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 
-/// Comprehensive Help & Support Screen
-/// Provides users with app guidance, FAQs, and support options
+/// Answers to common questions, and ways to reach the placement team.
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final settings = context.watch<OrgSettingsProvider>().settings;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Help & Support',
+          'Help & support',
           style: GoogleFonts.sora(fontWeight: FontWeight.w600),
         ),
         centerTitle: false,
@@ -26,552 +32,194 @@ class HelpSupportScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
-          // Header
-          _buildHeader(context, isDark),
+          _buildContactOptions(context, settings),
           const SizedBox(height: AppSpacing.xl),
-
-          // Quick Actions
-          _buildQuickActions(context, isDark),
-          const SizedBox(height: AppSpacing.xl),
-
-          // FAQs Section
-          _buildSectionTitle(context, 'Frequently Asked Questions'),
+          const _SectionTitle('Frequently asked questions'),
           const SizedBox(height: AppSpacing.md),
-          _buildFAQs(context, isDark),
+          for (final (question, answer) in _faqs(settings))
+            _FaqItem(question: question, answer: answer),
           const SizedBox(height: AppSpacing.xl),
-
-          // App Features Guide
-          _buildSectionTitle(context, 'App Features'),
+          const _SectionTitle('What is in the app'),
           const SizedBox(height: AppSpacing.md),
-          _buildFeatureGuide(context, isDark),
+          for (final (icon, title, description) in _guide(settings))
+            _GuideItem(icon: icon, title: title, description: description),
           const SizedBox(height: AppSpacing.xl),
-
-          // Role-Based Access
-          _buildSectionTitle(context, 'Role-Based Access'),
+          const _SectionTitle('Who can do what'),
           const SizedBox(height: AppSpacing.md),
-          _buildRoleAccess(context, isDark),
+          for (final (role, access) in _roles(settings))
+            _RoleItem(role: role, access: access),
           const SizedBox(height: AppSpacing.xl),
-
-          // Contact & Support
-          _buildSectionTitle(context, 'Contact Support'),
-          const SizedBox(height: AppSpacing.md),
-          _buildContactSection(context, isDark),
-          const SizedBox(height: AppSpacing.xl),
-
-          // App Info
-          _buildAppInfo(context, isDark),
+          _buildAppInfo(context, settings),
           const SizedBox(height: AppSpacing.xxl),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isDark) {
-    return PremiumCard(
-      backgroundColor: Theme.of(context).primaryColor,
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.support_agent_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'We\'re here to help!',
-                  style: GoogleFonts.sora(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Find answers, get guidance, or reach out to our support team.',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickActions(BuildContext context, bool isDark) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildQuickActionCard(
-            context,
-            icon: Icons.email_outlined,
-            label: 'Email Us',
-            color: Colors.blue,
-            onTap: () => _launchEmail(context),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildQuickActionCard(
-            context,
-            icon: Icons.bug_report_outlined,
-            label: 'Report Bug',
-            color: Colors.orange,
-            onTap: () => _showReportBugDialog(context),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildQuickActionCard(
-            context,
-            icon: Icons.lightbulb_outline,
-            label: 'Suggest',
-            color: Colors.green,
-            onTap: () => _showSuggestionDialog(context),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickActionCard(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return PremiumCard(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 16),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Text(
-      title,
-      style: GoogleFonts.sora(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-
-  Widget _buildFAQs(BuildContext context, bool isDark) {
-    final faqs = [
-      {
-        'q': 'How do I update my LeetCode username?',
-        'a':
-            'Go to You → Profile and edit your LeetCode username. Your stats sync automatically on a schedule and feed into your Coding readiness dimension.',
-      },
-      {
-        'q': 'How is my readiness score calculated?',
-        'a':
-            'Your score is computed server-side from six evidence-backed dimensions (like Coding, Core CS, and Communication) — never self-reported. Evidence ages over time, so staying consistent matters more than a single big push. See Progress for a breakdown per dimension.',
-      },
-      {
-        'q': 'Why didn\'t my Daily Five streak update?',
-        'a':
-            'Streaks and XP are updated by the server once your submission is graded, not by opening the app. If you completed a session and it still doesn\'t show, pull to refresh on Today or Train, or reach out via Report Bug below.',
-      },
-      {
-        'q': 'How do I receive notifications?',
-        'a':
-            'Ensure notifications are enabled in your phone settings for the PSGMX app. You can customize which ones you receive from You → Settings → Notifications.',
-      },
-      {
-        'q': 'What\'s the difference between Student and Placement Rep access?',
-        'a':
-            'Every account is a Student account with full access to Today, Train, Progress, Community, and your profile. A Placement Rep additionally gets the Command Center — a batch-wide readiness pulse dashboard — but never sees another student\'s individual score.',
-      },
-      {
-        'q': 'How accurate is my Campus attendance?',
-        'a':
-            'Campus (Bunker) pulls your attendance and timetable directly from the college eCampus portal using your own eCampus credentials — it mirrors the official record, refreshed each time you open or pull to refresh the tab.',
-      },
-      {
-        'q': 'Why is my LeetCode data not showing?',
-        'a':
-            'Make sure your LeetCode username is correct in your profile and that your LeetCode profile is public, then wait for the next scheduled sync.',
-      },
-    ];
-
-    return Column(
-      children: faqs
-          .map((faq) => _buildFAQItem(context, faq['q']!, faq['a']!, isDark))
-          .toList(),
-    );
-  }
-
-  Widget _buildFAQItem(
-      BuildContext context, String question, String answer, bool isDark) {
-    return PremiumCard(
-      padding: EdgeInsets.zero,
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        shape: const RoundedRectangleBorder(side: BorderSide.none),
-        collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            Icons.help_outline,
-            color: Theme.of(context).primaryColor,
-            size: 16,
-          ),
-        ),
-        title: Text(
-          question,
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        children: [
-          Text(
-            answer,
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              color: AppTheme.mutedText,
-              height: 1.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeatureGuide(BuildContext context, bool isDark) {
-    final features = [
-      {
-        'icon': Icons.dashboard_rounded,
-        'title': 'Today',
-        'desc':
-            'One coherent morning brief — your best-next action, urgent items, and the Daily Five habit. Not a feed of widgets.',
-      },
-      {
-        'icon': Icons.fitness_center_rounded,
-        'title': 'Train',
-        'desc':
-            'Daily Five practice questions, timed Adaptive Sprints that escalate by mastery, and AI-evaluated Communication Practice recordings — all feeding your readiness score.',
-      },
-      {
-        'icon': Icons.analytics_rounded,
-        'title': 'Progress',
-        'desc':
-            'Your readiness score broken down by dimension, computed server-side from real evidence — never self-reported.',
-      },
-      {
-        'icon': Icons.groups_rounded,
-        'title': 'Community',
-        'desc':
-            'Department announcements, Knowledge Brain articles, alumni Interview Patterns, the Community Board (projects, events, mentorship posts), your batch Squad, your MX lineage senior, and Ask AI Senior.',
-      },
-      {
-        'icon': Icons.school_rounded,
-        'title': 'Campus (Bunker)',
-        'desc':
-            'Your personal eCampus attendance and weekly timetable, synced directly from the college portal.',
-      },
-      {
-        'icon': Icons.notifications_rounded,
-        'title': 'Notifications',
-        'desc':
-            'Receive push notifications for department announcements, reminders, and readiness nudges.',
-      },
-    ];
-
-    return Column(
-      children: features
-          .map((f) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: PremiumCard(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .primaryColor
-                              .withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(f['icon'] as IconData,
-                            color: Theme.of(context).primaryColor),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              f['title'] as String,
-                              style: GoogleFonts.sora(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              f['desc'] as String,
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                color: AppTheme.mutedText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ))
-          .toList(),
-    );
-  }
-
-  Widget _buildRoleAccess(BuildContext context, bool isDark) {
-    final roles = [
-      {
-        'role': 'Student',
-        'color': Colors.green,
-        'access': [
-          'Full companion access — Today, Train, Progress, Community, You',
-          'Personal readiness score and evidence history',
-          'Personal Campus (eCampus) attendance and timetable',
-          'Receive department announcements and notifications',
-        ],
-      },
-      {
-        'role': 'Placement Rep',
-        'color': Colors.purple,
-        'access': [
-          'Everything a Student has',
-          'Command Center — batch-wide readiness pulse dashboard',
-          'Never sees another student\'s individual score without consent',
-        ],
-      },
-    ];
-
-    return Column(
-      children: roles
-          .map((r) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: PremiumCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color:
-                                  (r['color'] as Color).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                  color: (r['color'] as Color)
-                                      .withValues(alpha: 0.3)),
-                            ),
-                            child: Text(
-                              r['role'] as String,
-                              style: GoogleFonts.sora(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: r['color'] as Color,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ...((r['access'] as List<String>).map((access) => Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.check_circle,
-                                    color: r['color'] as Color, size: 12),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    access,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      color: AppTheme.mutedText,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ))),
-                    ],
-                  ),
-                ),
-              ))
-          .toList(),
-    );
-  }
-
-  Widget _buildContactSection(BuildContext context, bool isDark) {
+  Widget _buildContactOptions(BuildContext context, OrgSettings settings) {
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _ContactCard(
-                icon: Icons.email_rounded,
-                color: Colors.blue,
-                title: 'Email',
-                subtitle: 'Official Support',
-                onTap: () => _launchEmail(context),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _ContactCard(
-                icon: Icons.chat_bubble_rounded,
-                color: Colors.green,
-                title: 'WhatsApp',
-                subtitle: 'Class Group',
-                onTap: () => _showWhatsAppInfo(context),
-              ),
-            ),
-          ],
+        _ContactOption(
+          icon: Icons.bug_report_outlined,
+          color: Colors.orange,
+          title: 'Report a problem',
+          subtitle: 'Something is broken or shows the wrong information',
+          onTap: () => _openRequest(
+            context,
+            title: 'Report a problem',
+            hint: 'What were you doing, and what happened instead?',
+            caseType: 'technical',
+            caseTitle: 'Problem reported from the app',
+          ),
         ),
         const SizedBox(height: 12),
-        _ContactCard(
+        _ContactOption(
           icon: Icons.support_agent_rounded,
           color: Colors.purple,
-          title: 'Contact Placement Rep',
-          subtitle: 'For urgent issues & corrections',
-          isFullWidth: true,
-          onTap: () => _showPlacementRepSheet(context),
+          title: 'Ask your department',
+          subtitle: 'Questions, corrections and suggestions',
+          onTap: () => _openRequest(
+            context,
+            title: 'Ask your department',
+            hint: 'What do you need?',
+            caseType: 'student_request',
+            caseTitle: 'Request from the app',
+          ),
         ),
+        if (settings.supportEmail.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _ContactOption(
+            icon: Icons.email_outlined,
+            color: Colors.blue,
+            title: 'Send an email',
+            subtitle: settings.supportEmail,
+            onTap: () => _launchEmail(context, settings),
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildAppInfo(BuildContext context, bool isDark) {
+  List<(String, String)> _faqs(OrgSettings settings) => [
+        if (settings.isEnabled(OrgFeature.leetcode)) ...[
+          (
+            'How do I update my LeetCode username?',
+            'Open You, then Connected services, and edit your LeetCode username. Your stats sync on a schedule and count towards the Coding dimension of your readiness score.',
+          ),
+          (
+            'Why is my LeetCode data not showing?',
+            'Check that the username is right and that your LeetCode profile is public, then wait for the next scheduled sync.',
+          ),
+        ],
+        (
+          'How is my readiness score calculated?',
+          'The server works it out from your activity in dimensions such as Coding, Core CS and Communication. It is never self-reported. Older evidence counts for less, so regular practice keeps the score up.',
+        ),
+        if (settings.isEnabled(OrgFeature.dailyFive))
+          (
+            'Why did my Daily Five streak not update?',
+            'The server updates streaks and XP once it has graded your answers, not when you open the app. If you finished a set and it still does not show, pull to refresh.',
+          ),
+        (
+          'How do I receive notifications?',
+          'Allow notifications for ${settings.appName} in your phone settings. Choose which ones you receive in You, then Settings.',
+        ),
+        if (settings.isEnabled(OrgFeature.ecampus))
+          (
+            'How accurate is my campus attendance?',
+            'It is read from your college portal with the credentials you entered, and refreshed when it syncs. If something looks wrong, check the portal: that is the official record.',
+          ),
+      ];
+
+  List<(IconData, String, String)> _guide(OrgSettings settings) => [
+        (
+          Icons.dashboard_rounded,
+          'Today',
+          'Your best next action and anything urgent.',
+        ),
+        (
+          Icons.fitness_center_rounded,
+          'Train',
+          'Practice that feeds your readiness score.',
+        ),
+        (
+          Icons.analytics_rounded,
+          'Progress',
+          'Your readiness score, broken down by dimension.',
+        ),
+        if (settings.isEnabled(OrgFeature.community))
+          (
+            Icons.groups_rounded,
+            'Community',
+            'Updates and posts from your batch, seniors and alumni.',
+          ),
+        if (settings.isEnabled(OrgFeature.ecampus))
+          (
+            Icons.school_rounded,
+            'Campus',
+            'Your attendance and weekly timetable from the college portal.',
+          ),
+      ];
+
+  List<(String, List<String>)> _roles(OrgSettings settings) => [
+        (
+          settings.labels.student,
+          const [
+            'Practice, track progress and take part in the community',
+            'See their own readiness score and history',
+          ],
+        ),
+        (
+          settings.labels.admin,
+          const [
+            'Everything a student has',
+            'The admin tools they have been given access to, for their batch',
+          ],
+        ),
+        (
+          settings.labels.superadmin,
+          const [
+            'Everything a coordinator has, for every batch',
+            'Members, roles, features and all platform settings',
+          ],
+        ),
+      ];
+
+  Widget _buildAppInfo(BuildContext context, OrgSettings settings) {
+    final muted = GoogleFonts.inter(fontSize: 11, color: AppTheme.mutedText);
     return PremiumCard(
-      color: isDark ? Colors.grey[900] : Colors.grey[50],
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Theme.of(context).primaryColor,
-                      Theme.of(context).primaryColor.withValues(alpha: 0.7),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.school, color: Colors.white, size: 16),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'PSGMX',
-                    style: GoogleFonts.sora(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    'Placement Excellence',
-                    style: GoogleFonts.inter(
-                      fontSize: 9,
-                      color: AppTheme.mutedText,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          Text(
+            settings.appName,
+            style: GoogleFonts.sora(fontSize: 14, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 16),
+          if (settings.institutionLine.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(settings.institutionLine,
+                textAlign: TextAlign.center, style: muted),
+          ],
+          const SizedBox(height: 8),
           FutureBuilder<PackageInfo>(
             future: PackageInfo.fromPlatform(),
             builder: (context, snapshot) => Text(
               snapshot.hasData
                   ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
                   : 'Checking installed version…',
-              style: GoogleFonts.inter(
-                fontSize: 9,
-                color: AppTheme.mutedText,
-              ),
+              style: muted,
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Made with ❤️ for PSG students',
-            style: GoogleFonts.inter(
-              fontSize: 9,
-              color: AppTheme.mutedText,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
             children: [
               TextButton(
-                onPressed: () => _showPrivacyPolicy(context),
-                child: Text(
-                  'Privacy Policy',
-                  style: GoogleFonts.inter(fontSize: 9),
-                ),
+                onPressed: () => _openWebPage(context, 'privacy'),
+                child: const Text('Privacy policy'),
               ),
-              Text('•', style: TextStyle(color: AppTheme.mutedText)),
               TextButton(
-                onPressed: () => _showTermsOfService(context),
-                child: Text(
-                  'Terms of Service',
-                  style: GoogleFonts.inter(fontSize: 9),
-                ),
+                onPressed: () => _openWebPage(context, 'terms'),
+                child: const Text('Terms of use'),
               ),
             ],
           ),
@@ -580,490 +228,314 @@ class HelpSupportScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _launchGitHubIssue(BuildContext context,
-      {bool isBug = true}) async {
-    final String title = isBug ? 'Bug Report' : 'Feature Request';
-    final String label = isBug ? 'bug' : 'enhancement';
-    final Uri url = Uri.parse(
-      'https://github.com/brittytino/psgmx-flutter/issues/new?labels=$label&title=$title',
+  void _openRequest(
+    BuildContext context, {
+    required String title,
+    required String hint,
+    required String caseType,
+    required String caseTitle,
+  }) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => _SupportRequestDialog(
+        title: title,
+        hint: hint,
+        caseType: caseType,
+        caseTitle: caseTitle,
+      ),
     );
+  }
 
-    try {
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
-      } else {
-        // Fallback to profile if specific issue page fails
-        final Uri profileUrl = Uri.parse('https://github.com/brittytino');
-        if (await canLaunchUrl(profileUrl)) {
-          await launchUrl(profileUrl, mode: LaunchMode.externalApplication);
-        } else {
-          throw 'Could not launch GitHub';
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open GitHub: $e')),
-        );
-      }
+  Future<void> _openWebPage(BuildContext context, String page) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri.parse('${SupabaseConfig.webAppUrl}/$page');
+    if (!await _open(uri)) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Could not open the page. Visit $uri')));
     }
   }
 
-  Future<void> _launchEmail(BuildContext context) async {
-    final Uri emailUri = Uri(
+  Future<void> _launchEmail(BuildContext context, OrgSettings settings) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri(
       scheme: 'mailto',
-      path: 'brittytino08@gmail.com',
-      queryParameters: {
-        'subject': 'PSGMX App Support',
-        'body':
-            'Hello,\n\nI need help with:\n\n[Describe your issue here]\n\nThank you.',
-      },
+      path: settings.supportEmail,
+      // Uri.queryParameters would encode spaces as "+", which mail apps show.
+      query: 'subject=${Uri.encodeComponent('${settings.appName} support')}',
     );
-
-    try {
-      if (!await launchUrl(emailUri)) {
-        throw 'Could not launch email app';
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'Could not open email app. Please email brittytino08@gmail.com directly.')),
-        );
-      }
+    if (!await _open(uri)) {
+      messenger.showSnackBar(SnackBar(
+          content: Text(
+              'No email app found. Write to ${settings.supportEmail} instead.')));
     }
   }
 
-  void _showReportBugDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.bug_report, color: Colors.orange),
-            const SizedBox(width: 10),
-            Text('Report a Bug',
-                style: GoogleFonts.sora(fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Found something not working? Help us improve!',
-              style: GoogleFonts.inter(fontSize: 11),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Please include:',
-              style:
-                  GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '• What you were trying to do\n'
-              '• What happened instead\n'
-              '• Steps to reproduce the issue\n'
-              '• Screenshots if possible',
-              style: GoogleFonts.inter(fontSize: 11, height: 1.6),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _launchGitHubIssue(context, isBug: true);
-            },
-            child: const Text('Open GitHub Issue'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showSuggestionDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.lightbulb, color: Colors.green),
-            const SizedBox(width: 10),
-            Text('Suggest a Feature',
-                style: GoogleFonts.sora(fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Have an idea to make PSGMX better?',
-              style: GoogleFonts.inter(fontSize: 11),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'We\'d love to hear your suggestions! Open a feature request on our GitHub repo.',
-              style: GoogleFonts.inter(fontSize: 11, height: 1.5),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _launchGitHubIssue(context, isBug: false);
-            },
-            child: const Text('Share Idea'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showWhatsAppInfo(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.chat, color: Colors.green),
-            const SizedBox(width: 10),
-            Text('WhatsApp Group',
-                style: GoogleFonts.sora(fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Text(
-          'Join the official PSGMX Placement class WhatsApp group for:\n\n'
-          '• Quick announcements\n'
-          '• Peer support\n'
-          '• Instant updates\n\n'
-          'Ask your Team Leader for the group invite link.',
-          style: GoogleFonts.inter(fontSize: 11, height: 1.5),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showPrivacyPolicy(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Privacy Policy',
-            style: GoogleFonts.sora(fontWeight: FontWeight.bold)),
-        content: SingleChildScrollView(
-          child: Text(
-            'PSGMX Privacy Policy\n\n'
-            'Last updated: February 2026\n\n'
-            '1. Data Collection\n'
-            'We collect only essential information needed for the app\'s functionality:\n'
-            '• Email address (PSG college email)\n'
-            '• Name and registration number\n'
-            '• LeetCode username (optional)\n'
-            '• Date of birth (optional, for birthday wishes)\n'
-            '• eCampus attendance, synced only if you connect Campus\n\n'
-            '2. Data Usage\n'
-            'Your data is used solely for:\n'
-            '• Authentication and authorization\n'
-            '• Computing your personal readiness score\n'
-            '• Sending relevant notifications\n\n'
-            '3. Data Security\n'
-            'All data is securely stored using Supabase with:\n'
-            '• Encrypted connections\n'
-            '• Row-level security policies\n'
-            '• Role-based access control\n\n'
-            '4. Data Sharing\n'
-            'We do not sell or share your data with third parties.\n'
-            'LeetCode statistics are fetched from public APIs.\n\n'
-            '5. Contact\n'
-            'For privacy concerns, contact: brittytino08@gmail.com',
-            style: GoogleFonts.inter(fontSize: 9, height: 1.6),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showTermsOfService(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Terms of Service',
-            style: GoogleFonts.sora(fontWeight: FontWeight.bold)),
-        content: SingleChildScrollView(
-          child: Text(
-            'PSGMX Terms of Service\n\n'
-            'Last updated: February 2026\n\n'
-            '1. Acceptance\n'
-            'By using PSGMX, you agree to these terms.\n\n'
-            '2. Eligibility\n'
-            'This app is exclusively for PSG College of Technology students enrolled in placement preparation programs.\n\n'
-            '3. User Responsibilities\n'
-            '• Provide accurate information\n'
-            '• Maintain account security\n'
-            '• Use the app for its intended purpose\n'
-            '• Respect other users\n\n'
-            '4. Prohibited Activities\n'
-            '• Sharing login credentials\n'
-            '• Manipulating attendance data\n'
-            '• Falsifying LeetCode statistics\n'
-            '• Disrupting app services\n\n'
-            '5. Attendance Policy\n'
-            'Campus attendance mirrors the official eCampus record.\n'
-            'Any disputes should be raised with your department faculty.\n\n'
-            '6. Modifications\n'
-            'We may update these terms. Continued use implies acceptance.\n\n'
-            '7. Contact\n'
-            'Questions? Email: brittytino08@gmail.com',
-            style: GoogleFonts.inter(fontSize: 9, height: 1.6),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showPlacementRepSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
-        builder: (_, controller) => Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: ListView(
-            controller: controller,
-            padding: const EdgeInsets.all(24),
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 24),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.purple.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.support_agent_rounded,
-                      size: 16, color: Colors.purple),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Placement Representative',
-                textAlign: TextAlign.center,
-                style:
-                    GoogleFonts.sora(fontSize: 12, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Contact for urgent matters only',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(color: Colors.grey),
-              ),
-              const SizedBox(height: 24),
-              const _RepActionItem(
-                icon: Icons.person_search_rounded,
-                text: 'Find Rep in Class',
-                description: 'Approach them directly during college hours',
-              ),
-              const SizedBox(height: 16),
-              const _RepActionItem(
-                icon: Icons.chat_outlined,
-                text: 'Message in Group',
-                description:
-                    'Tag them in the official WhatsApp group for queries',
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.all(16),
-                    backgroundColor: Colors.purple,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text('Close'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  static Future<bool> _open(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
   }
 }
 
-class _ContactCard extends StatelessWidget {
+/// Sends a private request to the department as a support case.
+class _SupportRequestDialog extends StatefulWidget {
+  final String title;
+  final String hint;
+  final String caseType;
+  final String caseTitle;
+
+  const _SupportRequestDialog({
+    required this.title,
+    required this.hint,
+    required this.caseType,
+    required this.caseTitle,
+  });
+
+  @override
+  State<_SupportRequestDialog> createState() => _SupportRequestDialogState();
+}
+
+class _SupportRequestDialogState extends State<_SupportRequestDialog> {
+  final _controller = TextEditingController();
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final message = _controller.text.trim();
+    final userId = context.read<UserProvider>().currentUser?.uid;
+    if (message.isEmpty || userId == null) {
+      setState(() => _error = 'Write a short description first.');
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await Supabase.instance.client.from('support_cases').insert({
+        'student_id': userId,
+        'created_by': userId,
+        'case_type': widget.caseType,
+        'title': widget.caseTitle,
+        'context': message,
+      });
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Sent to your department.')));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = 'Could not send it. Check your connection and try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title,
+            style: GoogleFonts.sora(fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 2000,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            hintMaxLines: 3,
+            errorText: _error,
+            errorMaxLines: 2,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _sending ? null : () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _sending ? null : _send,
+            child: Text(_sending ? 'Sending…' : 'Send'),
+          ),
+        ],
+      );
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  const _SectionTitle(this.title);
+
+  @override
+  Widget build(BuildContext context) => Text(
+        title,
+        style: GoogleFonts.sora(fontSize: 14, fontWeight: FontWeight.bold),
+      );
+}
+
+class _ContactOption extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool isFullWidth;
 
-  const _ContactCard({
+  const _ContactOption({
     required this.icon,
     required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.isFullWidth = false,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return PremiumCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(16),
-      child: isFullWidth
-          ? Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 16),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.sora(
-                            fontWeight: FontWeight.w600, fontSize: 11),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: GoogleFonts.inter(
-                            fontSize: 9, color: AppTheme.mutedText),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_ios,
-                    size: 12, color: Colors.grey),
-              ],
-            )
-          : Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: color, size: 16),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  style: GoogleFonts.sora(
-                      fontWeight: FontWeight.w600, fontSize: 11),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style:
-                      GoogleFonts.inter(fontSize: 9, color: AppTheme.mutedText),
-                ),
-              ],
+  Widget build(BuildContext context) => PremiumCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 18),
             ),
-    );
-  }
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: GoogleFonts.sora(
+                          fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(subtitle,
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: AppTheme.mutedText)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
+          ],
+        ),
+      );
 }
 
-class _RepActionItem extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final String description;
+class _FaqItem extends StatelessWidget {
+  final String question;
+  final String answer;
+  const _FaqItem({required this.question, required this.answer});
 
-  const _RepActionItem({
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: PremiumCard(
+          padding: EdgeInsets.zero,
+          child: ExpansionTile(
+            tilePadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            shape: const RoundedRectangleBorder(side: BorderSide.none),
+            collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
+            title: Text(question,
+                style: GoogleFonts.inter(
+                    fontSize: 13, fontWeight: FontWeight.w600)),
+            children: [
+              Text(answer,
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: AppTheme.mutedText, height: 1.5)),
+            ],
+          ),
+        ),
+      );
+}
+
+class _GuideItem extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  const _GuideItem({
     required this.icon,
-    required this.text,
+    required this.title,
     required this.description,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return PremiumCard(
-      child: Row(
-        children: [
-          Icon(icon, color: Colors.purple, size: 16),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  text,
-                  style: GoogleFonts.sora(
-                      fontWeight: FontWeight.w600, fontSize: 11),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: PremiumCard(
+          child: Row(
+            children: [
+              Icon(icon, color: Theme.of(context).primaryColor),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: GoogleFonts.sora(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(description,
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: AppTheme.mutedText)),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  description,
-                  style:
-                      GoogleFonts.inter(fontSize: 9, color: AppTheme.mutedText),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
+}
+
+class _RoleItem extends StatelessWidget {
+  final String role;
+  final List<String> access;
+  const _RoleItem({required this.role, required this.access});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: PremiumCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(role,
+                  style: GoogleFonts.sora(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              for (final item in access)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.check_circle,
+                          color: Theme.of(context).primaryColor, size: 14),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(item,
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: AppTheme.mutedText)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }

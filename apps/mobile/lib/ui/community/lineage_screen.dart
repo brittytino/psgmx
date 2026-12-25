@@ -180,7 +180,7 @@ class _LineageScreenState extends State<LineageScreen> {
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Question sent to your MX senior.')));
+            const SnackBar(content: Text('Question sent to your senior.')));
       }
     } catch (_) {
       if (mounted) {
@@ -210,7 +210,7 @@ class _LineageScreenState extends State<LineageScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
-        title: Text('Your MX lineage',
+        title: Text('Your lineage',
             style: GoogleFonts.sora(fontSize: 18, fontWeight: FontWeight.w900)),
         backgroundColor: Colors.white,
       ),
@@ -220,7 +220,7 @@ class _LineageScreenState extends State<LineageScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
-            Text('One suffix, years of experience.',
+            Text('Your senior has been where you are now.',
                 style:
                     GoogleFonts.inter(fontSize: 12, color: AppTheme.mutedText)),
             if (_loading) ...[
@@ -235,9 +235,9 @@ class _LineageScreenState extends State<LineageScreen> {
             if (!_loading && _senior == null)
               const EmptyState(
                 icon: LucideIcons.usersRound,
-                title: 'Your lineage is being connected',
+                title: 'No senior assigned yet',
                 message:
-                    'The suffix-based link appears here once your roster identity is confirmed.',
+                    'Your senior appears here once the link has been made.',
               )
             else if (_senior != null) ...[
               Container(
@@ -456,8 +456,7 @@ class _LineageNotice extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(children: [
-          const Icon(LucideIcons.wifiOff,
-              size: 18, color: AppTheme.accentCoral),
+          Icon(LucideIcons.wifiOff, size: 18, color: AppTheme.accentCoral),
           const SizedBox(width: 10),
           Expanded(
               child: Text(message, style: GoogleFonts.inter(fontSize: 11))),

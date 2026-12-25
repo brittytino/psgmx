@@ -1,7 +1,8 @@
+import 'user_access.dart';
 import 'user_permission.dart';
 
-enum UserRole { student, teamLeader, coordinator, placementRep }
-
+/// Role flags stored on a profile. They describe the person; what they may do
+/// is decided by [UserAccess].
 class UserRoles {
   final bool isStudent;
   final bool isTeamLeader;
@@ -46,10 +47,6 @@ class UserRoles {
       isPlacementRep: isPlacementRep ?? this.isPlacementRep,
     );
   }
-
-  bool hasAnyAdminRole() {
-    return isPlacementRep || isCoordinator || isTeamLeader;
-  }
 }
 
 class AppUser {
@@ -60,6 +57,8 @@ class AppUser {
   final String? avatarUrl;
   final String? gender;
   final String? teamId;
+
+  /// Section within the batch, if the institution uses sections.
   final String batch;
   final UserRoles roles;
   final DateTime createdAt;
@@ -69,13 +68,16 @@ class AppUser {
   /// UUID FK to the `batches` table row this student belongs to.
   final String? batchId;
 
-  /// UI-facing role label (e.g. "Placement Rep", "Coordinator", "Team Leader",
-  /// "Student"). Cosmetic only — actual access is controlled by [permissionFlags].
+  /// Code of that batch, as chosen by the administrators. Empty when unknown.
+  final String batchCode;
+
+  /// Kind of member: Student, Alumni, Faculty or HOD. The wording shown to
+  /// people comes from `OrgLabels`.
   final String roleLabel;
 
-  /// Set of capability flags fetched from `user_permissions`.
-  /// Use [hasPermission] for clean guard checks in the UI.
-  final Set<UserPermission> permissionFlags;
+  /// What this member may do, as decided by the database. Only filled in for
+  /// the signed-in member.
+  final UserAccess access;
 
   /// Whether the user's batch has graduated
   final bool isGraduatedBatch;
@@ -114,8 +116,9 @@ class AppUser {
     DateTime? createdAt,
     DateTime? updatedAt,
     this.batchId,
+    this.batchCode = '',
     this.roleLabel = 'Student',
-    Set<UserPermission>? permissionFlags,
+    this.access = UserAccess.none,
     this.leetcodeUsername,
     this.githubUrl,
     this.dob,
@@ -128,20 +131,15 @@ class AppUser {
     this.onboardingComplete = false,
     this.isGraduatedBatch = false,
     this.batchStatus,
-  })  : permissionFlags = permissionFlags ?? const {},
-        createdAt = createdAt ?? DateTime.now(),
+  })  : createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
   /// Returns true if this user holds the given permission flag.
-  bool hasPermission(UserPermission permission) =>
-      permissionFlags.contains(permission);
+  bool hasPermission(UserPermission permission) => access.can(permission);
 
   // Convenience getters
   bool get isStudent => roles.isStudent;
   bool get isTeamLeader => roles.isTeamLeader;
-  bool get isCoordinator => roles.isCoordinator;
-  bool get isPlacementRep => roles.isPlacementRep;
-  bool get hasAdminAccess => roles.hasAnyAdminRole();
   bool get isAlumni => roleLabel.toLowerCase() == 'alumni';
   bool get isActiveSenior => batchStatus == 'active_senior';
   bool get isActiveJunior =>
@@ -153,19 +151,6 @@ class AppUser {
         ? UserRoles.fromJson(Map<String, dynamic>.from(rolesData))
         : const UserRoles();
 
-    // Parse permission flags if they were joined into the response
-    final Set<UserPermission> permissions = {};
-    final rawPerms = data['permissions'];
-    if (rawPerms is List) {
-      for (final p in rawPerms) {
-        final key = p is Map ? p['permission_key'] as String? : p as String?;
-        if (key != null) {
-          final perm = UserPermissionExtension.fromDbKey(key);
-          if (perm != null) permissions.add(perm);
-        }
-      }
-    }
-
     return AppUser(
       uid: data['id']?.toString() ?? '',
       email: data['email']?.toString() ?? '',
@@ -174,11 +159,11 @@ class AppUser {
       avatarUrl: data['avatar_url'] as String?,
       gender: data['gender'] as String?,
       teamId: data['team_id'] as String?,
-      batch: data['batch'] as String? ?? 'G1',
+      batch: data['batch'] as String? ?? '',
       roles: roles,
       batchId: data['batch_id'] as String?,
+      batchCode: data['batches']?['batch_code'] as String? ?? '',
       roleLabel: data['role_label'] as String? ?? 'Student',
-      permissionFlags: permissions,
       isGraduatedBatch: data['batches']?['status'] == 'graduated',
       batchStatus: data['batches']?['status'] as String?,
       createdAt: data['created_at'] != null
@@ -242,8 +227,9 @@ class AppUser {
     String? gender,
     UserRoles? roles,
     String? batchId,
+    String? batchCode,
     String? roleLabel,
-    Set<UserPermission>? permissionFlags,
+    UserAccess? access,
     String? leetcodeUsername,
     String? githubUrl,
     DateTime? dob,
@@ -269,10 +255,11 @@ class AppUser {
       batch: batch,
       roles: roles ?? this.roles,
       batchId: batchId ?? this.batchId,
+      batchCode: batchCode ?? this.batchCode,
       roleLabel: roleLabel ?? this.roleLabel,
       isGraduatedBatch: isGraduatedBatch ?? this.isGraduatedBatch,
       batchStatus: batchStatus ?? this.batchStatus,
-      permissionFlags: permissionFlags ?? this.permissionFlags,
+      access: access ?? this.access,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
       leetcodeUsername: leetcodeUsername ?? this.leetcodeUsername,

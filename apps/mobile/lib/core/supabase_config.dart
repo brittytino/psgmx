@@ -1,58 +1,55 @@
-/// Supabase configuration loaded from compile-time environment variables
-/// (`flutter run/build --dart-define-from-file=.env.flutter`, or the
-/// equivalent generated in CI from GitHub Secrets — see
-/// .github/workflows/firebase-hosting-merge.yml and release.yml).
+/// Connection settings, supplied at build time:
 ///
-/// There is deliberately no hardcoded fallback here. A previous version of
-/// this file fell back to this project's real production Supabase URL and
-/// anon key when the env vars were absent, which meant `main.dart`'s
-/// "missing configuration" startup check could never actually trigger, and
-/// baked live production credentials into source control. If the env vars
-/// are missing, `isConfigured` is false and main.dart fails loudly with
-/// instructions instead of silently connecting to production.
+///     flutter run --dart-define-from-file=.env.flutter
+///
+/// There is deliberately no fallback. If a value is missing the app shows a
+/// setup screen that names it, instead of connecting to somebody else's server.
 class SupabaseConfig {
-  static const String _envSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String _envSupabaseAnonKey =
+  static const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String _supabaseAnonKey =
       String.fromEnvironment('SUPABASE_ANON_KEY');
-  static const String _envAppApiUrl = String.fromEnvironment('APP_API_URL');
-  static const String _envOpenRouterApiKey =
-      String.fromEnvironment('OPENROUTER_API_KEY');
+  static const String _webAppUrl = String.fromEnvironment('WEB_APP_URL');
 
-  static String get supabaseUrl => _envSupabaseUrl;
+  /// Former name of [_webAppUrl]. Still read so existing build pipelines work.
+  static const String _legacyWebAppUrl = String.fromEnvironment('APP_API_URL');
 
-  static String get supabaseAnonKey => _envSupabaseAnonKey;
+  static String get supabaseUrl => normalizeOrigin(_supabaseUrl);
 
-  static String get openRouterApiKey => _envOpenRouterApiKey;
+  static String get supabaseAnonKey => _supabaseAnonKey.trim();
 
-  /// All privileged integrations are brokered by the trusted web backend.
-  /// No shared eCampus or AI secret is ever compiled into the mobile app.
-  static String get appApiUrl => normalizeAppApiUrl(_envAppApiUrl);
+  /// Origin of the web app. Sign-in, AI and other privileged calls go through
+  /// its `/api` routes, so no server secret is ever compiled into this app.
+  static String get webAppUrl =>
+      normalizeOrigin(_webAppUrl.isNotEmpty ? _webAppUrl : _legacyWebAppUrl);
 
-  /// Normalises the public API origin used by mobile builds.
-  ///
-  /// `app.psgmx.tech` and the Firebase hosting domain serve the Flutter web
-  /// shell. Requests such as `/api/communication/evaluate` therefore return
-  /// `index.html`, which used to surface as an "Unexpected character" JSON
-  /// error. Privileged API routes live on the trusted Next.js origin.
-  static String normalizeAppApiUrl(String rawValue) {
-    final value = rawValue.trim();
-    if (value.isEmpty) return 'https://www.psgmx.tech';
-
-    final uri = Uri.tryParse(value);
-    final host = uri?.host.toLowerCase();
-    const frontendOnlyHosts = {
-      'app.psgmx.tech',
-      'psgmxians.web.app',
-      'psgmxians.firebaseapp.com',
-    };
-    if (host == 'psgmx.tech' || frontendOnlyHosts.contains(host)) {
-      return 'https://www.psgmx.tech';
-    }
-
-    return value.replaceAll(RegExp(r'/+$'), '');
+  /// Trims [value] and drops trailing slashes. Returns an empty string when it
+  /// is not an http(s) address, so a typo is reported like a missing value.
+  static String normalizeOrigin(String value) {
+    final trimmed = value.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse(trimmed);
+    final isWebAddress = uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+    return isWebAddress ? trimmed : '';
   }
 
-  /// Returns true if the minimum required config for app startup is present.
-  static bool get isConfigured =>
-      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+  /// Names of the build settings that are missing or not usable.
+  static List<String> get missingKeys => missingFrom(
+        supabaseUrl: supabaseUrl,
+        supabaseAnonKey: supabaseAnonKey,
+        webAppUrl: webAppUrl,
+      );
+
+  static List<String> missingFrom({
+    required String supabaseUrl,
+    required String supabaseAnonKey,
+    required String webAppUrl,
+  }) =>
+      [
+        if (supabaseUrl.isEmpty) 'SUPABASE_URL',
+        if (supabaseAnonKey.isEmpty) 'SUPABASE_ANON_KEY',
+        if (webAppUrl.isEmpty) 'WEB_APP_URL',
+      ];
+
+  static bool get isConfigured => missingKeys.isEmpty;
 }

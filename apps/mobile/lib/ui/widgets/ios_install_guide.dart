@@ -107,7 +107,7 @@ class _IOSInstallGuideState extends State<IOSInstallGuide> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Install PSGMX App',
+                        'Install this app',
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
@@ -173,13 +173,14 @@ class _InstallGuideBottomSheet extends StatelessWidget {
         icon: Icons.edit_outlined,
         title: 'Confirm the name',
         description:
-            'The app will be named "PSGMX". Tap "Add" in the top right',
+            'Keep the suggested name or type your own, then tap "Add" in the top right',
       ),
       const _InstallStep(
         number: 4,
         icon: Icons.check_circle_outline,
         title: 'Launch from Home Screen',
-        description: 'Find the PSGMX icon on your home screen and tap to open',
+        description:
+            'Find the icon on your home screen and tap it to open the app',
       ),
     ];
 
@@ -236,7 +237,7 @@ class _InstallGuideBottomSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Install PSGMX App',
+                      'Install this app',
                       style:
                           Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
@@ -266,7 +267,8 @@ class _InstallGuideBottomSheet extends StatelessWidget {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.info_outline, color: Color(0xFFB45309), size: 20),
+                    Icon(Icons.info_outline,
+                        color: Color(0xFFB45309), size: 20),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(

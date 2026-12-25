@@ -1,8 +1,19 @@
 # Changelog
 
-All notable changes to PSG MCA Placement Prep App will be documented in this file.
+Notable changes to the mobile app.
 
 ## Unreleased
+
+### Self-hosting
+
+- The app name, colour, labels, register number format and features come from the
+  settings that the Placement Representative edits in the web admin console.
+- The Supabase and web addresses are build settings with no built-in default. The
+  app names the missing ones instead of starting.
+- Admin tools follow the access granted in the database: the superadmin has all of
+  them, and coordinators have the ones they were given.
+- Attendance is corrected per session, so days with several sessions work.
+- Removed institution names, personal contacts and links to the original servers.
 
 ### Privacy & Reliability
 
@@ -22,7 +33,7 @@ All notable changes to PSG MCA Placement Prep App will be documented in this fil
 - **Adaptive Sprint System**: Question sprints now adapt difficulty in real time based on answer accuracy. Persistent revisit queues ensure weak topics resurface automatically.
 - **Push Notifications**: Device token registration and targeted push-notification dispatch for sprint reminders, placement alerts, and announcements.
 - **Squad & Community Expansion**: New squad leaderboard, peer-challenge flows, and community feed improvements.
-- **Historical Alumni Migration**: Seeding scripts and data migrations for alumni batches 19MX–24MX, unlocking the full lineage graph.
+- **Historical Alumni Migration**: Seeding scripts and data migrations for earlier alumni batches, unlocking the full lineage graph.
 - **Live Search Spotlight**: Real-time header search with instant autocomplete and URL query-parameter sync across the student portal and Knowledge Brain.
 - **Real-time Notifications**: Zero-static-data notification pipeline using Supabase Realtime; alumni and student portals both receive live DB-push events.
 

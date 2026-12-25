@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
 import '../providers/navigation_provider.dart';
+import '../providers/org_settings_provider.dart';
+import '../models/org_settings.dart';
 import '../ui/auth/auth_screen.dart';
 import '../ui/auth/onboarding_story_screen.dart';
 import '../ui/auth/batch_confirmation_screen.dart';
@@ -38,11 +40,35 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// App Router: Navigation configuration with authentication guards
 class AppRouter {
-  static GoRouter createRouter(UserProvider userProvider) {
+  /// Features behind each route. A route stays available while at least one of
+  /// its features is switched on; routes not listed are always available.
+  static const _routeFeatures = <String, List<OrgFeature>>{
+    '/daily-five': [OrgFeature.dailyFive],
+    '/train/daily-five': [OrgFeature.dailyFive],
+    '/train/communication': [OrgFeature.communication],
+    '/train/deep-work': [OrgFeature.codebox, OrgFeature.mockExams],
+    '/community/knowledge-brain': [OrgFeature.knowledgeBrain],
+    '/community/lineage': [OrgFeature.lineage],
+    '/mentoring-inbox': [OrgFeature.lineage],
+    '/community/squads': [OrgFeature.squads],
+    '/community/board': [OrgFeature.community],
+    '/interview-patterns': [OrgFeature.interviewPatterns],
+    '/ai-mentor': [OrgFeature.aiSenior],
+    '/campus': [OrgFeature.ecampus],
+  };
+
+  /// Whether the page at [path] belongs to a feature that is switched on.
+  static bool isRouteEnabled(String path, OrgSettings settings) =>
+      _routeFeatures[path]?.any(settings.isEnabled) ?? true;
+
+  static GoRouter createRouter(
+    UserProvider userProvider,
+    OrgSettingsProvider orgSettings,
+  ) {
     return GoRouter(
       navigatorKey: _rootNavigatorKey,
       initialLocation: '/splash',
-      refreshListenable: userProvider,
+      refreshListenable: Listenable.merge([userProvider, orgSettings]),
       routes: [
         GoRoute(
           path: '/splash',
@@ -196,7 +222,7 @@ class AppRouter {
         ),
       ],
       redirect: (context, state) {
-        final currentPath = state.uri.toString();
+        final currentPath = state.uri.path;
 
         if (!userProvider.initComplete) {
           return null; // Native splash handles this
@@ -210,12 +236,12 @@ class AppRouter {
             currentPath == '/outcome';
 
         if (isAuthenticated) {
-          // PR is a student with an additional workspace. Keep the companion
-          // available to them, while protecting the PR console from students
-          // who do not hold that capability.
-          if (currentPath == '/admin' && !userProvider.isPlacementRep) {
+          // Administrators are members with an additional workspace: they keep
+          // the companion, and everyone else is kept out of the console.
+          if (currentPath == '/admin' && !userProvider.access.isAdmin) {
             return '/';
           }
+          if (!isRouteEnabled(currentPath, orgSettings.settings)) return '/';
           if (userProvider.needsGraduationScreen &&
               currentPath != '/graduation') {
             return '/graduation';

@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Resolves the current Supabase authentication identity to the one logical
-/// PSGMX profile shared by personal and college email logins.
+/// profile shared by personal and college email logins.
 class LogicalIdentity {
   static String? _authId;
   static String? _profileId;

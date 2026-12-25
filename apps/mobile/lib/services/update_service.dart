@@ -11,7 +11,7 @@ import '../models/app_config.dart';
 import '../models/release_note.dart';
 import '../core/utils/version_comparator.dart';
 
-/// Update Service for PSGMX App
+/// Checks for app updates and release notes.
 ///
 /// Responsibilities:
 /// - Fetch [AppConfig] from `app_config` Supabase table
@@ -56,7 +56,8 @@ class UpdateService extends ChangeNotifier {
   String? get currentVersion => _currentVersion;
   UpdateStatus? get updateStatus => _updateStatus;
   bool get isInitialized => _isInitialized;
-  List<ReleaseNote> get pendingReleaseNotes => List.unmodifiable(_pendingReleaseNotes);
+  List<ReleaseNote> get pendingReleaseNotes =>
+      List.unmodifiable(_pendingReleaseNotes);
 
   /// True when the app has been updated and the user hasn't seen the new release notes yet.
   bool get shouldShowWhatsNew => _shouldShowWhatsNew;
@@ -131,7 +132,8 @@ class UpdateService extends ChangeNotifier {
     if (!forceCheck &&
         _hasCheckedThisSession &&
         _lastCheckTime != null &&
-        DateTime.now().difference(_lastCheckTime!) < const Duration(minutes: 5)) {
+        DateTime.now().difference(_lastCheckTime!) <
+            const Duration(minutes: 5)) {
       return _updateStatus ?? UpdateStatus.upToDate;
     }
 
@@ -144,9 +146,9 @@ class UpdateService extends ChangeNotifier {
       if (response != null) {
         _config = AppConfig.fromMap(response);
         debugPrint('📦 [UpdateService] Config: $_config');
-        if (_config!.emergencyBlock) {
-          await _cacheEmergencyBlockState(true);
-        }
+        // Also records that a block was lifted, so that a device which goes
+        // offline afterwards is not blocked again by the cached value.
+        await _cacheEmergencyBlockState(_config!.emergencyBlock);
       } else {
         _config = AppConfig.defaultConfig();
         debugPrint('⚠️ [UpdateService] No config in DB, using defaults');
@@ -238,8 +240,8 @@ class UpdateService extends ChangeNotifier {
         .from('app_release_notes')
         .select()
         .eq('is_published', true)
-        .inFilter('platform', ['all', _currentPlatform()])
-        .order('release_date', ascending: false);
+        .inFilter('platform', ['all', _currentPlatform()]).order('release_date',
+            ascending: false);
 
     final allNotes = (response as List)
         .map((r) => ReleaseNote.fromMap(r as Map<String, dynamic>))
@@ -283,7 +285,8 @@ class UpdateService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Open the download/store URL for the current platform
+  /// Opens the configured download page for this platform. Returns false when
+  /// none is configured or it could not be opened.
   Future<bool> openUpdateUrl() async {
     if (_config == null) return false;
 
@@ -301,13 +304,12 @@ class UpdateService extends ChangeNotifier {
       url = _config!.githubReleaseUrl;
     }
 
-    if (url.isEmpty) {
-      url = 'https://github.com/brittytino/psgmx-placement-platform/releases/latest';
-    }
+    if (url.isEmpty) return false;
 
     try {
       final uri = Uri.parse(url);
-      bool launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      bool launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) launched = await launchUrl(uri);
       return launched;
     } catch (e) {
@@ -339,16 +341,6 @@ class UpdateService extends ChangeNotifier {
       return prefs.getBool(_emergencyBlockCacheKey) ?? false;
     } catch (_) {
       return false;
-    }
-  }
-
-  /// Clear emergency block cache (call when block is lifted in DB)
-  Future<void> clearEmergencyBlockCache() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_emergencyBlockCacheKey);
-    } catch (e) {
-      debugPrint('⚠️ [UpdateService] Error clearing emergency cache: $e');
     }
   }
 

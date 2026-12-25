@@ -1,16 +1,3 @@
-/// PSGMX - MCA Readiness Companion
-///
-/// A continuous preparation, progress and alumni companion for PSG Tech MCA.
-///
-/// Author: Tino Britty J
-/// GitHub: https://github.com/brittytino
-/// Portfolio: https://tinobritty.in
-///
-/// Copyright (c) 2026 Tino Britty J
-/// Licensed under the MIT License
-
-library;
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,10 +16,11 @@ import 'providers/theme_provider.dart';
 import 'providers/ecampus_provider.dart';
 import 'providers/daily_five_provider.dart';
 import 'providers/batch_provider.dart';
+import 'providers/org_settings_provider.dart';
+import 'models/org_settings.dart';
 import 'services/auth_service.dart';
 import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
-import 'services/birthday_notification_service.dart';
 import 'services/leetcode_auto_refresh_service.dart';
 import 'services/update_service.dart';
 import 'services/sync_service.dart';
@@ -41,6 +29,7 @@ import 'data/local_database.dart';
 import 'ui/widgets/error_boundary.dart';
 import 'ui/widgets/modern_offline_banner.dart';
 import 'ui/widgets/notification_listener_wrapper.dart';
+import 'ui/startup/startup_problem_app.dart';
 import 'ui/update/update_gate.dart';
 import 'core/theme/app_theme.dart';
 
@@ -49,16 +38,18 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 void main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   // flutter_native_splash's web bridge is only generated when the package's
-  // optional web setup is run. PSGMX uses its own Flutter splash route on the
-  // PWA, so touching the native bridge there can throw before an existing
+  // optional web setup is run. The PWA uses its own Flutter splash route
+  // instead, so touching the native bridge there can throw before an existing
   // authenticated session is restored. Keep the native splash lifecycle on
   // Android/iOS and let Flutter render /splash on web.
   if (!kIsWeb) {
     FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   } else {
     // Bound image cache memory to prevent WebGL/CanvasKit texture exhaustion on iOS Safari
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 25 * 1024 * 1024; // 25 MB max
-    PaintingBinding.instance.imageCache.maximumSize = 50; // max 50 images in memory
+    PaintingBinding.instance.imageCache.maximumSizeBytes =
+        25 * 1024 * 1024; // 25 MB max
+    PaintingBinding.instance.imageCache.maximumSize =
+        50; // max 50 images in memory
   }
 
   // Initialize Global Error Handling
@@ -67,30 +58,32 @@ void main() async {
     return GlobalErrorWidget(errorDetails: details);
   };
 
+  final missing = SupabaseConfig.missingKeys;
+  if (missing.isNotEmpty) {
+    debugPrint('[APP ERROR] Missing build settings: ${missing.join(', ')}');
+    if (!kIsWeb) FlutterNativeSplash.remove();
+    runApp(StartupProblemApp.missingConfiguration(missing));
+    return;
+  }
+
   try {
-    debugPrint('[APP] Validating environment configuration...');
-    if (!SupabaseConfig.isConfigured) {
-      throw Exception(
-        'Missing required environment variables.\n'
-        'Run the app with: flutter run --dart-define-from-file=.env.flutter\n'
-        'Copy .env.flutter.example to .env.flutter and add only the public client values.',
-      );
-    }
-    debugPrint('[APP] Initializing Supabase...');
     await Supabase.initialize(
       url: SupabaseConfig.supabaseUrl,
       publishableKey: SupabaseConfig.supabaseAnonKey,
     );
-    debugPrint('[APP] Supabase initialized successfully');
   } catch (error, stackTrace) {
     debugPrint('[APP ERROR] Critical initialization failed: $error');
     debugPrintStack(stackTrace: stackTrace);
     if (!kIsWeb) FlutterNativeSplash.remove();
-    runApp(const _StartupFailureApp());
+    runApp(const StartupProblemApp.couldNotStart());
     return;
   }
 
-  runApp(const PsgMxApp());
+  final orgSettings = OrgSettingsProvider();
+  await orgSettings.loadCached();
+
+  runApp(PlacementApp(orgSettings: orgSettings));
+  unawaited(orgSettings.refresh());
   unawaited(_initializeBackgroundServices());
 }
 
@@ -101,17 +94,11 @@ Future<void> _initializeBackgroundServices() async {
     'NotificationService',
     NotificationService().init,
   );
-  await Future.wait([
-    if (!kIsWeb) ...[
-      _initializeOptionalService(
-        'BirthdayNotificationService',
-        BirthdayNotificationService().init,
-      ),
-      _initializeOptionalService('SyncService', () async {
-        SyncService(Supabase.instance.client, localDb);
-      }),
-    ],
-  ]);
+  if (!kIsWeb) {
+    await _initializeOptionalService('SyncService', () async {
+      SyncService(Supabase.instance.client, localDb);
+    });
+  }
 }
 
 Future<void> _initializeOptionalService(
@@ -128,64 +115,10 @@ Future<void> _initializeOptionalService(
   }
 }
 
-class _StartupFailureApp extends StatelessWidget {
-  const _StartupFailureApp();
+class PlacementApp extends StatelessWidget {
+  final OrgSettingsProvider orgSettings;
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      home: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFFE8E2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.cloud_off_rounded,
-                        size: 34,
-                        color: AppTheme.accentCoral,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'PSGMX could not start',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Check your internet connection, then close and reopen the app. Your saved progress is safe.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class PsgMxApp extends StatelessWidget {
-  const PsgMxApp({super.key});
+  const PlacementApp({super.key, required this.orgSettings});
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +128,7 @@ class PsgMxApp extends StatelessWidget {
 
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<OrgSettingsProvider>.value(value: orgSettings),
         Provider<SupabaseService>.value(value: supabaseService),
         Provider<AuthService>.value(value: authService),
         ChangeNotifierProvider<NotificationService>.value(
@@ -219,7 +153,6 @@ class PsgMxApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => EcampusProvider(),
         ),
-        // ── v4 Providers ──────────────────────────────────────────────────
         ChangeNotifierProvider(
           create: (_) => DailyFiveProvider(),
         ),
@@ -227,58 +160,68 @@ class PsgMxApp extends StatelessWidget {
           create: (_) => BatchProvider(),
         ),
       ],
-      child: const PsgMxAppInner(),
+      child: const _AppShell(),
     );
   }
 }
 
-class PsgMxAppInner extends StatefulWidget {
-  const PsgMxAppInner({super.key});
+class _AppShell extends StatefulWidget {
+  const _AppShell();
 
   @override
-  State<PsgMxAppInner> createState() => _PsgMxAppInnerState();
+  State<_AppShell> createState() => _AppShellState();
 }
 
-class _PsgMxAppInnerState extends State<PsgMxAppInner> {
+class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
   late final GoRouter _router;
+  late final OrgSettingsProvider _orgSettings;
   LeetCodeAutoRefreshService? _autoRefreshService;
 
   @override
   void initState() {
     super.initState();
-    // Access provider via context inside initState (listen: false)
-    final userProvider = Provider.of<UserProvider>(context, listen: false);
-    _router = AppRouter.createRouter(userProvider);
-
-    // Initialize LeetCode auto-refresh service for daily updates
-    _initAutoRefresh();
+    WidgetsBinding.instance.addObserver(this);
+    _orgSettings = context.read<OrgSettingsProvider>()
+      ..addListener(_updateAutoRefresh);
+    _router =
+        AppRouter.createRouter(context.read<UserProvider>(), _orgSettings);
+    // After the first frame, so every provider is ready.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateAutoRefresh());
   }
 
-  void _initAutoRefresh() {
-    // Schedule after build to ensure providers are ready
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final leetCodeProvider =
-          Provider.of<LeetCodeProvider>(context, listen: false);
-      final supabaseService =
-          Provider.of<SupabaseService>(context, listen: false);
+  /// Refreshes LeetCode statistics daily while the feature is switched on.
+  void _updateAutoRefresh() {
+    if (!mounted) return;
+    if (!_orgSettings.isEnabled(OrgFeature.leetcode)) {
+      _autoRefreshService?.dispose();
+      _autoRefreshService = null;
+      return;
+    }
+    _autoRefreshService ??= LeetCodeAutoRefreshService(
+      context.read<LeetCodeProvider>(),
+      context.read<SupabaseService>(),
+    )..start();
+  }
 
-      _autoRefreshService =
-          LeetCodeAutoRefreshService(leetCodeProvider, supabaseService);
-      _autoRefreshService!.start();
-      debugPrint('[APP] LeetCode auto-refresh service started');
-    });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_orgSettings.refresh());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _orgSettings.removeListener(_updateAutoRefresh);
     _autoRefreshService?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<OrgSettingsProvider>().settings;
+    AppTheme.useAccent(settings.primaryColor);
     return MaterialApp.router(
-      title: 'PSGMX - MCA Companion',
+      title: settings.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

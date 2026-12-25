@@ -12,11 +12,10 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 
-/// PRD Ch. 4.2's Adaptive Skill Sprint: pick a domain (or "recommended for
-/// me") and a duration, answer questions that escalate from recall to
-/// application, and end with a mastery-movement report. Wrong concepts are
-/// added to a revisit queue server-side (supabase/migrations/43) so they
-/// resurface in a later sprint automatically.
+/// Adaptive Skill Sprint: pick a topic (or "recommended for me") and a
+/// duration, answer questions that escalate from recall to application, and
+/// end with a report. Topics answered wrongly are queued by the server and come
+/// back in a later sprint.
 class AdaptiveSprintScreen extends StatefulWidget {
   const AdaptiveSprintScreen({super.key});
 
@@ -40,6 +39,9 @@ class _AdaptiveSprintScreenState extends State<AdaptiveSprintScreen> {
   int _secondsLeft = 0;
   Map<String, dynamic>? _report;
   String? _error;
+
+  /// Whether the finished answers still have to reach the server.
+  bool _submitFailed = false;
 
   @override
   void initState() {
@@ -76,6 +78,7 @@ class _AdaptiveSprintScreenState extends State<AdaptiveSprintScreen> {
     setState(() {
       _stage = _SprintStage.loading;
       _error = null;
+      _submitFailed = false;
     });
     try {
       final userId = context.read<UserProvider>().currentUser!.uid;
@@ -142,8 +145,9 @@ class _AdaptiveSprintScreenState extends State<AdaptiveSprintScreen> {
       if (!mounted) return;
       setState(() {
         _stage = _SprintStage.error;
+        _submitFailed = true;
         _error =
-            'Could not submit your sprint. Your answers were not saved — try again.';
+            'Your answers have not been sent yet. Check your connection and try again.';
       });
     }
   }
@@ -163,8 +167,8 @@ class _AdaptiveSprintScreenState extends State<AdaptiveSprintScreen> {
       ),
       body: switch (_stage) {
         _SprintStage.picker => _buildPicker(),
-        _SprintStage.loading => const Center(
-            child: CircularProgressIndicator(color: AppTheme.accentCoral)),
+        _SprintStage.loading =>
+          Center(child: CircularProgressIndicator(color: AppTheme.accentCoral)),
         _SprintStage.running => _buildRunning(),
         _SprintStage.report => _buildReport(),
         _SprintStage.error => _buildError(),
@@ -408,16 +412,21 @@ class _AdaptiveSprintScreenState extends State<AdaptiveSprintScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(LucideIcons.wifiOff,
-                size: 32, color: AppTheme.accentCoral),
+            Icon(LucideIcons.wifiOff, size: 32, color: AppTheme.accentCoral),
             const SizedBox(height: 12),
             Text(_error ?? 'Something went wrong.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(fontSize: 12)),
             const SizedBox(height: 16),
             FilledButton(
-                onPressed: () => setState(() => _stage = _SprintStage.picker),
+                onPressed: _submitFailed
+                    ? _submit
+                    : () => setState(() => _stage = _SprintStage.picker),
                 child: const Text('Try again')),
+            if (_submitFailed)
+              TextButton(
+                  onPressed: () => setState(() => _stage = _SprintStage.picker),
+                  child: const Text('Discard this sprint')),
           ]),
         ),
       );

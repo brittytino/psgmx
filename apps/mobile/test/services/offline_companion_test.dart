@@ -7,7 +7,6 @@ void main() {
       'Give me a DSA study plan',
       context: const OfflineCompanionContext(
         firstName: 'Anu',
-        batchCode: '26MX',
       ),
     );
 

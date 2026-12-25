@@ -5,7 +5,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_dimens.dart';
+import '../../core/supabase_config.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/companion_page_header.dart';
@@ -27,6 +30,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final userProvider = context.watch<UserProvider>();
     final user = userProvider.currentUser;
+    final settings = context.watch<OrgSettingsProvider>().settings;
+    final showLeetCode = settings.isEnabled(OrgFeature.leetcode);
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
@@ -59,13 +64,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _ProfileCard(user: user),
               const SizedBox(height: 24),
 
-              _buildSectionHeader('YOUR PSGMX'),
+              _buildSectionHeader('YOUR JOURNEY'),
               _buildCard([
                 _NavTile(
                   icon: LucideIcons.plugZap,
                   iconColor: const Color(0xFF7C3AED),
                   label: 'Connected services',
-                  subtitle: 'LeetCode and GitHub evidence sources',
+                  subtitle: showLeetCode
+                      ? 'LeetCode and GitHub evidence sources'
+                      : 'GitHub evidence source',
                   onTap: () => context.push('/you/connected-services'),
                 ),
                 _divider(),
@@ -79,7 +86,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ]),
               const SizedBox(height: 24),
 
-              if (user?.isAlumni == true || user?.isActiveSenior == true) ...[
+              if (settings.isEnabled(OrgFeature.lineage) &&
+                  (user?.isAlumni == true || user?.isActiveSenior == true)) ...[
                 _buildSectionHeader('MENTORING'),
                 _buildCard([
                   _NavTile(
@@ -93,14 +101,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 24),
               ],
 
-              if (userProvider.isPlacementRep) ...[
+              if (userProvider.access.isAdmin) ...[
                 _buildSectionHeader('YOUR WORKSPACES'),
                 _buildCard([
                   _NavTile(
                     icon: LucideIcons.shieldCheck,
                     iconColor: AppTheme.accentCoral,
-                    label: 'PR Command Center',
-                    subtitle: 'Manage readiness, squads and participation',
+                    label: 'Command Center',
+                    subtitle: userProvider.access.isSuperadmin
+                        ? settings.labels.superadmin
+                        : settings.labels.admin,
                     onTap: () => context.push('/admin'),
                   ),
                 ]),
@@ -121,20 +131,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _NavTile(
                   icon: LucideIcons.hash,
                   iconColor: const Color(0xFF6366F1),
-                  label: 'Register Number',
+                  label: settings.identity.registerNumberLabel,
                   subtitle: user?.regNo ?? '—',
                   showChevron: false,
                 ),
-                _divider(),
-                _NavTile(
-                  icon: LucideIcons.code,
-                  iconColor: const Color(0xFFEF4444),
-                  label: 'LeetCode Username',
-                  subtitle: user?.leetcodeUsername?.isNotEmpty == true
-                      ? user!.leetcodeUsername!
-                      : 'Not set',
-                  onTap: () => _showLeetcodeSheet(context, userProvider),
-                ),
+                if (showLeetCode) ...[
+                  _divider(),
+                  _NavTile(
+                    icon: LucideIcons.code,
+                    iconColor: const Color(0xFFEF4444),
+                    label: 'LeetCode Username',
+                    subtitle: user?.leetcodeUsername?.isNotEmpty == true
+                        ? user!.leetcodeUsername!
+                        : 'Not set',
+                    onTap: () => _showLeetcodeSheet(context, userProvider),
+                  ),
+                ],
               ]),
               const SizedBox(height: 20),
 
@@ -146,7 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   iconColor: const Color(0xFF22C55E),
                   label: 'Data Privacy',
                   subtitle: 'How we protect your data',
-                  onTap: () => _launchUrl('https://www.psgmx.tech/privacy'),
+                  onTap: () =>
+                      _launchUrl('${SupabaseConfig.webAppUrl}/privacy'),
                 ),
                 _divider(),
                 _NavTile(
@@ -160,8 +173,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _NavTile(
                   icon: LucideIcons.info,
                   iconColor: AppTheme.mutedText,
-                  label: 'About PSGMX',
-                  subtitle: 'Version, team & credits',
+                  label: 'About ${settings.appName}',
+                  subtitle: 'Version and licences',
                   onTap: () => context.push('/credits'),
                 ),
               ]),
@@ -283,8 +296,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       borderRadius: BorderRadius.circular(14)),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          const BorderSide(color: AppTheme.accentCoral)),
+                      borderSide: BorderSide(color: AppTheme.accentCoral)),
                 ),
               ),
               const SizedBox(height: 20),

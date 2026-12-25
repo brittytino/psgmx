@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_router.dart';
 import '../../core/supabase_config.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/premium_card.dart';
@@ -84,7 +86,7 @@ class _ReadinessDimensionScreenState extends State<ReadinessDimensionScreen> {
     final path = _meta.webPath;
     if (path == null) return;
     final opened = await launchUrl(
-      Uri.parse('${SupabaseConfig.appApiUrl}$path'),
+      Uri.parse('${SupabaseConfig.webAppUrl}$path'),
       mode: LaunchMode.platformDefault,
     );
     if (!opened && mounted) {
@@ -101,6 +103,10 @@ class _ReadinessDimensionScreenState extends State<ReadinessDimensionScreen> {
         .map((item) => item.toString())
         .toList();
     final count = (_row?['evidence_count'] as num?)?.toInt() ?? 0;
+    final route = _meta.route;
+    final hasAction = route == null ||
+        AppRouter.isRouteEnabled(
+            route, context.watch<OrgSettingsProvider>().settings);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
@@ -212,37 +218,39 @@ class _ReadinessDimensionScreenState extends State<ReadinessDimensionScreen> {
                     ),
                   )),
             const SizedBox(height: 22),
-            Container(
-              padding: const EdgeInsets.all(17),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF4ED),
-                borderRadius: BorderRadius.circular(19),
-                border: Border.all(color: const Color(0xFFFFD4BF)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Best next move',
-                      style: GoogleFonts.inter(
-                          fontSize: 13, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(_meta.nextMove,
-                      style: GoogleFonts.inter(
-                          fontSize: 11,
-                          height: 1.45,
-                          color: const Color(0xFF7C5B4A))),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _takeAction,
-                      icon: Icon(_meta.actionIcon, size: 17),
-                      label: Text(_meta.actionLabel),
+            // The suggested action may belong to a feature that is switched off.
+            if (hasAction)
+              Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4ED),
+                  borderRadius: BorderRadius.circular(19),
+                  border: Border.all(color: const Color(0xFFFFD4BF)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Best next move',
+                        style: GoogleFonts.inter(
+                            fontSize: 13, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(_meta.nextMove,
+                        style: GoogleFonts.inter(
+                            fontSize: 11,
+                            height: 1.45,
+                            color: const Color(0xFF7C5B4A))),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _takeAction,
+                        icon: Icon(_meta.actionIcon, size: 17),
+                        label: Text(_meta.actionLabel),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -305,8 +313,7 @@ class _Notice extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(children: [
-          const Icon(LucideIcons.wifiOff,
-              size: 18, color: AppTheme.accentCoral),
+          Icon(LucideIcons.wifiOff, size: 18, color: AppTheme.accentCoral),
           const SizedBox(width: 10),
           Expanded(
               child: Text(message, style: GoogleFonts.inter(fontSize: 11))),

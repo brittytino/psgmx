@@ -30,7 +30,8 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
       setState(() => _openingStore = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Unable to open update link. Please try again.'),
+          content: Text(
+              'The update link could not be opened. Ask your placement team for the latest version.'),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),
@@ -118,9 +119,9 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: Image.asset(
-                            'assets/images/force_update_app.gif',
+                            'assets/images/onboarding/SmilingMascot.png',
                             height: gifHeight,
-                            fit: BoxFit.cover,
+                            fit: BoxFit.contain,
                           ),
                         ),
                         const SizedBox(height: 16),

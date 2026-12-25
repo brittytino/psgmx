@@ -6,7 +6,6 @@ import '../models/readiness_score.dart';
 ///
 /// Computation is done server-side via a Postgres RPC function
 /// (`compute_readiness_score`) which reads from all component tables.
-/// The score is then optionally pushed to the external desktop exam platform.
 class ReadinessScoreService {
   final SupabaseClient _supabase;
 
@@ -63,49 +62,5 @@ class ReadinessScoreService {
         .toList()
         .reversed
         .toList(); // Oldest first for chart rendering
-  }
-
-  /// Returns scores for all users in a batch (for admin analytics).
-  Future<List<ReadinessScore>> fetchBatchLatestScores(String batchId) async {
-    final response = await _supabase
-        .from('readiness_scores')
-        .select('*, users!inner(batch_id, name, gender)')
-        .eq('users.batch_id', batchId)
-        .order('computed_at', ascending: false);
-
-    // Deduplicate — keep only the latest score per user
-    final seen = <String>{};
-    final result = <ReadinessScore>[];
-    for (final row in response as List) {
-      final userId = row['user_id'] as String;
-      if (seen.add(userId)) {
-        result.add(ReadinessScore.fromMap(row));
-      }
-    }
-    return result..sort((a, b) => b.score.compareTo(a.score));
-  }
-
-  /// Returns the top readiness scores across all users in the system.
-  Future<List<ReadinessScore>> fetchGlobalTopScores({int limit = 10}) async {
-    try {
-      final response = await _supabase
-          .from('readiness_scores')
-          .select('*, users!inner(name, gender, avatar_url)')
-          .order('computed_at', ascending: false);
-
-      final seen = <String>{};
-      final result = <ReadinessScore>[];
-      for (final row in response as List) {
-        final userId = row['user_id'] as String;
-        if (seen.add(userId)) {
-          result.add(ReadinessScore.fromMap(row));
-        }
-      }
-      result.sort((a, b) => b.score.compareTo(a.score));
-      return result.take(limit).toList();
-    } catch (e) {
-      debugPrint('[ReadinessScoreService] fetchGlobalTopScores error: $e');
-      return [];
-    }
   }
 }

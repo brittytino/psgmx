@@ -9,9 +9,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase_config.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/batch.dart';
+import '../../models/org_settings.dart';
+import '../../models/placement_session.dart';
+import '../../models/user_permission.dart';
 import '../../providers/announcement_provider.dart';
 import '../../providers/attendance_provider.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../services/batch_service.dart';
 import '../../services/trusted_api_response.dart';
 import '../widgets/premium_card.dart';
 
@@ -34,6 +40,12 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
   }
 
   Future<void> _load() async {
+    if (!context
+        .read<UserProvider>()
+        .hasPermission(UserPermission.viewBatchAnalytics)) {
+      setState(() => _loading = false);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -45,7 +57,7 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
             'Your session has expired. Sign in again to continue.');
       }
       final response = await http.get(
-        Uri.parse('${SupabaseConfig.appApiUrl}/api/placement-rep/pulse'),
+        Uri.parse('${SupabaseConfig.webAppUrl}/api/placement-rep/pulse'),
         headers: {'Authorization': 'Bearer $token'},
       ).timeout(const Duration(seconds: 20));
       final body = decodeTrustedJson(
@@ -69,40 +81,55 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
 
   num? _number(String key) => _pulse?[key] as num?;
 
-  void _openQuestPauseSheet(BuildContext context) {
+  void _openSheet(Widget sheet) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _QuestPauseSheet(),
+      builder: (_) => sheet,
     );
   }
 
-  void _openAttendanceCorrectionSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _AttendanceCorrectionSheet(),
-    );
-  }
-
-  void _openAnnouncementSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _AnnouncementSheet(),
-    );
-  }
-
-  void _openSquadObjectiveSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _SquadObjectiveSheet(),
-    );
+  /// The actions this administrator is allowed to use.
+  List<Widget> _quickActions(OrgSettings settings) {
+    final access = context.watch<UserProvider>().access;
+    final canPublishQuests = access.can(UserPermission.publishQuests);
+    return [
+      if (canPublishQuests && settings.isEnabled(OrgFeature.codebox))
+        _QuickActionTile(
+          icon: LucideIcons.pauseCircle,
+          title: 'Pause or resume a quest',
+          subtitle: access.isSuperadmin
+              ? 'Hide or show any published quest'
+              : 'Hide or show quests you authored',
+          onTap: () => _openSheet(const _QuestPauseSheet()),
+        ),
+      if (access.can(UserPermission.markPreparationParticipation))
+        _QuickActionTile(
+          icon: LucideIcons.calendarCheck2,
+          title: 'Correct session attendance',
+          subtitle: 'Fix a participation record for a past session',
+          onTap: () => _openSheet(const _AttendanceCorrectionSheet()),
+        ),
+      if (access.can(UserPermission.publishAnnouncements) &&
+          settings.isEnabled(OrgFeature.announcements))
+        _QuickActionTile(
+          icon: LucideIcons.megaphone,
+          title: 'Send an announcement',
+          subtitle: access.allBatches
+              ? 'Post an update to everyone or to one batch'
+              : 'Post an update to your batch',
+          onTap: () => _openSheet(const _AnnouncementSheet()),
+        ),
+      if ((canPublishQuests || access.can(UserPermission.configureTeams)) &&
+          settings.isEnabled(OrgFeature.squads))
+        _QuickActionTile(
+          icon: LucideIcons.target,
+          title: 'Set a squad objective',
+          subtitle: 'Set the weekly objective a squad sees',
+          onTap: () => _openSheet(const _SquadObjectiveSheet()),
+        ),
+    ];
   }
 
   @override
@@ -110,6 +137,9 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
     final batch = _pulse?['batchCode']?.toString() ?? '—';
     final bands =
         Map<String, dynamic>.from((_pulse?['bandCounts'] as Map?) ?? const {});
+    final settings = context.watch<OrgSettingsProvider>().settings;
+    final access = context.watch<UserProvider>().access;
+    final quickActions = _quickActions(settings);
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
@@ -118,10 +148,13 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
             icon: const Icon(LucideIcons.chevronLeft),
             onPressed: () => context.pop()),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('PR Command Center',
+          Text('Command Center',
               style:
                   GoogleFonts.sora(fontSize: 16, fontWeight: FontWeight.w800)),
-          Text('Batch-level preparation pulse',
+          Text(
+              access.isSuperadmin
+                  ? settings.labels.superadmin
+                  : settings.labels.admin,
               style:
                   GoogleFonts.inter(fontSize: 10, color: AppTheme.mutedText)),
         ]),
@@ -138,6 +171,22 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
           children: [
+            if (quickActions.isNotEmpty) ...[
+              Text('Quick actions',
+                  style: GoogleFonts.sora(
+                      fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text(
+                  'For urgent changes. Members, settings and everything else are in the web admin console.',
+                  style: GoogleFonts.inter(
+                      fontSize: 10, color: AppTheme.mutedText)),
+              const SizedBox(height: 12),
+              for (final action in quickActions) ...[
+                action,
+                const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 10),
+            ],
             if (_loading) const LinearProgressIndicator(minHeight: 3),
             if (_error != null) _Notice(message: _error!, onRetry: _load),
             if (_pulse != null) ...[
@@ -174,43 +223,6 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
                                 height: 1.4))
                       ])),
                 ]),
-              ),
-              const SizedBox(height: 20),
-              Text('Quick actions',
-                  style: GoogleFonts.sora(
-                      fontSize: 15, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
-              Text(
-                  'Urgent items only — deep administration stays on the PR web console.',
-                  style: GoogleFonts.inter(
-                      fontSize: 10, color: AppTheme.mutedText)),
-              const SizedBox(height: 12),
-              _QuickActionTile(
-                icon: LucideIcons.pauseCircle,
-                title: 'Pause or resume a quest',
-                subtitle: 'Toggle visibility on quests you authored',
-                onTap: () => _openQuestPauseSheet(context),
-              ),
-              const SizedBox(height: 10),
-              _QuickActionTile(
-                icon: LucideIcons.calendarCheck2,
-                title: 'Correct session attendance',
-                subtitle: 'Fix a participation record for a past session',
-                onTap: () => _openAttendanceCorrectionSheet(context),
-              ),
-              const SizedBox(height: 10),
-              _QuickActionTile(
-                icon: LucideIcons.megaphone,
-                title: 'Send an announcement',
-                subtitle: 'Post an update to the whole batch',
-                onTap: () => _openAnnouncementSheet(context),
-              ),
-              const SizedBox(height: 10),
-              _QuickActionTile(
-                icon: LucideIcons.target,
-                title: 'Set a squad objective',
-                subtitle: 'Set the weekly objective a squad sees',
-                onTap: () => _openSquadObjectiveSheet(context),
               ),
               const SizedBox(height: 16),
               GridView.count(
@@ -272,7 +284,7 @@ class _CommandCenterScreenState extends State<CommandCenterScreen> {
                   const SizedBox(width: 11),
                   Expanded(
                       child: Text(
-                          '${_number('declineSignalCount') ?? 0} recovery signals were routed privately to faculty. PR accounts cannot open individual scores.',
+                          '${_number('declineSignalCount') ?? 0} recovery signals were routed privately to faculty. Individual scores are not shown here.',
                           style: GoogleFonts.inter(
                               fontSize: 10,
                               height: 1.45,
@@ -479,14 +491,15 @@ class _QuestPauseSheetState extends State<_QuestPauseSheet> {
       _error = null;
     });
     try {
-      final userId = context.read<UserProvider>().currentUser?.uid;
-      if (userId == null) throw Exception('Not signed in.');
-      final rows = await Supabase.instance.client
+      final user = context.read<UserProvider>().currentUser;
+      if (user == null) throw Exception('Not signed in.');
+      var query = Supabase.instance.client
           .from('quests')
-          .select('id, title, status, type')
-          .eq('authored_by', userId)
-          .order('created_at', ascending: false)
-          .limit(50);
+          .select('id, title, status, type');
+      if (!user.access.isSuperadmin) {
+        query = query.eq('authored_by', user.uid);
+      }
+      final rows = await query.order('created_at', ascending: false).limit(50);
       if (!mounted) return;
       setState(() {
         _quests = List<Map<String, dynamic>>.from(rows);
@@ -496,7 +509,7 @@ class _QuestPauseSheetState extends State<_QuestPauseSheet> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not load your quests.';
+        _error = 'Could not load the quests.';
       });
     }
   }
@@ -506,9 +519,13 @@ class _QuestPauseSheetState extends State<_QuestPauseSheet> {
     final next = quest['status'] == 'paused' ? 'published' : 'paused';
     setState(() => _updating.add(id));
     try {
-      await Supabase.instance.client
+      final updated = await Supabase.instance.client
           .from('quests')
-          .update({'status': next}).eq('id', id);
+          .update({'status': next})
+          .eq('id', id)
+          .select('id');
+      // Row-level security skips a row silently instead of raising an error.
+      if (updated.isEmpty) throw StateError('The quest was not updated.');
       if (!mounted) return;
       setState(() {
         quest['status'] = next;
@@ -532,14 +549,14 @@ class _QuestPauseSheetState extends State<_QuestPauseSheet> {
             : _error != null
                 ? Text(_error!, style: GoogleFonts.inter(fontSize: 12))
                 : _quests.isEmpty
-                    ? Text('You have not authored any quests yet.',
+                    ? Text('There are no quests to manage yet.',
                         style: GoogleFonts.inter(
                             fontSize: 12, color: AppTheme.mutedText))
                     : Column(
                         children: _quests.map((quest) {
                         final status = quest['status'] as String;
                         final isPaused = status == 'paused';
-                        final isArchived = status == 'archived';
+                        final canToggle = isPaused || status == 'published';
                         final id = quest['id'] as String;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
@@ -568,7 +585,7 @@ class _QuestPauseSheetState extends State<_QuestPauseSheet> {
                                             fontSize: 10,
                                             color: AppTheme.mutedText)),
                                   ])),
-                              if (!isArchived)
+                              if (canToggle)
                                 _updating.contains(id)
                                     ? const SizedBox(
                                         width: 18,
@@ -596,44 +613,8 @@ class _AttendanceCorrectionSheet extends StatefulWidget {
 class _AttendanceCorrectionSheetState
     extends State<_AttendanceCorrectionSheet> {
   DateTime _date = DateTime.now();
-  bool _loaded = false;
-  final Map<String, String> _pendingStatus = {};
   bool _submitting = false;
-  String? _sessionId;
-  bool _isLocked = false;
   bool _togglingLock = false;
-
-  Future<void> _loadFor(DateTime date) async {
-    setState(() {
-      _date = date;
-      _loaded = false;
-    });
-    final dateStr = date.toIso8601String().split('T').first;
-    try {
-      final session = await Supabase.instance.client
-          .from('placement_sessions')
-          .select('id, is_locked')
-          .gte('session_datetime', '${dateStr}T00:00:00Z')
-          .lte('session_datetime', '${dateStr}T23:59:59Z')
-          .maybeSingle();
-      if (!mounted) return;
-      setState(() {
-        _sessionId = session?['id'] as String?;
-        _isLocked = session?['is_locked'] == true;
-      });
-    } catch (_) {
-      // No session yet for this date — attendance correction will create
-      // one on submit, same as the existing team-leader marking flow.
-    }
-    await context.read<AttendanceProvider>().loadAllUsers(forDate: date);
-    if (!mounted) return;
-    setState(() {
-      _pendingStatus
-        ..clear()
-        ..addAll(context.read<AttendanceProvider>().statusMap);
-      _loaded = true;
-    });
-  }
 
   @override
   void initState() {
@@ -641,62 +622,80 @@ class _AttendanceCorrectionSheetState
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadFor(_date));
   }
 
-  Future<void> _toggleLock() async {
-    if (_sessionId == null) return;
+  Future<void> _loadFor(DateTime date) async {
+    if (!mounted) return;
+    setState(() => _date = date);
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) return;
+    await context
+        .read<AttendanceProvider>()
+        .loadDay(date, batchId: user.access.targetBatchId(user.batchId));
+  }
+
+  Future<void> _toggleLock(bool locked) async {
     setState(() => _togglingLock = true);
     try {
-      await Supabase.instance.client
-          .from('placement_sessions')
-          .update({'is_locked': !_isLocked}).eq('id', _sessionId!);
+      await context.read<AttendanceProvider>().setLocked(!locked);
+    } catch (_) {
       if (!mounted) return;
-      setState(() => _isLocked = !_isLocked);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not update lock: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not change the lock.')));
     } finally {
       if (mounted) setState(() => _togglingLock = false);
     }
   }
 
   Future<void> _submit() async {
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) return;
     setState(() => _submitting = true);
     try {
-      await context
-          .read<AttendanceProvider>()
-          .submitAttendance(null, _pendingStatus, forDate: _date, isRep: true);
+      await context.read<AttendanceProvider>().save(markedBy: user.uid);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Attendance corrected.')));
       Navigator.of(context).pop();
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
-      // A locked session rejects the write at the RLS layer (migration 47),
-      // not just client-side — surface that plainly instead of a raw
-      // Postgres error string.
-      final message = e.toString().contains('row-level security') ||
-              e.toString().contains('42501')
-          ? 'This session is locked. Unlock it above before making corrections.'
-          : '$e';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      // The database refuses attendance for a session that was locked after
+      // this sheet was opened.
+      final refused = error is PostgrestException && error.code == '42501';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(refused
+              ? 'The change was refused. Check that the session is not locked.'
+              : 'Attendance could not be saved. Try again.')));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
+  static String _sessionLabel(PlacementSession session) {
+    final hour = session.startsAt.hour.toString().padLeft(2, '0');
+    final minute = session.startsAt.minute.toString().padLeft(2, '0');
+    return [
+      '$hour:$minute',
+      if (session.batchCode.isNotEmpty) session.batchCode,
+      session.topic,
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final attendance = context.watch<AttendanceProvider>();
+    final canLock = context
+        .watch<UserProvider>()
+        .hasPermission(UserPermission.schedulePreparationSessions);
+    final session = attendance.selected;
+    final isLocked = session?.isLocked ?? false;
+    final hint = GoogleFonts.inter(fontSize: 12, color: AppTheme.mutedText);
     return _SheetScaffold(
       title: 'Correct session attendance',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
               child: Text(
-                  'Session date: ${_date.toIso8601String().split('T').first}',
-                  style: GoogleFonts.inter(
-                      fontSize: 12, color: AppTheme.mutedText))),
+                  'Session date: ${MaterialLocalizations.of(context).formatMediumDate(_date)}',
+                  style: hint)),
           TextButton(
             onPressed: () async {
               final picked = await showDatePicker(
@@ -710,104 +709,139 @@ class _AttendanceCorrectionSheetState
           ),
         ]),
         const SizedBox(height: 8),
-        if (attendance.isLoading || !_loaded)
+        if (attendance.sessions.length > 1) ...[
+          DropdownButtonFormField<String>(
+            key: ValueKey(_date),
+            initialValue: session?.id,
+            isExpanded: true,
+            decoration: const InputDecoration(
+                labelText: 'Session', border: OutlineInputBorder()),
+            items: [
+              for (final item in attendance.sessions)
+                DropdownMenuItem(
+                  value: item.id,
+                  child: Text(_sessionLabel(item),
+                      overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (id) => attendance
+                .select(attendance.sessions.firstWhere((s) => s.id == id)),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (attendance.isLoading)
           const Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()))
-        else if (attendance.teamMembers.isEmpty)
-          Text('No students found for this session.',
-              style: GoogleFonts.inter(fontSize: 12, color: AppTheme.mutedText))
+        else if (attendance.error != null)
+          Text(attendance.error!, style: hint)
+        else if (attendance.sessions.isEmpty)
+          Text(
+              'No session was scheduled on this date. Sessions are created in the web admin console.',
+              style: hint)
+        else if (session == null)
+          Text('Choose a session to see its students.', style: hint)
+        else if (attendance.students.isEmpty)
+          Text('No students found for this session.', style: hint)
         else ...[
-          if (_sessionId != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: _isLocked
-                        ? const Color(0xFFFEF2F2)
-                        : const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: _isLocked
-                            ? const Color(0xFFFECACA)
-                            : const Color(0xFFBBF7D0))),
-                child: Row(children: [
-                  Icon(_isLocked ? LucideIcons.lock : LucideIcons.lockOpen,
-                      size: 16,
-                      color: _isLocked
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF16A34A)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: Text(
-                          _isLocked
-                              ? 'Attendance is finalized for this session.'
-                              : 'This session is open for corrections.',
-                          style: GoogleFonts.inter(
-                              fontSize: 11, fontWeight: FontWeight.w600))),
-                  _togglingLock
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : TextButton(
-                          onPressed: _toggleLock,
-                          child: Text(_isLocked ? 'Unlock' : 'Lock')),
-                ]),
-              ),
-            ),
-          ...attendance.teamMembers.map((student) {
-            final current = _pendingStatus[student.uid] ?? 'PRESENT';
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.cardBorder)),
-                child: Row(children: [
-                  Expanded(
-                      child: Text(
-                          student.name.isNotEmpty
-                              ? student.name
-                              : student.email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                              fontSize: 12, fontWeight: FontWeight.w600))),
-                  DropdownButton<String>(
-                    value: current,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'PRESENT', child: Text('Present')),
-                      DropdownMenuItem(value: 'ABSENT', child: Text('Absent')),
-                      DropdownMenuItem(
-                          value: 'EXCUSED', child: Text('Excused')),
-                    ],
-                    onChanged: _isLocked
-                        ? null
-                        : (value) => setState(() =>
-                            _pendingStatus[student.uid] = value ?? current),
-                  ),
-                ]),
-              ),
-            );
-          }),
+          if (attendance.sessions.length == 1) ...[
+            Text(_sessionLabel(session),
+                style: GoogleFonts.inter(
+                    fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+          ],
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: isLocked
+                    ? const Color(0xFFFEF2F2)
+                    : const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: isLocked
+                        ? const Color(0xFFFECACA)
+                        : const Color(0xFFBBF7D0))),
+            child: Row(children: [
+              Icon(isLocked ? LucideIcons.lock : LucideIcons.lockOpen,
+                  size: 16,
+                  color: isLocked
+                      ? const Color(0xFFDC2626)
+                      : const Color(0xFF16A34A)),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(
+                      isLocked
+                          ? 'Attendance is finalized for this session.'
+                          : 'This session is open for corrections.',
+                      style: GoogleFonts.inter(
+                          fontSize: 11, fontWeight: FontWeight.w600))),
+              if (_togglingLock)
+                const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+              else if (canLock)
+                TextButton(
+                    onPressed: () => _toggleLock(isLocked),
+                    child: Text(isLocked ? 'Unlock' : 'Lock')),
+            ]),
+          ),
+          ...attendance.students.map((student) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.cardBorder)),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text(
+                            student.name.isNotEmpty
+                                ? student.name
+                                : student.regNo,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 12, fontWeight: FontWeight.w600))),
+                    DropdownButton<String>(
+                      value: attendance.statusOf(student.id),
+                      hint: Text('Not marked', style: hint),
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'present', child: Text('Present')),
+                        DropdownMenuItem(
+                            value: 'absent', child: Text('Absent')),
+                        DropdownMenuItem(
+                            value: 'excused', child: Text('Excused')),
+                      ],
+                      onChanged: isLocked
+                          ? null
+                          : (status) {
+                              if (status != null) {
+                                attendance.setStatus(student.id, status);
+                              }
+                            },
+                    ),
+                  ]),
+                ),
+              )),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: _submitting || _isLocked ? null : _submit,
+              onPressed: _submitting || isLocked || !attendance.hasChanges
+                  ? null
+                  : _submit,
               child: _submitting
                   ? const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white))
-                  : Text(_isLocked ? 'Locked' : 'Save corrections'),
+                  : Text(isLocked ? 'Locked' : 'Save corrections'),
             ),
           ),
         ],
@@ -828,6 +862,31 @@ class _AnnouncementSheetState extends State<_AnnouncementSheet> {
   bool _priority = false;
   bool _sending = false;
 
+  /// Batches an all-batch administrator can choose from.
+  List<Batch> _batches = const [];
+
+  /// Batch the announcement is for. Null means everyone.
+  String? _batchId;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) return;
+    _batchId = user.access.targetBatchId(user.batchId);
+    if (user.access.allBatches) _loadBatches();
+  }
+
+  Future<void> _loadBatches() async {
+    try {
+      final batches =
+          await BatchService(Supabase.instance.client).fetchActiveBatches();
+      if (mounted) setState(() => _batches = batches);
+    } catch (_) {
+      // Without the list, the announcement goes to everyone, as shown.
+    }
+  }
+
   @override
   void dispose() {
     _titleCtrl.dispose();
@@ -841,13 +900,20 @@ class _AnnouncementSheetState extends State<_AnnouncementSheet> {
           const SnackBar(content: Text('Add a title and message first.')));
       return;
     }
+    final user = context.read<UserProvider>().currentUser;
+    if (user == null) return;
+    if (_batchId == null && !user.access.allBatches) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Your account is not assigned to a batch yet.')));
+      return;
+    }
     setState(() => _sending = true);
     try {
       await context.read<AnnouncementProvider>().createAnnouncement(
             title: _titleCtrl.text.trim(),
             message: _messageCtrl.text.trim(),
             isPriority: _priority,
-            expiry: null,
+            batchId: _batchId,
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -866,6 +932,21 @@ class _AnnouncementSheetState extends State<_AnnouncementSheet> {
   Widget build(BuildContext context) => _SheetScaffold(
         title: 'Send an announcement',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (context.watch<UserProvider>().access.allBatches) ...[
+            DropdownButtonFormField<String?>(
+              initialValue: _batchId,
+              decoration: const InputDecoration(
+                  labelText: 'Send to', border: OutlineInputBorder()),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Everyone')),
+                for (final batch in _batches)
+                  DropdownMenuItem(
+                      value: batch.id, child: Text(batch.batchCode)),
+              ],
+              onChanged: (value) => setState(() => _batchId = value),
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
               controller: _titleCtrl,
               decoration: const InputDecoration(
@@ -900,7 +981,7 @@ class _AnnouncementSheetState extends State<_AnnouncementSheet> {
                       height: 18,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white))
-                  : const Text('Send to batch'),
+                  : const Text('Send announcement'),
             ),
           ),
         ]),
@@ -934,17 +1015,14 @@ class _SquadObjectiveSheetState extends State<_SquadObjectiveSheet> {
 
   Future<void> _loadTeams() async {
     try {
-      // Scope to the PR's own batch — set_squad_objective (migration 41)
-      // rejects any team outside the caller's batch, so listing every
-      // batch's squads here would let a PR pick one that is guaranteed to
-      // fail on save.
-      final batchId = context.read<UserProvider>().currentUser?.batchId;
+      // set_squad_objective refuses squads the member does not manage, so only
+      // offer the ones that will work.
+      final user = context.read<UserProvider>().currentUser;
+      final batchId = user?.access.targetBatchId(user.batchId);
       var query = Supabase.instance.client
           .from('teams')
-          .select('id, team_name, team_code, objective');
-      if (batchId != null) {
-        query = query.eq('batch_id', batchId);
-      }
+          .select('id, team_name, team_code, objective, batches(batch_code)');
+      if (batchId != null) query = query.eq('batch_id', batchId);
       final rows = await query.order('team_name');
       if (!mounted) return;
       setState(() {
@@ -979,69 +1057,72 @@ class _SquadObjectiveSheetState extends State<_SquadObjectiveSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => _SheetScaffold(
-        title: 'Set a squad objective',
-        child: _loading
-            ? const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()))
-            : _teams.isEmpty
-                ? Text('No squads exist for your batch yet.',
-                    style: GoogleFonts.inter(
-                        fontSize: 12, color: AppTheme.mutedText))
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedTeamId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                              labelText: 'Squad', border: OutlineInputBorder()),
-                          items: _teams
-                              .map((t) => DropdownMenuItem(
-                                    value: t['id'] as String,
-                                    child: Text(
-                                        '${t['team_name']} (${t['team_code']})',
-                                        overflow: TextOverflow.ellipsis),
-                                  ))
-                              .toList(),
-                          onChanged: (value) {
-                            final team =
-                                _teams.firstWhere((t) => t['id'] == value);
-                            setState(() {
-                              _selectedTeamId = value;
-                              _objectiveCtrl.text =
-                                  team['objective']?.toString() ?? '';
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _objectiveCtrl,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                              labelText: 'This week\'s objective',
-                              border: OutlineInputBorder(),
-                              hintText: 'e.g. 15 verified quests as a squad'),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _selectedTeamId == null || _saving
-                                ? null
-                                : _save,
-                            child: _saving
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white))
-                                : const Text('Save objective'),
-                          ),
-                        ),
-                      ]),
-      );
+  Widget build(BuildContext context) {
+    final allBatches = context.watch<UserProvider>().access.allBatches;
+    return _SheetScaffold(
+      title: 'Set a squad objective',
+      child: _loading
+          ? const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()))
+          : _teams.isEmpty
+              ? Text('No squads have been created yet.',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: AppTheme.mutedText))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedTeamId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Squad', border: OutlineInputBorder()),
+                    items: _teams
+                        .map((t) => DropdownMenuItem(
+                              value: t['id'] as String,
+                              child: Text(
+                                  [
+                                    '${t['team_name']} (${t['team_code']})',
+                                    if (allBatches)
+                                      t['batches']?['batch_code'] ?? '',
+                                  ].join(' · '),
+                                  overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      final team = _teams.firstWhere((t) => t['id'] == value);
+                      setState(() {
+                        _selectedTeamId = value;
+                        _objectiveCtrl.text =
+                            team['objective']?.toString() ?? '';
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _objectiveCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'This week\'s objective',
+                        border: OutlineInputBorder(),
+                        hintText: 'e.g. 15 verified quests as a squad'),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed:
+                          _selectedTeamId == null || _saving ? null : _save,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : const Text('Save objective'),
+                    ),
+                  ),
+                ]),
+    );
+  }
 }
 
 class _Notice extends StatelessWidget {

@@ -117,7 +117,7 @@ class _WeeklyTimetableCard extends StatelessWidget {
         radius: AppRadius.card,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(LucideIcons.calendarDays,
+            Icon(LucideIcons.calendarDays,
                 size: 18, color: AppTheme.accentCoral),
             const SizedBox(width: 8),
             Text('Weekly timetable',

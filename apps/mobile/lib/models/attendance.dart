@@ -151,7 +151,7 @@ class AttendanceSummary {
       regNo: data['reg_no'] ?? '',
       name: data['name'] ?? '',
       teamId: data['team_id'],
-      batch: data['batch'] ?? 'G1',
+      batch: data['batch'] ?? '',
       presentCount: data['present_count'] ?? 0,
       absentCount: data['absent_count'] ?? 0,
       totalWorkingDays: data['total_working_days'] ?? 0,

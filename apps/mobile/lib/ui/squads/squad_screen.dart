@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/placement_teams_repository.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/premium_card.dart';
@@ -62,7 +63,7 @@ class _FeedEntry {
 }
 
 class _SquadScreenState extends State<SquadScreen> {
-  int _selectedTab = 0; // 0 = My Squad, 1 = All 2026 Teams
+  int _selectedTab = 0; // 0 = My squad, 1 = All squads
   bool _loading = true;
   String? _error;
   String? _teamName;
@@ -74,6 +75,7 @@ class _SquadScreenState extends State<SquadScreen> {
   // All Teams from Database
   List<PlacementTeam> _allTeams = const [];
   bool _allTeamsLoading = false;
+  bool _allTeamsFailed = false;
 
   // Search in All Teams
   final TextEditingController _searchCtrl = TextEditingController();
@@ -101,9 +103,13 @@ class _SquadScreenState extends State<SquadScreen> {
 
   Future<void> _loadAllTeams({bool force = false}) async {
     if (_allTeams.isNotEmpty && !force) return;
-    setState(() => _allTeamsLoading = true);
+    setState(() {
+      _allTeamsLoading = true;
+      _allTeamsFailed = false;
+    });
     try {
-      final teams = await PlacementTeamsRepository().getTeams(forceRefresh: force);
+      final teams =
+          await PlacementTeamsRepository().getTeams(forceRefresh: force);
       if (!mounted) return;
       setState(() {
         _allTeams = teams;
@@ -111,7 +117,10 @@ class _SquadScreenState extends State<SquadScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _allTeamsLoading = false);
+      setState(() {
+        _allTeamsLoading = false;
+        _allTeamsFailed = true;
+      });
     }
   }
 
@@ -121,80 +130,40 @@ class _SquadScreenState extends State<SquadScreen> {
       _error = null;
     });
     try {
+      // Null when the member is not in a squad.
       final result = await Supabase.instance.client.rpc('get_my_squad') as Map?;
       if (!mounted) return;
-
-      if (result != null) {
-        final members = (result['members'] as List? ?? const [])
+      setState(() {
+        _teamName = result?['team_name']?.toString();
+        _teamCode = result?['team_code']?.toString();
+        _objective = result?['objective']?.toString();
+        _members = (result?['members'] as List? ?? const [])
             .whereType<Map>()
             .map((m) => _SquadMember.fromMap(Map<String, dynamic>.from(m)))
             .toList();
-        final feed = (result['feed'] as List? ?? const [])
+        _feed = (result?['feed'] as List? ?? const [])
             .whereType<Map>()
             .map((f) => _FeedEntry.fromMap(Map<String, dynamic>.from(f)))
             .toList();
-
-        setState(() {
-          _teamName = result['team_name']?.toString();
-          _teamCode = result['team_code']?.toString();
-          _objective = result['objective']?.toString();
-          _members = members;
-          _feed = feed;
-          _loading = false;
-        });
-      } else {
-        await _applyDynamicFallback();
-      }
+        _loading = false;
+      });
     } catch (_) {
       if (!mounted) return;
-      await _applyDynamicFallback();
-    }
-  }
-
-  Future<void> _applyDynamicFallback() async {
-    final user = context.read<UserProvider>().currentUser;
-    if (user != null && user.regNo.isNotEmpty) {
-      final matchedTeam = await PlacementTeamsRepository().findTeamForRollNo(user.regNo);
-      if (matchedTeam != null && mounted) {
-        setState(() {
-          _teamName = matchedTeam.teamName;
-          _teamCode = matchedTeam.teamCode;
-          _objective = matchedTeam.objective ??
-              'Complete combined CodeBox quests and maintain active Daily Five streaks.';
-          _members = matchedTeam.members
-              .map((m) => _SquadMember(
-                    id: m.id.isNotEmpty ? m.id : m.rollNo,
-                    name: m.name,
-                    regNo: m.rollNo,
-                    isTeamLeader: m.isLeader,
-                    currentStreak: 0,
-                    verifiedQuestCount: 0,
-                  ))
-              .toList();
-          _feed = const [];
-          _loading = false;
-          _error = null;
-        });
-        return;
-      }
-    }
-
-    if (mounted) {
       setState(() {
-        _teamName = null;
-        _members = const [];
         _loading = false;
-        _error = null;
+        _error = 'Your squad could not be refreshed.';
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final batchCode =
+        context.watch<UserProvider>().currentUser?.batchCode ?? '';
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
-        title: Text('Placement 2026 Squads',
+        title: Text(batchCode.isEmpty ? 'Squads' : '$batchCode squads',
             style: GoogleFonts.sora(fontWeight: FontWeight.w900, fontSize: 18)),
         backgroundColor: Colors.white,
         elevation: 0,
@@ -215,7 +184,9 @@ class _SquadScreenState extends State<SquadScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedTab == 0 ? Colors.white : Colors.transparent,
+                        color: _selectedTab == 0
+                            ? Colors.white
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                         boxShadow: _selectedTab == 0
                             ? [
@@ -237,7 +208,7 @@ class _SquadScreenState extends State<SquadScreen> {
                                   ? AppTheme.accentCoral
                                   : AppTheme.mutedText),
                           const SizedBox(width: 6),
-                          Text('My Squad',
+                          Text('My squad',
                               style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: _selectedTab == 0
@@ -257,7 +228,9 @@ class _SquadScreenState extends State<SquadScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedTab == 1 ? Colors.white : Colors.transparent,
+                        color: _selectedTab == 1
+                            ? Colors.white
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                         boxShadow: _selectedTab == 1
                             ? [
@@ -279,7 +252,7 @@ class _SquadScreenState extends State<SquadScreen> {
                                   ? AppTheme.accentCoral
                                   : AppTheme.mutedText),
                           const SizedBox(width: 6),
-                          Text('All 21 Teams',
+                          Text('All squads',
                               style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: _selectedTab == 1
@@ -303,10 +276,12 @@ class _SquadScreenState extends State<SquadScreen> {
   }
 
   Widget _buildMySquadTab() {
+    final teamLeaderLabel =
+        context.watch<OrgSettingsProvider>().settings.labels.teamLeader;
     return RefreshIndicator(
       onRefresh: _load,
       child: _loading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppTheme.accentCoral))
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -321,7 +296,7 @@ class _SquadScreenState extends State<SquadScreen> {
                           color: const Color(0xFFFFF4ED),
                           borderRadius: BorderRadius.circular(16)),
                       child: Row(children: [
-                        const Icon(LucideIcons.wifiOff,
+                        Icon(LucideIcons.wifiOff,
                             size: 18, color: AppTheme.accentCoral),
                         const SizedBox(width: 10),
                         Expanded(
@@ -339,13 +314,13 @@ class _SquadScreenState extends State<SquadScreen> {
                         icon: LucideIcons.usersRound,
                         title: 'No squad assigned yet',
                         message:
-                            'You can browse all 21 Placement 2026 teams in the tab above to find your squad.',
+                            'Your squad appears here once the placement team has assigned you to one.',
                       ),
                       const SizedBox(height: 16),
                       FilledButton.icon(
                         onPressed: () => setState(() => _selectedTab = 1),
                         icon: const Icon(LucideIcons.usersRound, size: 16),
-                        label: const Text('Browse All 2026 Teams'),
+                        label: const Text('Browse all squads'),
                       ),
                     ],
                   )
@@ -399,7 +374,7 @@ class _SquadScreenState extends State<SquadScreen> {
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFFFD4BF))),
                       child: Row(children: [
-                        const Icon(LucideIcons.target,
+                        Icon(LucideIcons.target,
                             size: 18, color: AppTheme.accentCoral),
                         const SizedBox(width: 10),
                         Expanded(
@@ -478,12 +453,12 @@ class _SquadScreenState extends State<SquadScreen> {
                                                   .withValues(alpha: .1),
                                               borderRadius:
                                                   BorderRadius.circular(20)),
-                                          child: Text('Team Leader',
+                                          child: Text(teamLeaderLabel,
                                               style: GoogleFonts.inter(
                                                   fontSize: 9,
                                                   fontWeight: FontWeight.w800,
-                                                  color: AppTheme
-                                                      .primaryPurple)),
+                                                  color:
+                                                      AppTheme.primaryPurple)),
                                         ),
                                       ],
                                     ]),
@@ -561,8 +536,7 @@ class _SquadScreenState extends State<SquadScreen> {
                               ),
                               Text(_relativeTime(f.completedAt),
                                   style: GoogleFonts.inter(
-                                      fontSize: 9,
-                                      color: AppTheme.mutedText)),
+                                      fontSize: 9, color: AppTheme.mutedText)),
                             ]),
                           ),
                         )),
@@ -582,7 +556,7 @@ class _SquadScreenState extends State<SquadScreen> {
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text('Syncing placement teams from database...'),
+              Text('Loading squads...'),
             ],
           ),
         ),
@@ -599,19 +573,24 @@ class _SquadScreenState extends State<SquadScreen> {
               const Icon(LucideIcons.users, size: 40, color: Colors.grey),
               const SizedBox(height: 12),
               Text(
-                'Could not load placement teams right now.',
-                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                _allTeamsFailed
+                    ? 'Squads could not be loaded.'
+                    : 'No squads have been created yet.',
+                style: GoogleFonts.inter(
+                    fontSize: 14, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                'Make sure your database connection is active.',
+                _allTeamsFailed
+                    ? 'Check your connection and try again.'
+                    : 'They appear here once the placement team sets them up.',
                 style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => _loadAllTeams(force: true),
                 icon: const Icon(LucideIcons.refreshCw, size: 16),
-                label: const Text('Retry'),
+                label: Text(_allTeamsFailed ? 'Retry' : 'Refresh'),
               ),
             ],
           ),
@@ -619,6 +598,12 @@ class _SquadScreenState extends State<SquadScreen> {
       );
     }
 
+    final registerNumberLabel = context
+        .watch<OrgSettingsProvider>()
+        .settings
+        .identity
+        .registerNumberLabel
+        .toLowerCase();
     final filteredTeams = _allTeams.where((team) {
       if (_searchQuery.isEmpty) return true;
       final matchTeam = team.teamName.toLowerCase().contains(_searchQuery) ||
@@ -640,8 +625,9 @@ class _SquadScreenState extends State<SquadScreen> {
               TextField(
                 controller: _searchCtrl,
                 decoration: InputDecoration(
-                  hintText: 'Search by roll no or name (e.g. 26MX...)...',
-                  hintStyle: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+                  hintText: 'Search by name or $registerNumberLabel',
+                  hintStyle:
+                      GoogleFonts.inter(fontSize: 13, color: Colors.grey),
                   prefixIcon: const Icon(LucideIcons.search, size: 18),
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(
@@ -660,15 +646,10 @@ class _SquadScreenState extends State<SquadScreen> {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text('PSG Tech · Placement Squads',
-                      style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.mutedText)),
                   Text(
-                    '${filteredTeams.length} / ${_allTeams.length} Teams',
+                    '${filteredTeams.length} / ${_allTeams.length} squads',
                     style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -691,7 +672,7 @@ class _SquadScreenState extends State<SquadScreen> {
                         const Icon(LucideIcons.searchX,
                             size: 36, color: Colors.grey),
                         const SizedBox(height: 12),
-                        Text('No teams or members match "$_searchQuery"',
+                        Text('No squads or members match "$_searchQuery"',
                             style: GoogleFonts.inter(
                                 fontSize: 13, color: Colors.grey)),
                       ],
@@ -705,7 +686,8 @@ class _SquadScreenState extends State<SquadScreen> {
                     itemCount: filteredTeams.length,
                     itemBuilder: (context, index) {
                       final team = filteredTeams[index];
-                      return _TeamDirectoryCard(team: team, searchQuery: _searchQuery);
+                      return _TeamDirectoryCard(
+                          team: team, searchQuery: _searchQuery);
                     },
                   ),
                 ),
@@ -771,12 +753,15 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      'T${widget.team.teamNumber.toString().padLeft(2, '0')}',
-                      style: GoogleFonts.sora(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
+                    padding: const EdgeInsets.all(5),
+                    child: FittedBox(
+                      child: Text(
+                        widget.team.teamCode,
+                        style: GoogleFonts.sora(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -787,10 +772,14 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                       children: [
                         Row(
                           children: [
-                            Text(widget.team.teamName,
-                                style: GoogleFonts.sora(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800)),
+                            Flexible(
+                              child: Text(widget.team.teamName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.sora(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800)),
+                            ),
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -799,7 +788,8 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                                 color: const Color(0xFFF0F2F6),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text('${widget.team.members.length} members',
+                              child: Text(
+                                  '${widget.team.members.length} members',
                                   style: GoogleFonts.inter(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w600,
@@ -820,8 +810,7 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                               TextSpan(
                                   text: '${leader.name} (${leader.rollNo})',
                                   style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      color: Colors.black87)),
+                                      fontSize: 11, color: Colors.black87)),
                             ]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -843,9 +832,7 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                 children: widget.team.members.map((member) {
                   final isLeader = member.isLeader;
                   final isSearched = widget.searchQuery.isNotEmpty &&
-                      (member.name
-                              .toLowerCase()
-                              .contains(widget.searchQuery) ||
+                      (member.name.toLowerCase().contains(widget.searchQuery) ||
                           member.rollNo
                               .toLowerCase()
                               .contains(widget.searchQuery));
@@ -892,9 +879,8 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                             member.name,
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              fontWeight: isLeader
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
+                              fontWeight:
+                                  isLeader ? FontWeight.w800 : FontWeight.w600,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -905,8 +891,8 @@ class _TeamDirectoryCardState extends State<_TeamDirectoryCard> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryPurple
-                                  .withValues(alpha: .12),
+                              color:
+                                  AppTheme.primaryPurple.withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(

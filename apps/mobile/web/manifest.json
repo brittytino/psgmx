@@ -1,13 +1,13 @@
 {
-    "name": "PSGMX",
-    "short_name": "PSGMX",
+    "name": "Placement Platform",
+    "short_name": "Placement",
     "id": "/?source=pwa",
     "start_url": "/?source=pwa",
     "scope": "/",
     "display": "standalone",
     "background_color": "#FFFBF7",
     "theme_color": "#FFFBF7",
-    "description": "Placement Preparation Program for PSG Technology - MCA",
+    "description": "Placement preparation for students",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

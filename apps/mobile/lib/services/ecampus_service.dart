@@ -9,7 +9,7 @@ import 'trusted_api_response.dart';
 
 /// Attendance-only eCampus access. The mobile build contains no integration
 /// secret; refresh requests are authenticated with the student's Supabase
-/// session and brokered by the trusted PSGMX web API.
+/// session and brokered by the web app.
 class EcampusService {
   static final EcampusService _instance = EcampusService._internal();
   factory EcampusService() => _instance;
@@ -21,7 +21,7 @@ class EcampusService {
     final token = _supabase.auth.currentSession?.accessToken;
     if (token == null) throw Exception('Please sign in again.');
     final response = await http.post(
-      Uri.parse('${SupabaseConfig.appApiUrl}/api/ecampus/sync'),
+      Uri.parse('${SupabaseConfig.webAppUrl}/api/ecampus/sync'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
@@ -63,15 +63,5 @@ class EcampusService {
         .eq('reg_no', rollno)
         .map((rows) =>
             rows.isEmpty ? null : EcampusAttendance.fromSupabase(rows.first));
-  }
-
-  Stream<EcampusWeeklyTimetable?> timetableStream(String rollno) {
-    return _supabase
-        .from('ecampus_weekly_timetable')
-        .stream(primaryKey: ['id'])
-        .eq('reg_no', rollno)
-        .map((rows) => rows.isEmpty
-            ? null
-            : EcampusWeeklyTimetable.fromSupabase(rows.first));
   }
 }

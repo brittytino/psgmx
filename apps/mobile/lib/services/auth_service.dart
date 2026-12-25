@@ -12,11 +12,10 @@ import 'trusted_api_response.dart';
 /// AuthService: Secure OTP-based authentication using Supabase Auth
 ///
 /// FLOW:
-/// 1. User enters an approved personal or college email
-/// 2. Trusted backend checks the private roster and sends the OTP
-/// 3. OTP sent to email via Supabase
-/// 4. User enters OTP -> Session created
-/// 5. If new user, profile created from whitelist automatically
+/// 1. The member enters an email address that is on the roster
+/// 2. The web app checks the roster and emails a one-time code
+/// 3. The member enters the code and a session is created
+/// 4. On first sign-in the profile is created from the roster entry
 class AuthService {
   final SupabaseService _supabaseService;
 
@@ -34,17 +33,16 @@ class AuthService {
   /// Get current session
   Session? get currentSession => _supabaseService.auth.currentSession;
 
-  /// STEP 1: VALIDATE EMAIL & SEND OTP (Resend Broker Only)
+  /// Step 1: check the address and ask the web app to email a code.
   Future<bool> sendOtpToEmail(String email) async {
     try {
       email = email.trim().toLowerCase();
       if (!_looksLikeEmail(email)) {
         throw Exception('Enter a valid email address.');
       }
-      debugPrint('[AuthService] Requesting Resend OTP for: $email');
 
       var targetUrl =
-          Uri.parse('${SupabaseConfig.appApiUrl}/api/auth/request-otp');
+          Uri.parse('${SupabaseConfig.webAppUrl}/api/auth/request-otp');
       var response = await http
           .post(
             targetUrl,
@@ -72,8 +70,7 @@ class AuthService {
         response,
         fallbackMessage: 'Could not reach the login service. Please try again.',
       );
-      debugPrint(
-          '[AuthService] ✅ OTP issued via Resend API (notifications@psgmx.tech)');
+      debugPrint('[AuthService] Sign-in code requested');
       return true;
     } on AuthException catch (e) {
       if (e.message.contains('rate limit')) {
@@ -81,14 +78,15 @@ class AuthService {
       }
       throw Exception(e.message);
     } catch (e) {
-      debugPrint('[AuthService] Resend OTP error: $e');
+      debugPrint('[AuthService] Sign-in code request failed: $e');
       final errStr = e.toString().toLowerCase();
       if (errStr.contains('load failed') || errStr.contains('xmlhttprequest')) {
-        throw Exception('Network connection failed. Please check your internet connection or try again.');
+        throw Exception(
+            'Network connection failed. Please check your internet connection or try again.');
       }
       if (e is Exception) rethrow;
       throw Exception(
-          'Could not send verification code via Resend. Please try again.');
+          'Could not send the verification code. Please try again.');
     }
   }
 
@@ -99,9 +97,9 @@ class AuthService {
         email.length <= 254;
   }
 
-  /// STEP 2: VERIFY OTP through the trusted backend so lockout policy is
+  /// Step 2: verify the code through the web app so lockout policy is
   /// shared across devices and cannot be bypassed by restarting the app.
-  Future<String?> verifyOtp({
+  Future<void> verifyOtp({
     required String email,
     required String otp,
   }) async {
@@ -116,7 +114,7 @@ class AuthService {
 
       final response = await http
           .post(
-            Uri.parse('${SupabaseConfig.appApiUrl}/api/auth/verify'),
+            Uri.parse('${SupabaseConfig.webAppUrl}/api/auth/verify'),
             headers: const {
               'Content-Type': 'application/json',
               'x-psgmx-client': 'mobile',
@@ -143,13 +141,7 @@ class AuthService {
         throw Exception('Verification failed. Please try again.');
       }
 
-      final profileId = payload['user'] is Map
-          ? (payload['user']['id']?.toString())
-          : null;
-
-      debugPrint('[AuthService] ✅ OTP verified successfully');
-      debugPrint('[AuthService] User authenticated, profileId: $profileId');
-      return profileId;
+      debugPrint('[AuthService] Code verified');
     } catch (e) {
       debugPrint('[AuthService] Unexpected error: $e');
       throw trustedApiErrorMessage(
@@ -160,83 +152,27 @@ class AuthService {
     }
   }
 
-  /// Fetch user profile
-  Future<AppUser?> getUserProfile(String userId, {String? profileId}) async {
+  /// Loads the signed-in member's profile, creating it from the roster on
+  /// first sign-in. Personal and college logins resolve to the same profile.
+  Future<AppUser?> getUserProfile() async {
     try {
-      // 1. Primary: RPC get_my_profile (resolves logical student profile)
-      final rows = await _supabaseService.client.rpc('get_my_profile');
-      Map<String, dynamic>? response;
-      if (rows is List && rows.isNotEmpty && rows.first is Map) {
-        response = Map<String, dynamic>.from(rows.first as Map);
-      } else if (rows is Map) {
-        response = Map<String, dynamic>.from(rows);
-      }
-
-      // 2. Profile ID returned from /api/auth/verify response
-      if (response == null && profileId != null && profileId.isNotEmpty) {
-        response = await _supabaseService.client
-            .from('users')
-            .select('*, batches(status)')
-            .eq('id', profileId)
-            .maybeSingle();
-      }
-
-      // 3. Resolve via current_user_id() RPC or user_auth_identities table
-      if (response == null) {
-        final logicalId =
-            await LogicalIdentity.currentUserId(_supabaseService.client);
-        if (logicalId != null && logicalId.isNotEmpty && logicalId != userId) {
-          response = await _supabaseService.client
-              .from('users')
-              .select('*, batches(status)')
-              .eq('id', logicalId)
-              .maybeSingle();
-        }
-      }
-
-      // 4. Try user_auth_identities mapping table
-      if (response == null) {
-        final identity = await _supabaseService.client
-            .from('user_auth_identities')
-            .select('user_id')
-            .eq('auth_user_id', userId)
-            .maybeSingle();
-        if (identity != null && identity['user_id'] != null) {
-          response = await _supabaseService.client
-              .from('users')
-              .select('*, batches(status)')
-              .eq('id', identity['user_id'])
-              .maybeSingle();
-        }
-      }
-
-      // 5. Direct fallback: eq('id', userId)
-      response ??= await _supabaseService.client
-          .from('users')
-          .select('*, batches(status)')
-          .eq('id', userId)
-          .maybeSingle();
-
-      if (response == null) {
-        debugPrint(
-            '[AuthService] ❌ Profile could not be found or created for user ID: $userId');
+      final client = _supabaseService.client;
+      final rows = await client.rpc('get_my_profile');
+      if (rows is! List || rows.isEmpty) {
+        debugPrint('[AuthService] No profile exists for this account');
         return null;
       }
-
-      if (response['batch_id'] != null && response['batches'] == null) {
-        try {
-          final batch = await _supabaseService.client
-              .from('batches')
-              .select('status')
-              .eq('id', response['batch_id'])
-              .maybeSingle();
-          response['batches'] = batch;
-        } catch (_) {}
+      final profile = Map<String, dynamic>.from(rows.first as Map);
+      if (profile['batch_id'] != null) {
+        profile['batches'] = await client
+            .from('batches')
+            .select('batch_code, status')
+            .eq('id', profile['batch_id'])
+            .maybeSingle();
       }
-      debugPrint('[AuthService] Profile loaded');
-      return AppUser.fromJson(response);
+      return AppUser.fromMap(profile);
     } catch (e) {
-      debugPrint('[AuthService] ❌ Error fetching profile: $e');
+      debugPrint('[AuthService] Error fetching profile: $e');
       return null;
     }
   }

@@ -310,8 +310,7 @@ class _ArchiveNotice extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(children: [
-          const Icon(LucideIcons.wifiOff,
-              size: 18, color: AppTheme.accentCoral),
+          Icon(LucideIcons.wifiOff, size: 18, color: AppTheme.accentCoral),
           const SizedBox(width: 10),
           Expanded(
               child: Text(message, style: GoogleFonts.inter(fontSize: 11))),

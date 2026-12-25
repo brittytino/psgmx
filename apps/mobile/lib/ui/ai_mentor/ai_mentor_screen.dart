@@ -55,15 +55,6 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
     "Hello! Step by step, problem by problem—we're making progress. How can I help you today?",
   ];
 
-  // Quick prompts are discovery shortcuts; answers always come from the live,
-  // authenticated and Knowledge-Brain-grounded AI service.
-  static const Set<String> _quickPromptKeys = {
-    'dsa_study_plan',
-    'aptitude_prep_tips',
-    'mock_interview_tips',
-    'interview_patterns',
-  };
-
   @override
   void initState() {
     super.initState();
@@ -138,9 +129,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   }
 
   /// Bare greetings/thanks get a canned instant reply instead of a live AI
-  /// call — there's nothing to ground against, and it saves an OpenRouter
-  /// call on the free tier. Every substantive question still goes through
-  /// the live, Knowledge-Brain-grounded AI service below.
+  /// call: there is nothing to look up, and it costs no model usage.
   bool _isSimpleGreeting(String message) {
     final clean =
         message.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), '');
@@ -174,35 +163,16 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
     return false;
   }
 
-  /// Quick prompts use the same grounded service as typed questions. The
-  /// prompt catalogue is only a discoverability aid, never a canned answer.
-  Future<String?> _getPredefinedNonRepeatingReply(String prompt) async {
-    return _service.sendMockInterviewMessage(
-      message: prompt,
-      history: _messages
-          .map((message) => {
-                'role': message.isUser ? 'user' : 'assistant',
-                'content': message.content,
-              })
-          .toList(),
-      offlineContext: _offlineContext,
-    );
-  }
-
   OfflineCompanionContext get _offlineContext {
     final user = context.read<UserProvider>().currentUser;
     final firstName = user?.name.trim().split(RegExp(r'\s+')).firstOrNull;
-    final batchCode = user == null
-        ? null
-        : RegExp(r'\d{2}MX').firstMatch(user.regNo)?.group(0);
     return OfflineCompanionContext(
       firstName: firstName,
-      batchCode: batchCode,
       isSenior: user?.isActiveSenior ?? false,
     );
   }
 
-  Future<void> _sendMessage(String text, {bool isPredefined = false}) async {
+  Future<void> _sendMessage(String text) async {
     if (_isLoading) return; // Guard against overlapping requests (e.g. from
     // the TextField's onSubmitted firing repeatedly on Enter).
 
@@ -218,8 +188,8 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
           _simpleGreetingReplies[random.nextInt(_simpleGreetingReplies.length)];
       setState(() {
         _messages.add(_Message(messageText, true, _getCurrentTime()));
-        _messages.add(_Message(instantReply, false, _getCurrentTime(),
-            isScripted: true));
+        _messages.add(
+            _Message(instantReply, false, _getCurrentTime(), isScripted: true));
       });
       _scrollToBottom();
       return;
@@ -233,38 +203,16 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
     _scrollToBottom();
 
     try {
-      String? reply;
-
-      final normalized =
-          messageText.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
-      final isKnownPredefined =
-          isPredefined || _quickPromptKeys.contains(normalized);
-
-      if (isKnownPredefined) {
-        // Quick actions are live, authenticated AI requests too.
-        reply = await _getPredefinedNonRepeatingReply(messageText);
-      } else {
-        final history = _messages
-            .map((m) => {
-                  'role': m.isUser ? 'user' : 'assistant',
-                  'content': m.content,
-                })
-            .toList();
-
-        reply = await _service.sendMockInterviewMessage(
-          message: messageText,
-          history: history,
-          isResumeFeedback: false,
-          offlineContext: _offlineContext,
-        );
-      }
+      final reply = await _service.sendMessage(
+        messageText,
+        offlineContext: _offlineContext,
+      );
 
       if (mounted) {
         _stopThinkingAnimation();
         setState(() {
           _messages.add(_Message(
-            reply ??
-                'I am here with you. Let\'s try asking that again in a slightly different way!',
+            reply,
             false,
             _getCurrentTime(),
           ));
@@ -534,7 +482,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
                           child: Container(
                             margin: const EdgeInsets.all(6),
                             padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: AppTheme.accentCoral,
                               shape: BoxShape.circle,
                             ),
@@ -613,8 +561,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
             height: 13,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppTheme.accentCoral),
+              valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentCoral),
             ),
           ),
           const SizedBox(width: 10),
@@ -655,7 +602,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width * 0.78),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppTheme.accentCoral,
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(20),
@@ -677,7 +624,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
             Text(msg.time,
                 style: GoogleFonts.inter(fontSize: 8.5, color: Colors.grey)),
             const SizedBox(width: 4),
-            const Icon(Icons.done_all, size: 11, color: AppTheme.accentCoral),
+            Icon(Icons.done_all, size: 11, color: AppTheme.accentCoral),
           ],
         ),
       ],
@@ -795,7 +742,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
 
   Widget _buildPromptChip(IconData icon, String label) {
     return GestureDetector(
-      onTap: () => _sendMessage(label, isPredefined: true),
+      onTap: () => _sendMessage(label),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(

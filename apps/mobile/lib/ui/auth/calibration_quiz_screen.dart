@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../core/theme/app_theme.dart';
 
-/// The PRD's real 5-minute calibration (Ch. 3.2, Step 4): a target role
-/// family, a per-dimension confidence rating, practice availability, and a
-/// short non-graded adaptive sample — replacing the previous 3-question
-/// "vibe check" quiz whose score was computed client-side and then thrown
-/// away by `completeCalibration` without ever being used.
+/// First-run setup: a confidence rating per dimension, a target role family,
+/// practice availability, and a short sample of questions that is not graded.
 class CalibrationQuizScreen extends StatefulWidget {
   const CalibrationQuizScreen({super.key});
 
@@ -237,7 +237,7 @@ class _CalibrationQuizScreenState extends State<CalibrationQuizScreen> {
                         height: 1.2,
                         letterSpacing: -0.5,
                       ),
-                      children: const [
+                      children: [
                         TextSpan(text: 'Let\'s '),
                         TextSpan(
                             text: 'personalize\n',
@@ -365,7 +365,10 @@ class _CalibrationQuizScreenState extends State<CalibrationQuizScreen> {
             bottom: -24,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Image.asset('assets/images/onboarding/SmilingMascot.png',
-                  width: 110, height: 110, fit: BoxFit.contain, cacheWidth: 200),
+                  width: 110,
+                  height: 110,
+                  fit: BoxFit.contain,
+                  cacheWidth: 200),
               if (mascotLine != null) ...[
                 const SizedBox(width: 8),
                 Container(
@@ -568,23 +571,27 @@ class _CalibrationQuizScreenState extends State<CalibrationQuizScreen> {
                     onSelected: (_) => setState(() => _reminderWindow = w.$1),
                   );
                 }).toList()),
-            const SizedBox(height: 20),
-            Text('LeetCode username (optional — you can add this later too)',
-                style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.headingText)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _leetcodeCtrl,
-              decoration: InputDecoration(
-                hintText: 'e.g. tourist',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                isDense: true,
+            if (context
+                .watch<OrgSettingsProvider>()
+                .isEnabled(OrgFeature.leetcode)) ...[
+              const SizedBox(height: 20),
+              Text('LeetCode username (optional — you can add this later too)',
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.headingText)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _leetcodeCtrl,
+                decoration: InputDecoration(
+                  hintText: 'your-username',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  isDense: true,
+                ),
+                style: GoogleFonts.inter(fontSize: 12),
               ),
-              style: GoogleFonts.inter(fontSize: 12),
-            ),
+            ],
           ]),
         ),
       ),
@@ -594,7 +601,7 @@ class _CalibrationQuizScreenState extends State<CalibrationQuizScreen> {
   Widget _buildDiagnosticCard(
       ThemeData theme, Map<String, dynamic> question, int position) {
     if (_loadingDiagnostic) {
-      return const Center(
+      return Center(
           child: CircularProgressIndicator(color: AppTheme.accentCoral));
     }
     final options = (question['options'] as List? ?? const [])

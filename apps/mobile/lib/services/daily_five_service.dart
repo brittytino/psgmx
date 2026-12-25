@@ -7,170 +7,82 @@ import 'dart:convert';
 import '../data/local_database.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drift/drift.dart' as drift;
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Manages all Daily Five quiz operations:
-/// - Fetching today's 5 server-picked questions (answer key withheld
-///   until after submission — see get_daily_five_questions RPC)
-/// - Server-side grading (submit_daily_five_answers RPC — this client no
-///   longer computes or self-reports a score)
-/// - Updating streak state via the DB RPC functions
-/// - Managing freeze spending
+/// Daily Five: today's question set, grading, streaks and freezes.
+///
+/// The server picks the questions and grades the answers. This client never
+/// sees the correct options before submitting and never reports a score.
 class DailyFiveService {
   final SupabaseClient _supabase;
-  final Random _rng = Random();
 
   DailyFiveService(this._supabase);
 
-  static final List<DailyFiveQuestion> _kDefaultDailyQuestions = [
-    const DailyFiveQuestion(
-      id: 'd5-def-001',
-      questionText: 'What is the time complexity of searching an element in a balanced Binary Search Tree (BST)?',
-      options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
-      correctOption: 1,
-      topic: 'dsa',
-      difficulty: 'medium',
-      isActive: true,
-    ),
-    const DailyFiveQuestion(
-      id: 'd5-def-002',
-      questionText: 'A number is first increased by 20% and then decreased by 20%. What is the net percentage change?',
-      options: ['No change', '4% decrease', '4% increase', '20% decrease'],
-      correctOption: 1,
-      topic: 'aptitude',
-      difficulty: 'medium',
-      isActive: true,
-    ),
-    const DailyFiveQuestion(
-      id: 'd5-def-003',
-      questionText: 'In relational database design, which normal form eliminates transitive dependency?',
-      options: ['1NF', '2NF', '3NF', 'BCNF'],
-      correctOption: 2,
-      topic: 'dbms',
-      difficulty: 'medium',
-      isActive: true,
-    ),
-    const DailyFiveQuestion(
-      id: 'd5-def-004',
-      questionText: 'Which condition is NOT strictly required for a deadlock to occur in an operating system?',
-      options: ['Mutual exclusion', 'Hold and wait', 'Preemption allowed', 'Circular wait'],
-      correctOption: 2,
-      topic: 'core_cs',
-      difficulty: 'medium',
-      isActive: true,
-    ),
-    const DailyFiveQuestion(
-      id: 'd5-def-005',
-      questionText: 'Which OOP principle allows a single interface to control access to different underlying implementations?',
-      options: ['Encapsulation', 'Polymorphism', 'Inheritance', 'Abstraction'],
-      correctOption: 1,
-      topic: 'oop',
-      difficulty: 'easy',
-      isActive: true,
-    ),
-  ];
-
   // ── Questions ──────────────────────────────────────────────────────────────
 
-  /// Draws 5 random active questions from the `question_bank` table.
+  static const _cachedSetKey = 'daily_five_cached_set';
+
+  /// Identifies one member's set for one day. The server's day is UTC.
+  static String _setKey(String userId) =>
+      '$userId|${DateTime.now().toUtc().toIso8601String().substring(0, 10)}';
+
+  /// Today's five questions, chosen by the server.
   ///
-  /// Resilient multi-tier strategy:
-  /// 1. Tries server-picked RPC `get_daily_five_questions`
-  /// 2. If RPC fails, tries direct query from `question_bank`
-  /// 3. If offline or network error, reads from Drift cache
-  /// 4. If Drift cache is empty, uses built-in default MCA question bank
+  /// When the server cannot be reached, the set downloaded earlier today is
+  /// used, because those are the questions the answers will be graded against.
+  /// Throws if there is no such set.
   Future<DailyFiveSession> fetchTodaysSession(String userId) async {
-    // 1. Try server RPC or direct table query if online
     try {
-      final connectivityResult = await Connectivity().checkConnectivity();
-      final isOffline = connectivityResult.contains(ConnectivityResult.none);
-
-      if (!isOffline) {
-        try {
-          final response = await _supabase.rpc('get_daily_five_questions', params: {
-            'p_user_id': userId,
-          });
-
-          if (response is List && response.isNotEmpty) {
-            final selected = response
-                .map((r) => DailyFiveQuestion.fromMap(r as Map<String, dynamic>))
-                .toList();
-
-            if (selected.isNotEmpty) {
-              _cacheQuestionsInDrift(selected);
-              debugPrint('[DailyFiveService] Loaded ${selected.length} questions via get_daily_five_questions RPC');
-              return DailyFiveSession(questions: selected);
-            }
-          }
-        } catch (rpcError) {
-          debugPrint('[DailyFiveService] RPC error ($rpcError), falling back to direct question_bank query');
-          try {
-            final directRows = await _supabase
-                .from('question_bank')
-                .select('id, question_text, options, topic, difficulty')
-                .eq('is_active', true)
-                .limit(25);
-
-            if (directRows.isNotEmpty) {
-              final questions = directRows
-                  .map((r) => DailyFiveQuestion.fromMap(r))
-                  .toList();
-              questions.shuffle(_rng);
-              final selected = questions.take(5).toList();
-              _cacheQuestionsInDrift(selected);
-              debugPrint('[DailyFiveService] Loaded ${selected.length} questions via direct table query');
-              return DailyFiveSession(questions: selected);
-            }
-          } catch (directError) {
-            debugPrint('[DailyFiveService] Direct table query error: $directError');
-          }
-        }
-      }
-    } catch (netError) {
-      debugPrint('[DailyFiveService] Network check error: $netError');
-    }
-
-    // 2. Offline / Drift Cache
-    try {
-      debugPrint('[DailyFiveService] Loading from Drift cache...');
-      final cached = await localDb.select(localDb.dailyFiveCache).get();
-      if (cached.isNotEmpty) {
-        final questions = cached.map((c) {
-          final optsList = (jsonDecode(c.optionsJson) as List)
-              .map((e) => e.toString())
-              .toList();
-          return DailyFiveQuestion(
-            id: c.id,
-            questionText: c.questionText,
-            options: optsList,
-            correctOption: c.correctOption == -1 ? null : c.correctOption,
-            topic: c.topic,
-            difficulty: c.difficulty,
-            isActive: c.isActive,
-          );
-        }).toList();
-
-        questions.shuffle(_rng);
-        final selected = questions.take(5).toList();
-        debugPrint('[DailyFiveService] Loaded ${selected.length} questions from Drift cache');
-        return DailyFiveSession(questions: selected);
-      }
-    } catch (cacheError) {
-      debugPrint('[DailyFiveService] Drift cache error: $cacheError');
-    }
-
-    // 3. Guaranteed built-in offline session
-    debugPrint('[DailyFiveService] Using default question set');
-    try {
-      final fallbackList = List<DailyFiveQuestion>.from(_kDefaultDailyQuestions)..shuffle(_rng);
-      try { _cacheQuestionsInDrift(fallbackList); } catch (_) {}
-      return DailyFiveSession(questions: fallbackList.take(5).toList());
-    } catch (_) {
-      return DailyFiveSession(questions: _kDefaultDailyQuestions.take(5).toList());
+      final rows = await _supabase
+          .rpc('get_daily_five_questions', params: {'p_user_id': userId});
+      final questions = (rows as List)
+          .map((r) => DailyFiveQuestion.fromMap(Map<String, dynamic>.from(r)))
+          .toList();
+      await _cacheTodaysSet(userId, questions);
+      return DailyFiveSession(questions: questions);
+    } on PostgrestException {
+      // The server answered: already completed, or too few questions.
+      rethrow;
+    } catch (error) {
+      debugPrint('[DailyFiveService] Questions unavailable: $error');
+      final cached = await _readTodaysCachedSet(userId);
+      if (cached.isEmpty) rethrow;
+      return DailyFiveSession(questions: cached);
     }
   }
 
-  Future<void> _cacheQuestionsInDrift(List<DailyFiveQuestion> questions) async {
+  Future<List<DailyFiveQuestion>> _readTodaysCachedSet(String userId) async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_cachedSetKey) != _setKey(userId)) return const [];
+      final rows = await localDb.select(localDb.dailyFiveCache).get();
+      return [
+        for (final row in rows)
+          DailyFiveQuestion(
+            id: row.id,
+            questionText: row.questionText,
+            options: (jsonDecode(row.optionsJson) as List)
+                .map((option) => option.toString())
+                .toList(),
+            correctOption: row.correctOption == -1 ? null : row.correctOption,
+            topic: row.topic,
+            difficulty: row.difficulty,
+            isActive: row.isActive,
+          ),
+      ];
+    } catch (error) {
+      debugPrint('[DailyFiveService] Cached questions unavailable: $error');
+      return const [];
+    }
+  }
+
+  Future<void> _cacheTodaysSet(
+    String userId,
+    List<DailyFiveQuestion> questions,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cachedSetKey);
       await localDb.delete(localDb.dailyFiveCache).go(); // Clear old cache
       await localDb.batch((batch) {
         batch.insertAll(
@@ -189,10 +101,9 @@ class DailyFiveService {
               )),
         );
       });
-      debugPrint(
-          '[DailyFiveService] Successfully cached ${questions.length} questions to Drift');
+      await prefs.setString(_cachedSetKey, _setKey(userId));
     } catch (e) {
-      debugPrint('[DailyFiveService] Failed to cache to Drift: $e');
+      debugPrint('[DailyFiveService] Questions could not be cached: $e');
     }
   }
 
@@ -213,28 +124,9 @@ class DailyFiveService {
     }
   }
 
-  // ── Convenience aliases (used by UI screens) ───────────────────────────────
-
-  /// Alias for [fetchStreak] — used by DailyFiveScreen.
-  Future<DailyFiveStreak?> fetchMyStreak(String userId) => fetchStreak(userId);
-
-  /// Returns the 5 questions for today as a plain list (not wrapped in a session).
-  /// The screen builds its own [DailyFiveSession] from this.
-  Future<List<DailyFiveQuestion>> fetchDailyQuestions(String userId) async {
-    final session = await fetchTodaysSession(userId);
-    return session.questions;
-  }
-
-  /// Submits the student's answers for grading.
-  ///
-  /// CHANGED: previously took a pre-computed `accuracyRate` (graded
-  /// client-side, self-reported straight into increment_daily_five_streak
-  /// — a student could call that RPC directly with accuracyRate: 1.0
-  /// regardless of what they actually answered). Now takes the raw
-  /// answers and grades server-side via submit_daily_five_answers(),
-  /// which reads correct_option as the function owner (bypassing the
-  /// column-level REVOKE that blocks students from reading it directly)
-  /// and only then calls increment_daily_five_streak with a verified rate.
+  /// Submits the answers. `submit_daily_five_answers` grades them, records the
+  /// attempt and moves the streak. Offline, they are queued until the device
+  /// reconnects.
   Future<DailyFiveStreak> submitSession({
     required String userId,
     required Map<String, int> answersByQuestionId,
@@ -266,7 +158,7 @@ class DailyFiveService {
           longestStreak: st.longestStreak,
           freezesRemaining: st.freezesRemaining,
           freezesResetMonth: st.freezesResetMonth,
-          lastCompletedDate: DateTime.now(),
+          lastCompletedDate: DateTime.now().toUtc(),
           lastAccuracyRate: null, // pending server grading
           updatedAt: DateTime.now(),
         );
@@ -277,7 +169,7 @@ class DailyFiveService {
           longestStreak: 1,
           freezesRemaining: 2,
           freezesResetMonth: 'offline',
-          lastCompletedDate: DateTime.now(),
+          lastCompletedDate: DateTime.now().toUtc(),
           lastAccuracyRate: null,
           updatedAt: DateTime.now(),
         );
@@ -286,11 +178,6 @@ class DailyFiveService {
 
     final previousStreak = await fetchStreak(userId);
 
-    // Server-side grading — see submit_daily_five_answers() in
-    // supabase/migrations/10_sprint2_anticheat.sql. It grades, updates
-    // daily_five_attempts, flags impossibly-fast completions, calls
-    // increment_daily_five_streak() internally, and writes the audit log
-    // itself, so none of that is duplicated here anymore.
     final grading = await _supabase.rpc('submit_daily_five_answers', params: {
       'p_user_id': userId,
       'p_answers': answersByQuestionId,
@@ -347,7 +234,7 @@ class DailyFiveService {
       freezesRemaining: previousStreak?.freezesRemaining ?? 2,
       freezesResetMonth: previousStreak?.freezesResetMonth ??
           '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}',
-      lastCompletedDate: DateTime.now(),
+      lastCompletedDate: DateTime.now().toUtc(),
       lastAccuracyRate: accuracy,
       updatedAt: DateTime.now(),
     );
@@ -370,8 +257,8 @@ class DailyFiveService {
   /// Powers the full Q&A review screen when the user revisits later in the day.
   Future<DailyFiveSession?> fetchCompletedTodaysSession(String userId) async {
     try {
-      final res = await _supabase
-          .rpc('get_daily_five_completed_review', params: {'p_user_id': userId});
+      final res = await _supabase.rpc('get_daily_five_completed_review',
+          params: {'p_user_id': userId});
       if (res != null && res is Map) {
         final qList = res['questions'] as List?;
         if (qList != null && qList.isNotEmpty) {
@@ -409,41 +296,21 @@ class DailyFiveService {
     return null;
   }
 
-
-  /// Terminates the exam due to a proctoring violation.
-  /// Marks the user as participated (0% accuracy) so they can't re-take it today,
-  /// but forcefully resets their current streak to 0 as a penalty.
-  Future<DailyFiveStreak> terminateExam(String userId) async {
-    // 1. Log participation so they can't retake it
-    await _supabase.rpc('increment_daily_five_streak', params: {
-      'p_user_id': userId,
-      'p_accuracy_rate': 0.0,
-    });
-
-    // 2. Punish by resetting streak to 0 — via RPC, not a direct table
-    // write (Section 4.5: no client role should have direct UPDATE on
-    // daily_five_streaks; see 10_sprint2_anticheat.sql).
+  /// Ends today's attempt after too many proctoring warnings. The attempt
+  /// counts as taken with no answers, and the streak goes back to zero.
+  Future<DailyFiveStreak?> terminateExam(String userId) async {
+    await _supabase.rpc('submit_daily_five_answers',
+        params: {'p_user_id': userId, 'p_answers': <String, int>{}});
     await _supabase.rpc('reset_daily_five_streak_violation',
         params: {'p_user_id': userId});
 
-    // 3. Log violation
-    await _supabase.from('audit_logs').insert({
-      'actor_id': userId,
-      'action': 'EXAM_TERMINATED_VIOLATION',
-      'entity_type': 'daily_five_streaks',
-      'entity_id': null,
-    });
-
-    // 4. Update readiness score
     try {
       await ReadinessScoreService(_supabase).computeAndStore(userId);
     } catch (e) {
       debugPrint(
           '[DailyFiveService] Could not dynamically update readiness score: $e');
     }
-
-    final updated = await fetchStreak(userId);
-    return updated!;
+    return fetchStreak(userId);
   }
 
   /// Spends a freeze to preserve the streak after a missed day.
@@ -460,101 +327,5 @@ class DailyFiveService {
       debugPrint('[DailyFiveService] applyFreeze error: $e');
       return 'error';
     }
-  }
-
-  // ── Question Bank Management ───────────────────────────────────────────────
-
-  /// Returns all questions, including correct_option (for question bank
-  /// admin screen). Requires the `publish_tasks` permission or
-  /// Faculty/HOD role — enforced inside get_question_bank_full() itself,
-  /// since correct_option is column-REVOKEd for `authenticated` and a
-  /// raw select() can no longer read it at all (a bare select() here
-  /// would error the whole request for every caller, not just students).
-  Future<List<DailyFiveQuestion>> fetchAllQuestions() async {
-    final response = await _supabase.rpc('get_question_bank_full');
-    return (response as List)
-        .map((r) => DailyFiveQuestion.fromMap(r as Map<String, dynamic>))
-        .toList();
-  }
-
-  /// Creates a new question in the bank.
-  Future<DailyFiveQuestion> createQuestion({
-    required String createdBy,
-    required String questionText,
-    required List<String> options,
-    required int correctOption,
-    required String topic,
-    required String difficulty,
-  }) async {
-    assert(options.length == 4, 'Questions must have exactly 4 options');
-    assert(correctOption >= 0 && correctOption <= 3, 'Invalid correct option');
-
-    // Explicit column list on the returning select — never select()/select('*')
-    // on question_bank; correct_option is column-REVOKEd for `authenticated`
-    // (S1-style fix, Section 4.2), so a wildcard select would error even for
-    // the coordinator who just wrote it. The caller already knows
-    // correctOption locally (they just typed it in), so it's filled in below
-    // rather than re-fetched.
-    final response = await _supabase
-        .from('question_bank')
-        .insert({
-          'question_text': questionText,
-          'options': options,
-          'correct_option': correctOption,
-          'topic': topic,
-          'difficulty': difficulty,
-          'created_by': createdBy,
-        })
-        .select('id, question_text, options, topic, difficulty, is_active')
-        .single();
-
-    await _supabase.from('audit_logs').insert({
-      'actor_id': createdBy,
-      'action': 'CREATE_QUESTION',
-      'entity_type': 'question_bank',
-      'entity_id': null,
-      'metadata': {'topic': topic, 'difficulty': difficulty},
-    });
-
-    return DailyFiveQuestion.fromMap(
-        {...response, 'correct_option': correctOption});
-  }
-
-  /// Updates an existing question.
-  Future<void> updateQuestion({
-    required String questionId,
-    String? questionText,
-    List<String>? options,
-    int? correctOption,
-    String? topic,
-    String? difficulty,
-    bool? isActive,
-  }) async {
-    final updates = <String, dynamic>{};
-    if (questionText != null) updates['question_text'] = questionText;
-    if (options != null) updates['options'] = options;
-    if (correctOption != null) updates['correct_option'] = correctOption;
-    if (topic != null) updates['topic'] = topic;
-    if (difficulty != null) updates['difficulty'] = difficulty;
-    if (isActive != null) updates['is_active'] = isActive;
-
-    if (updates.isEmpty) return;
-    await _supabase.from('question_bank').update(updates).eq('id', questionId);
-  }
-
-  /// Soft-deletes a question by marking it inactive.
-  Future<void> deactivateQuestion(String questionId,
-      {required String deactivatedBy}) async {
-    await _supabase
-        .from('question_bank')
-        .update({'is_active': false}).eq('id', questionId);
-
-    await _supabase.from('audit_logs').insert({
-      'actor_id': deactivatedBy,
-      'action': 'DEACTIVATE_QUESTION',
-      'entity_type': 'question_bank',
-      'entity_id': null,
-      'metadata': {'question_id': questionId},
-    });
   }
 }

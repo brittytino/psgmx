@@ -309,7 +309,7 @@ class _KnowledgeBrainScreenState extends State<KnowledgeBrainScreen> {
                                   AppTheme.accentCoral.withValues(alpha: .09),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(LucideIcons.bookOpen,
+                            child: Icon(LucideIcons.bookOpen,
                                 size: 19, color: AppTheme.accentCoral),
                           ),
                           const SizedBox(width: 12),
@@ -373,8 +373,7 @@ class _KnowledgeNotice extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(children: [
-          const Icon(LucideIcons.wifiOff,
-              size: 18, color: AppTheme.accentCoral),
+          Icon(LucideIcons.wifiOff, size: 18, color: AppTheme.accentCoral),
           const SizedBox(width: 10),
           Expanded(
               child: Text(message, style: GoogleFonts.inter(fontSize: 11))),

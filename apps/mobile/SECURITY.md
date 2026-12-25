@@ -2,12 +2,7 @@
 
 ## Supported Versions
 
-Currently, only the latest version of PSGMX is supported for security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0.0 | :x:                |
+Security fixes are made in the latest version only.
 
 ## Reporting a Vulnerability
 

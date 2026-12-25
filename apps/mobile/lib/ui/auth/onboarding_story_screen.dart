@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/org_settings_provider.dart';
 
 class OnboardingStoryScreen extends StatefulWidget {
   const OnboardingStoryScreen({super.key});
@@ -39,6 +41,7 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final settings = context.watch<OrgSettingsProvider>().settings;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -85,32 +88,21 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
                 },
                 children: [
                   _StoryPage(
-                    titleSpan: const TextSpan(
+                    titleSpan: TextSpan(
                       children: [
-                        TextSpan(text: 'Built by an\n'),
+                        const TextSpan(text: 'Welcome to\n'),
                         TextSpan(
-                            text: 'MX',
+                            text: settings.appName,
                             style: TextStyle(color: AppTheme.accentCoral)),
-                        TextSpan(text: ' student,\nfor '),
-                        TextSpan(
-                            text: 'MX',
-                            style: TextStyle(color: AppTheme.accentCoral)),
-                        TextSpan(text: ' students.'),
                       ],
                     ),
-                    subtitle: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('From our dorm rooms to yours. ',
-                            style: GoogleFonts.inter(
-                                fontSize: 11,
-                                color: theme.textTheme.bodyMedium?.color
-                                    ?.withValues(alpha: 0.7),
-                                fontWeight: FontWeight.w500)),
-                        const Icon(LucideIcons.heart,
-                            color: AppTheme.accentCoral, size: 12),
-                      ],
-                    ),
+                    subtitle: Text(settings.tagline,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: theme.textTheme.bodyMedium?.color
+                                ?.withValues(alpha: 0.7),
+                            fontWeight: FontWeight.w500)),
                     bottomTitle: Column(
                       children: [
                         Container(
@@ -122,7 +114,10 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                        Text('Every feature you need,\nbuilt with love. ',
+                        Text(
+                            settings.institutionLine.isEmpty
+                                ? 'Everything you need to prepare.'
+                                : settings.institutionLine,
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                                 fontSize: 11,
@@ -130,14 +125,14 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
                                 fontWeight: FontWeight.w600,
                                 height: 1.4)),
                         const SizedBox(height: 4),
-                        const Icon(LucideIcons.heart,
+                        Icon(LucideIcons.heart,
                             color: AppTheme.accentCoral, size: 16),
                       ],
                     ),
-                    imagePath: 'assets/images/onboarding/studying.png',
+                    imagePath: 'assets/images/home/notebook.png',
                   ),
                   _StoryPage(
-                    titleSpan: const TextSpan(
+                    titleSpan: TextSpan(
                       children: [
                         TextSpan(text: 'One place.\n'),
                         TextSpan(
@@ -164,16 +159,16 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
                                     fontSize: 11,
                                     color: theme.textTheme.bodyMedium?.color,
                                     fontWeight: FontWeight.w600)),
-                            const Icon(LucideIcons.heart,
+                            Icon(LucideIcons.heart,
                                 color: AppTheme.accentCoral, size: 12),
                           ],
                         ),
                       ],
                     ),
-                    imagePath: 'assets/images/onboarding/glowing_app.png',
+                    imagePath: 'assets/images/home/benchMascot.png',
                   ),
                   _StoryPage(
-                    titleSpan: const TextSpan(
+                    titleSpan: TextSpan(
                       children: [
                         TextSpan(text: 'Your whole batch,\n'),
                         TextSpan(
@@ -184,7 +179,7 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
                     subtitle: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.heart,
+                        Icon(LucideIcons.heart,
                             color: AppTheme.accentCoral, size: 12),
                         const SizedBox(width: 6),
                         Text('Together, we grow.',
@@ -244,7 +239,7 @@ class _OnboardingStoryScreenState extends State<OnboardingStoryScreen> {
                                               color:
                                                   theme.colorScheme.onSurface)),
                                     ),
-                                    const Icon(LucideIcons.heart,
+                                    Icon(LucideIcons.heart,
                                         color: AppTheme.accentCoral, size: 12),
                                   ],
                                 ),

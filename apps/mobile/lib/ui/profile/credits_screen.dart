@@ -3,15 +3,20 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 
+/// About the app, using the institution's own name and settings.
 class CreditsScreen extends StatelessWidget {
   const CreditsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<OrgSettingsProvider>().settings;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
@@ -22,130 +27,41 @@ class CreditsScreen extends StatelessWidget {
           icon: const Icon(LucideIcons.chevronLeft),
           onPressed: () => context.pop(),
         ),
-        title: Text('About PSGMX',
+        title: Text('About',
             style: GoogleFonts.sora(fontSize: 18, fontWeight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: [
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF20163D), Color(0xFF613390)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF5B2A86).withValues(alpha: .2),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .14),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Image.asset(
-                      'assets/images/mascot.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                          LucideIcons.sparkles,
-                          color: Colors.white,
-                          size: 28),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('PSGMX',
-                            style: GoogleFonts.sora(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white)),
-                        Text('Placement preparation, made human.',
-                            style: GoogleFonts.inter(
-                                fontSize: 13, color: Colors.white70)),
-                      ],
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 20),
-                Text(
-                  'A continuing companion for PSG Tech MCA students — from first foundations to placement-ready proof.',
-                  style: GoogleFonts.inter(
-                      fontSize: 15,
-                      height: 1.55,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
+          _AppHeader(settings: settings),
           const SizedBox(height: 24),
-          const _SectionTitle(
-              title: 'Built for every stage',
-              subtitle: 'The experience adapts as each batch moves forward.'),
+          Text('One connected preparation loop',
+              style:
+                  GoogleFonts.sora(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Practise, reflect, and take the next useful step.',
+              style: GoogleFonts.inter(
+                  fontSize: 13, height: 1.4, color: AppTheme.mutedText)),
           const SizedBox(height: 12),
-          const Row(children: [
-            Expanded(
-              child: _JourneyCard(
-                label: '25MX',
-                title: 'Senior journey',
-                message: 'Turn preparation into verified interview evidence.',
-                icon: LucideIcons.briefcaseBusiness,
-                color: Color(0xFFFF6547),
-              ),
+          if (settings.isEnabled(OrgFeature.dailyFive))
+            const _FeatureTile(
+              icon: LucideIcons.target,
+              title: 'Daily Five',
+              message: 'Five questions a day that show where to focus next.',
             ),
-            SizedBox(width: 10),
-            Expanded(
-              child: _JourneyCard(
-                label: '26MX',
-                title: 'Junior journey',
-                message: 'Build strong daily foundations without the noise.',
-                icon: LucideIcons.sprout,
-                color: Color(0xFF7C3AED),
-              ),
+          if (settings.isEnabled(OrgFeature.aiSenior))
+            const _FeatureTile(
+              icon: LucideIcons.bot,
+              title: 'AI Senior',
+              message:
+                  'Personal coaching online, with useful guidance offline.',
             ),
-          ]),
-          const SizedBox(height: 24),
-          const _SectionTitle(
-              title: 'One connected preparation loop',
-              subtitle: 'Practice, reflect, and take the next useful step.'),
-          const SizedBox(height: 12),
-          const _FeatureTile(
-            icon: LucideIcons.target,
-            title: 'Daily Five',
-            message: 'Five targeted questions that reveal where to focus next.',
-          ),
-          const SizedBox(height: 10),
-          const _FeatureTile(
-            icon: LucideIcons.bot,
-            title: 'AI Senior · Spark',
-            message:
-                'Personalised online coaching with useful offline guidance.',
-          ),
-          const SizedBox(height: 10),
           const _FeatureTile(
             icon: LucideIcons.activity,
             title: 'Progress that means something',
-            message:
-                'Readiness is supported by fresh evidence, not empty points.',
+            message: 'Readiness comes from recent evidence, not empty points.',
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(
@@ -154,25 +70,16 @@ class CreditsScreen extends StatelessWidget {
               border: Border.all(color: const Color(0xFFFFD4BF)),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(LucideIcons.shieldCheck,
+              Icon(LucideIcons.shieldCheck,
                   color: AppTheme.accentCoral, size: 22),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Clear and responsible',
-                        style: GoogleFonts.inter(
-                            fontSize: 14, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text(
-                      'PSGMX supports preparation. NEO PAT remains the official source for drives, eligibility, shortlists, and offers.',
-                      style: GoogleFonts.inter(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: const Color(0xFF7C5B4A)),
-                    ),
-                  ],
+                child: Text(
+                  settings.communityDisclaimer,
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: const Color(0xFF7C5B4A)),
                 ),
               ),
             ]),
@@ -180,105 +87,121 @@ class CreditsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           FutureBuilder<PackageInfo>(
             future: PackageInfo.fromPlatform(),
-            builder: (context, snapshot) {
-              final version = snapshot.hasData
+            builder: (context, snapshot) => _InfoRow(
+              icon: LucideIcons.badgeInfo,
+              label: 'Installed version',
+              value: snapshot.hasData
                   ? '${snapshot.data!.version} (${snapshot.data!.buildNumber})'
-                  : 'Checking…';
-              return _InfoRow(
-                icon: LucideIcons.badgeInfo,
-                label: 'Installed version',
-                value: version,
-              );
-            },
+                  : 'Checking…',
+            ),
           ),
           const SizedBox(height: 10),
           _InfoRow(
-            icon: LucideIcons.bug,
+            icon: LucideIcons.lifeBuoy,
             label: 'Found a problem?',
-            value: 'Report it on GitHub',
-            onTap: () => launchUrl(
-              Uri.parse('https://github.com/brittytino/psgmx-placement-platform/issues'),
-              mode: LaunchMode.externalApplication,
-            ),
+            value: 'Get help',
+            onTap: () => context.push('/help-support'),
           ),
-          const SizedBox(height: 28),
-          Text('Built with care for MX students, seniors, and alumni.',
-              textAlign: TextAlign.center,
-              style:
-                  GoogleFonts.inter(fontSize: 12, color: AppTheme.mutedText)),
+          if (settings.website.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _InfoRow(
+              icon: LucideIcons.globe,
+              label: 'Website',
+              value: Uri.tryParse(settings.website)?.host ?? settings.website,
+              onTap: () => _openWebsite(context, settings.website),
+            ),
+          ],
+          const SizedBox(height: 10),
+          _InfoRow(
+            icon: LucideIcons.scrollText,
+            label: 'Open-source licences',
+            value: 'View',
+            onTap: () => showLicensePage(
+                context: context, applicationName: settings.appName),
+          ),
+          if (settings.footerText.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Text(settings.footerText,
+                textAlign: TextAlign.center,
+                style:
+                    GoogleFonts.inter(fontSize: 12, color: AppTheme.mutedText)),
+          ],
         ],
       ),
     );
   }
+
+  Future<void> _openWebsite(BuildContext context, String website) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final opened = await launchUrl(Uri.parse(website),
+          mode: LaunchMode.externalApplication);
+      if (opened) return;
+    } catch (_) {
+      // Reported below.
+    }
+    messenger.showSnackBar(
+        SnackBar(content: Text('Could not open the page. Visit $website')));
+  }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  const _SectionTitle({required this.title, required this.subtitle});
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style:
-                  GoogleFonts.sora(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text(subtitle,
-              style: GoogleFonts.inter(
-                  fontSize: 13, height: 1.4, color: AppTheme.mutedText)),
-        ],
-      );
-}
-
-class _JourneyCard extends StatelessWidget {
-  final String label;
-  final String title;
-  final String message;
-  final IconData icon;
-  final Color color;
-  const _JourneyCard({
-    required this.label,
-    required this.title,
-    required this.message,
-    required this.icon,
-    required this.color,
-  });
+class _AppHeader extends StatelessWidget {
+  final OrgSettings settings;
+  const _AppHeader({required this.settings});
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 188),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(21),
-          border: Border.all(color: AppTheme.cardBorder),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                  color: color.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color, size: 20),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF20163D), Color(0xFF613390)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF5B2A86).withValues(alpha: .2),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
-            const Spacer(),
-            Text(label,
-                style: GoogleFonts.sora(
-                    fontSize: 12, fontWeight: FontWeight.w900, color: color)),
-          ]),
-          const SizedBox(height: 16),
-          Text(title,
-              style:
-                  GoogleFonts.sora(fontSize: 14, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(message,
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.asset('assets/images/logo.png',
+                    width: 58, height: 58, cacheWidth: 174),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(settings.appName,
+                    style: GoogleFonts.sora(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white)),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            Text(
+              settings.tagline,
               style: GoogleFonts.inter(
-                  fontSize: 12, height: 1.45, color: AppTheme.mutedText)),
-        ]),
+                  fontSize: 15,
+                  height: 1.55,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600),
+            ),
+            if (settings.institutionLine.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(settings.institutionLine,
+                  style:
+                      GoogleFonts.inter(fontSize: 13, color: Colors.white70)),
+            ],
+          ],
+        ),
       );
 }
 
@@ -291,6 +214,7 @@ class _FeatureTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -356,16 +280,20 @@ class _InfoRow extends StatelessWidget {
                     style: GoogleFonts.inter(
                         fontSize: 13, fontWeight: FontWeight.w700)),
               ),
-              Text(value,
-                  style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: onTap == null
-                          ? AppTheme.mutedText
-                          : AppTheme.accentCoral)),
+              Flexible(
+                child: Text(value,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: onTap == null
+                            ? AppTheme.mutedText
+                            : AppTheme.accentCoral)),
+              ),
               if (onTap != null) ...[
                 const SizedBox(width: 5),
-                const Icon(LucideIcons.externalLink,
+                Icon(LucideIcons.chevronRight,
                     size: 15, color: AppTheme.accentCoral),
               ],
             ]),

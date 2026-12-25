@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -99,8 +100,8 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleEmailSubmit() async {
     final email = _emailController.text.trim();
     if (!_isEmailValid) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Please enter a valid personal or college email')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter a valid email address')));
       return;
     }
 
@@ -174,7 +175,8 @@ class _AuthScreenState extends State<AuthScreen> {
           if (locking) {
             _lockedUntil = DateTime.now().add(const Duration(minutes: 15));
             _lockoutTicker?.cancel();
-            _lockoutTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
+            _lockoutTicker =
+                Timer.periodic(const Duration(seconds: 1), (timer) {
               if (!mounted) return timer.cancel();
               if (!_isLockedOut) {
                 timer.cancel();
@@ -284,8 +286,8 @@ class _AuthScreenState extends State<AuthScreen> {
                             text: !_isOtpSent
                                 ? 'We\'ll send a 6-digit code to your\n'
                                 : 'We\'ve sent a 6-digit code to your\n'),
-                        const TextSpan(
-                            text: 'approved personal or college',
+                        TextSpan(
+                            text: 'approved',
                             style: TextStyle(
                                 color: AppTheme.accentCoral,
                                 fontWeight: FontWeight.w600)),
@@ -337,9 +339,14 @@ class _AuthScreenState extends State<AuthScreen> {
                                   color: AppTheme.headingText,
                                 ),
                                 decoration: InputDecoration(
-                                  hintText: 'e.g. 26mx217@psgtech.ac.in',
+                                  hintText: context
+                                      .watch<OrgSettingsProvider>()
+                                      .settings
+                                      .identity
+                                      .emailHint,
                                   hintStyle: GoogleFonts.inter(
-                                      fontSize: 14, color: Colors.grey.shade400),
+                                      fontSize: 14,
+                                      color: Colors.grey.shade400),
                                   prefixIcon: const Icon(LucideIcons.mail,
                                       color: Colors.grey, size: 20),
                                   suffixIcon: _isEmailValid
@@ -360,7 +367,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ),
                                   focusedBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(
+                                    borderSide: BorderSide(
                                         color: AppTheme.accentCoral, width: 2),
                                   ),
                                   filled: true,
@@ -438,7 +445,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
-                                          color: theme.dividerColor, width: 1.5),
+                                          color: theme.dividerColor,
+                                          width: 1.5),
                                     ),
                                   ),
                                   focusedPinTheme: PinTheme(
@@ -453,7 +461,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
-                                          color: AppTheme.accentCoral, width: 2),
+                                          color: AppTheme.accentCoral,
+                                          width: 2),
                                       boxShadow: [
                                         BoxShadow(
                                           color: AppTheme.accentCoral
@@ -487,7 +496,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                         !_isLockedOut
                                     ? _resendOtp
                                     : null,
-                                icon: const Icon(LucideIcons.refreshCw, size: 14),
+                                icon:
+                                    const Icon(LucideIcons.refreshCw, size: 14),
                                 label: Text(
                                   _resendSeconds > 0
                                       ? 'Send a new code in 00:${_resendSeconds.toString().padLeft(2, '0')}'
@@ -565,7 +575,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: FilledButton(
                       onPressed: _isLoading || (_isOtpSent && _isLockedOut)
                           ? null
-                          : (_isOtpSent ? _handleOtpSubmit : _handleEmailSubmit),
+                          : (_isOtpSent
+                              ? _handleOtpSubmit
+                              : _handleEmailSubmit),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.accentCoral,
                         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -603,4 +615,3 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 }
-

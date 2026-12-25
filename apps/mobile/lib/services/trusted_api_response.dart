@@ -2,12 +2,20 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// A user-safe error returned by the PSGMX trusted backend client.
+/// A user-safe error returned by the web app's API.
 class TrustedApiException implements Exception {
   final String message;
   final int? statusCode;
 
-  const TrustedApiException(this.message, {this.statusCode});
+  /// Whether the web app itself answered with an explanation. False when no
+  /// usable answer arrived, for example an error page from a proxy.
+  final bool isServerAnswer;
+
+  const TrustedApiException(
+    this.message, {
+    this.statusCode,
+    this.isServerAnswer = false,
+  });
 
   @override
   String toString() => message;
@@ -52,6 +60,7 @@ Map<String, dynamic> decodeTrustedJson(
     throw TrustedApiException(
       _statusMessage(response.statusCode, serverMessage, fallbackMessage),
       statusCode: response.statusCode,
+      isServerAnswer: serverMessage?.isNotEmpty == true,
     );
   }
 
@@ -81,14 +90,20 @@ String _statusMessage(int status, String? serverMessage, String fallback) {
           ? serverMessage!
           : 'This feature is not available for your account.';
     case 404:
-      return 'This feature needs the latest PSGMX app. Please update and try again.';
+      return serverMessage?.isNotEmpty == true
+          ? serverMessage!
+          : 'This feature needs the latest version of the app. Please update and try again.';
     case 413:
       return 'That upload is too large. Record a shorter answer and try again.';
     case 429:
       return 'The service is busy right now. Wait a moment and retry.';
+    case 503:
+      // Says which service is missing or busy, for example that no AI model has
+      // been set up.
+      return serverMessage?.isNotEmpty == true ? serverMessage! : fallback;
     default:
       if (status >= 500) {
-        return 'The PSGMX service is recovering. Please try again shortly.';
+        return 'The service is recovering. Please try again shortly.';
       }
       return serverMessage?.isNotEmpty == true ? serverMessage! : fallback;
   }

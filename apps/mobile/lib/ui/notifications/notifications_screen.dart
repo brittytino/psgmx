@@ -97,7 +97,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     return Container(
                       width: 8,
                       height: 8,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppTheme.accentCoral,
                         shape: BoxShape.circle,
                       ),
@@ -163,7 +163,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: Consumer<NotificationService>(
         builder: (context, service, _) {
           if (service.isLoading && service.notifications.isEmpty) {
-            return const Center(
+            return Center(
                 child: CircularProgressIndicator(color: AppTheme.accentCoral));
           }
 

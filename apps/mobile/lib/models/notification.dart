@@ -93,10 +93,8 @@ class AppNotification {
   final DateTime? readAt;
 
   /// The specific recipient's user id for a personal notification (e.g.
-  /// POTD / task reminders inserted with `target_audience: 'user'`). Mirrors
-  /// the `target_user_id` column added in
-  /// supabase/migrations/21_companion_product_model.sql — used together with
-  /// [targetAudience] to decide whether a realtime notification is actually
+  /// POTD / task reminders inserted with `target_audience: 'user'`). Used
+  /// together with [targetAudience] to decide whether a realtime notification is actually
   /// meant for the current user.
   final String? targetUserId;
 

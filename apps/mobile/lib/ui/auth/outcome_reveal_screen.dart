@@ -115,8 +115,7 @@ class _OutcomeRevealScreenState extends State<OutcomeRevealScreen>
         setState(() => _isEnteringApp = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-                'Something went wrong entering PSGMX. Please try again.'),
+            content: const Text('Your answers were not saved. Try again.'),
             action: SnackBarAction(
               label: 'Retry',
               onPressed: _handleEnterApp,
@@ -193,7 +192,7 @@ class _OutcomeRevealScreenState extends State<OutcomeRevealScreen>
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(LucideIcons.star,
+                                Icon(LucideIcons.star,
                                     color: AppTheme.accentCoral, size: 12),
                                 const SizedBox(width: 6),
                                 Text(
@@ -218,7 +217,7 @@ class _OutcomeRevealScreenState extends State<OutcomeRevealScreen>
                                 height: 1.1,
                                 letterSpacing: -0.5,
                               ),
-                              children: const [
+                              children: [
                                 TextSpan(text: 'Here\'s your\n'),
                                 TextSpan(
                                     text: 'Starting Readiness',
@@ -448,8 +447,7 @@ class _OutcomeRevealScreenState extends State<OutcomeRevealScreen>
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed:
-                              _isEnteringApp ? null : _handleEnterApp,
+                          onPressed: _isEnteringApp ? null : _handleEnterApp,
                           style: FilledButton.styleFrom(
                             backgroundColor: AppTheme.accentCoral,
                             padding: const EdgeInsets.symmetric(vertical: 20),
@@ -468,7 +466,7 @@ class _OutcomeRevealScreenState extends State<OutcomeRevealScreen>
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      'Enter PSGMX',
+                                      'Get started',
                                       style: GoogleFonts.inter(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600),

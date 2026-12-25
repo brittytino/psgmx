@@ -17,7 +17,6 @@ class EcampusProvider extends ChangeNotifier {
   DateTime? _lastSyncedAt;
   bool _isLoginFailed = false;
   StreamSubscription<EcampusAttendance?>? _subscription;
-  StreamSubscription<EcampusWeeklyTimetable?>? _timetableSubscription;
 
   EcampusStatus get status => _status;
   EcampusAttendance? get attendance => _attendance;
@@ -47,15 +46,22 @@ class EcampusProvider extends ChangeNotifier {
         _attendance = attendance;
         _lastSyncedAt = attendance?.syncedAt;
         notifyListeners();
-      });
-      await _timetableSubscription?.cancel();
-      _timetableSubscription =
-          _service.timetableStream(rollno).listen((timetable) {
-        _timetable = timetable;
-        notifyListeners();
+        // The timetable is written by the same sync but is not streamed.
+        unawaited(_reloadTimetable(rollno));
       });
     } catch (error) {
       _setError(error.toString());
+    }
+  }
+
+  Future<void> _reloadTimetable(String rollno) async {
+    try {
+      final timetable = await _service.getWeeklyTimetable(rollno);
+      if (_currentRollno != rollno) return;
+      _timetable = timetable;
+      notifyListeners();
+    } catch (error) {
+      debugPrint('[EcampusProvider] Timetable reload failed: $error');
     }
   }
 
@@ -101,7 +107,6 @@ class EcampusProvider extends ChangeNotifier {
 
   void reset() {
     _subscription?.cancel();
-    _timetableSubscription?.cancel();
     _subscription = null;
     _status = EcampusStatus.initial;
     _attendance = null;
@@ -116,7 +121,6 @@ class EcampusProvider extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
-    _timetableSubscription?.cancel();
     super.dispose();
   }
 }

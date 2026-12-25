@@ -16,7 +16,8 @@ class AppConfig {
   /// Message to show users when update is available
   final String updateMessage;
 
-  /// GitHub releases URL for downloading updates
+  /// Download page used when there is no link for this platform. Empty when
+  /// none is configured.
   final String githubReleaseUrl;
 
   /// Direct Android APK download URL (optional)
@@ -60,8 +61,7 @@ class AppConfig {
       latestVersion: '1.0.0',
       forceUpdate: false,
       updateMessage: 'A new version is available.',
-      githubReleaseUrl:
-          'https://github.com/brittytino/psgmx-flutter/releases/latest',
+      githubReleaseUrl: '',
       emergencyBlock: false,
       emergencyMessage: 'App temporarily unavailable.',
       rolloutStage: 'internal',
@@ -76,8 +76,7 @@ class AppConfig {
       forceUpdate: map['force_update'] as bool? ?? false,
       updateMessage:
           map['update_message'] as String? ?? 'A new version is available.',
-      githubReleaseUrl: map['github_release_url'] as String? ??
-          'https://github.com/brittytino/psgmx-flutter/releases/latest',
+      githubReleaseUrl: map['github_release_url'] as String? ?? '',
       androidDownloadUrl: map['android_download_url'] as String?,
       iosDownloadUrl: map['ios_download_url'] as String?,
       emergencyBlock: map['emergency_block'] as bool? ?? false,

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/premium_card.dart';
 
@@ -19,6 +20,12 @@ class BatchConfirmationScreen extends StatefulWidget {
 
 class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
   Future<void> _flagCorrection(BuildContext context) async {
+    final registerNumberLabel = context
+        .read<OrgSettingsProvider>()
+        .settings
+        .identity
+        .registerNumberLabel
+        .toLowerCase();
     final controller = TextEditingController();
     final context0 = context;
     final note = await showDialog<String>(
@@ -30,7 +37,8 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('What looks wrong about your name, register number, or batch?',
+            Text(
+                'What looks wrong about your name, $registerNumberLabel or batch?',
                 style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppTheme.headingText.withValues(alpha: 0.7))),
@@ -85,13 +93,11 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final user = context.watch<UserProvider>().currentUser;
-    final batchMatch = RegExp(r'^(\d{2}MX)').firstMatch(user?.regNo ?? '');
-    final batchCode = batchMatch?.group(1) ?? user?.batch ?? 'MCA';
-    final yearPrefix = RegExp(r'^(\d{2})MX$').firstMatch(batchCode)?.group(1);
-    final startYear = yearPrefix == null ? null : int.tryParse('20$yearPrefix');
-    final classYears = startYear == null
-        ? 'Your MCA batch'
-        : 'Batch of $startYear–${startYear + 2}';
+    final settings = context.watch<OrgSettingsProvider>().settings;
+    final batchCode = user?.batchCode ?? '';
+    final programme = [settings.programme, settings.institutionName]
+        .where((part) => part.isNotEmpty)
+        .join(' · ');
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -119,7 +125,7 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.heart,
+                        Icon(LucideIcons.heart,
                             color: AppTheme.accentCoral, size: 16),
                         const SizedBox(width: 8),
                         Text(
@@ -145,37 +151,42 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
                           letterSpacing: -0.5,
                         ),
                         children: [
-                          const TextSpan(text: 'You\'re in '),
+                          TextSpan(
+                              text: batchCode.isEmpty
+                                  ? 'You\'re in'
+                                  : 'You\'re in batch '),
                           TextSpan(
                               text: batchCode,
-                              style:
-                                  const TextStyle(color: AppTheme.accentCoral)),
+                              style: TextStyle(color: AppTheme.accentCoral)),
                         ],
                       ),
                     ),
                     const SizedBox(height: 12),
 
-                    // Batch Subtitle
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(LucideIcons.leaf,
-                            color: AppTheme.illusSage, size: 16),
-                        const SizedBox(width: 8),
-                        Text(
-                          classYears,
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textTheme.bodyMedium?.color
-                                ?.withValues(alpha: 0.8),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(LucideIcons.leaf,
-                            color: AppTheme.illusSage, size: 16),
-                      ],
-                    ),
+                    // Programme and institution, when configured
+                    if (programme.isNotEmpty)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(LucideIcons.leaf,
+                              color: AppTheme.illusSage, size: 16),
+                          const SizedBox(width: 8),
+                          Flexible(
+                              child: Text(
+                            programme,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textTheme.bodyMedium?.color
+                                  ?.withValues(alpha: 0.8),
+                            ),
+                          )),
+                          const SizedBox(width: 8),
+                          const Icon(LucideIcons.leaf,
+                              color: AppTheme.illusSage, size: 16),
+                        ],
+                      ),
                     const SizedBox(height: 24),
 
                     // Badge
@@ -236,7 +247,7 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
                                   AppTheme.accentCoral.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(LucideIcons.users2,
+                            child: Icon(LucideIcons.users2,
                                 color: AppTheme.accentCoral),
                           ),
                           const SizedBox(width: 16),
@@ -245,7 +256,9 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'You\'re now part of the $batchCode family.',
+                                  batchCode.isEmpty
+                                      ? 'You\'re now part of the community.'
+                                      : 'You\'re now part of the $batchCode family.',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -266,7 +279,7 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
                                         ),
                                       ),
                                     ),
-                                    const Icon(LucideIcons.heart,
+                                    Icon(LucideIcons.heart,
                                         color: AppTheme.accentCoral, size: 16),
                                   ],
                                 ),
@@ -279,9 +292,8 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
 
                     const SizedBox(height: 20),
 
-                    // Identity confirmation — PRD Ch. 3.2 Step 3: the
-                    // student sees their name/reg no/batch/stage and can
-                    // flag a correction, but never self-edits them directly.
+                    // The student checks their details and can flag a mistake,
+                    // but never edits them directly.
                     PremiumCard(
                       radius: AppRadius.card,
                       child: Column(
@@ -296,9 +308,11 @@ class _BatchConfirmationScreenState extends State<BatchConfirmationScreen> {
                           const SizedBox(height: 10),
                           _DetailRow(label: 'Name', value: user?.name ?? '—'),
                           _DetailRow(
-                              label: 'Register number',
+                              label: settings.identity.registerNumberLabel,
                               value: user?.regNo ?? '—'),
-                          _DetailRow(label: 'Batch', value: batchCode),
+                          _DetailRow(
+                              label: 'Batch',
+                              value: batchCode.isEmpty ? '—' : batchCode),
                           _DetailRow(
                               label: 'Stage',
                               value: user?.isActiveSenior == true

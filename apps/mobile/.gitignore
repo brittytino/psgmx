@@ -53,7 +53,9 @@ ios/Flutter/flutter_assets/
 ios/ServiceDefinitions.json
 ios/Runner/GeneratedPluginRegistrant.*
 
-# Firebase
+# Firebase (project choice and deploy cache belong to each installation)
+.firebaserc
+.firebase/
 firebase-debug.log
 firestore-debug.log
 functions/node_modules/

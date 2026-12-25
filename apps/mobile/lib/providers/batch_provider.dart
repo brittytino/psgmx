@@ -87,6 +87,7 @@ class BatchProvider with ChangeNotifier {
     }
   }
 
+  /// Places students who have no squad yet; existing squads are kept.
   Future<void> autoDistribute({
     required String batchId,
     required int targetSize,
@@ -95,7 +96,7 @@ class BatchProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      await _service.autoDistributeTeams(
+      await _service.assignUnassignedStudents(
         batchId: batchId,
         targetSize: targetSize,
       );
@@ -113,13 +114,11 @@ class BatchProvider with ChangeNotifier {
   Future<void> moveStudent({
     required String studentId,
     required String targetTeamId,
-    String? movedBy,
   }) async {
     try {
       await _service.moveStudentToTeam(
         studentId: studentId,
         targetTeamId: targetTeamId,
-        movedBy: movedBy,
       );
       // Refresh current batch teams
       if (_selectedBatchId != null) {
@@ -135,13 +134,11 @@ class BatchProvider with ChangeNotifier {
   Future<void> assignTeamLeader({
     required String teamId,
     required String leaderId,
-    String? assignedBy,
   }) async {
     try {
       await _service.assignTeamLeader(
         teamId: teamId,
         leaderId: leaderId,
-        assignedBy: assignedBy,
       );
       if (_selectedBatchId != null) {
         await loadTeamsForBatch(_selectedBatchId!);

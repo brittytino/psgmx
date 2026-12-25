@@ -1,11 +1,9 @@
 class OfflineCompanionContext {
   final String? firstName;
-  final String? batchCode;
   final bool isSenior;
 
   const OfflineCompanionContext({
     this.firstName,
-    this.batchCode,
     this.isSenior = false,
   });
 }
@@ -79,7 +77,7 @@ For an interview answer, first state the simple approach, then improve it, test 
 Ask again with a keyword such as DSA, aptitude, DBMS, OS, networking, OOP, project, resume, interview, or communication for a focused offline answer.''';
     }
 
-    return 'Offline companion\n\n$guidance\n\nReconnect for a personalised plan using your latest PSGMX evidence.';
+    return 'Offline companion\n\n$guidance\n\nReconnect for a personalised plan based on your latest progress.';
   }
 
   static bool _hasAny(String value, List<String> terms) =>

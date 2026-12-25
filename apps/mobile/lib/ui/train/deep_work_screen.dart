@@ -8,13 +8,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/supabase_config.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/org_settings.dart';
+import '../../providers/org_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/premium_card.dart';
 
-/// Phone-friendly gateway to the two deep-work experiences that intentionally
-/// stay on psgmx.tech: CodeBox and timed mock assessments. The mobile app owns
-/// discovery, state and resumption; the browser owns the full editor/exam UI.
+/// Phone-friendly gateway to the two experiences that stay in the web app:
+/// CodeBox and timed mock assessments. The mobile app owns discovery, state and
+/// resumption; the browser owns the full editor and exam UI.
 class DeepWorkScreen extends StatefulWidget {
   const DeepWorkScreen({super.key});
 
@@ -117,7 +119,7 @@ class _DeepWorkScreenState extends State<DeepWorkScreen> {
   }
 
   Future<void> _openWebPath(String path) async {
-    final uri = Uri.parse('${SupabaseConfig.appApiUrl}$path');
+    final uri = Uri.parse('${SupabaseConfig.webAppUrl}$path');
     final opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -138,6 +140,7 @@ class _DeepWorkScreenState extends State<DeepWorkScreen> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>().currentUser;
+    final settings = context.watch<OrgSettingsProvider>().settings;
     final activeQuests = _quests
         .where((q) => _questAttempts[q['id']]?['is_verified_complete'] != true)
         .toList();
@@ -193,7 +196,7 @@ class _DeepWorkScreenState extends State<DeepWorkScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Open full-screen CodeBox and timed assessments securely on psgmx.tech.',
+                        'These open full screen in your browser. Sign in there with the same email.',
                         style: GoogleFonts.inter(
                             color: Colors.white70, height: 1.4, fontSize: 11),
                       ),
@@ -210,69 +213,75 @@ class _DeepWorkScreenState extends State<DeepWorkScreen> {
               const SizedBox(height: 14),
               _Notice(message: _error!, onRetry: _load),
             ],
-            const SizedBox(height: 22),
-            _SectionHeader(title: 'CodeBox quests', count: activeQuests.length),
-            const SizedBox(height: 10),
-            if (!_loading && activeQuests.isEmpty)
-              const EmptyState(
-                icon: LucideIcons.code2,
-                title: 'No open coding quests',
-                message:
-                    'Published quests for your batch will appear here automatically.',
-              )
-            else
-              ...activeQuests.map((quest) {
-                final attempt = _questAttempts[quest['id']];
-                final status = attempt == null
-                    ? 'Not started'
-                    : attempt['verdict'] == 'pending'
-                        ? 'Evaluation pending'
-                        : 'Continue improving';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _DeepWorkCard(
-                    icon: LucideIcons.code2,
-                    title: quest['title']?.toString() ?? 'CodeBox quest',
-                    metadata:
-                        '${quest['type'] ?? 'coding'} · level ${quest['difficulty'] ?? 3} · ${_dateLabel(quest['due_at'])}',
-                    status: status,
-                    action: attempt == null ? 'Open CodeBox' : 'Resume CodeBox',
-                    onTap: () =>
-                        _openWebPath('/student/codebox/${quest['id']}'),
-                  ),
-                );
-              }),
-            const SizedBox(height: 18),
-            _SectionHeader(
-                title: 'Mock assessments', count: upcomingExams.length),
-            const SizedBox(height: 10),
-            if (!_loading && upcomingExams.isEmpty)
-              const EmptyState(
-                icon: LucideIcons.clipboardCheck,
-                title: 'No assessment needs action',
-                message:
-                    'Upcoming timed assessments for your batch will appear here.',
-              )
-            else
-              ...upcomingExams.map((exam) {
-                final attempt = _examAttempts[exam['id']];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _DeepWorkCard(
-                    icon: LucideIcons.clipboardCheck,
-                    title: exam['title']?.toString() ?? 'Mock assessment',
-                    metadata:
-                        '${exam['duration_minutes'] ?? 60} min · ${_dateLabel(exam['exam_date'])}',
-                    status: attempt?['status'] == 'in_progress'
-                        ? 'Attempt in progress'
-                        : 'Timed assessment',
-                    action: attempt?['status'] == 'in_progress'
-                        ? 'Resume assessment'
-                        : 'Open assessment',
-                    onTap: () => _openWebPath('/student/exam/${exam['id']}'),
-                  ),
-                );
-              }),
+            if (settings.isEnabled(OrgFeature.codebox)) ...[
+              const SizedBox(height: 22),
+              _SectionHeader(
+                  title: 'CodeBox quests', count: activeQuests.length),
+              const SizedBox(height: 10),
+              if (!_loading && activeQuests.isEmpty)
+                const EmptyState(
+                  icon: LucideIcons.code2,
+                  title: 'No open coding quests',
+                  message:
+                      'Published quests for your batch will appear here automatically.',
+                )
+              else
+                ...activeQuests.map((quest) {
+                  final attempt = _questAttempts[quest['id']];
+                  final status = attempt == null
+                      ? 'Not started'
+                      : attempt['verdict'] == 'pending'
+                          ? 'Evaluation pending'
+                          : 'Continue improving';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _DeepWorkCard(
+                      icon: LucideIcons.code2,
+                      title: quest['title']?.toString() ?? 'CodeBox quest',
+                      metadata:
+                          '${quest['type'] ?? 'coding'} · level ${quest['difficulty'] ?? 3} · ${_dateLabel(quest['due_at'])}',
+                      status: status,
+                      action:
+                          attempt == null ? 'Open CodeBox' : 'Resume CodeBox',
+                      onTap: () =>
+                          _openWebPath('/student/codebox/${quest['id']}'),
+                    ),
+                  );
+                }),
+            ],
+            if (settings.isEnabled(OrgFeature.mockExams)) ...[
+              const SizedBox(height: 18),
+              _SectionHeader(
+                  title: 'Mock assessments', count: upcomingExams.length),
+              const SizedBox(height: 10),
+              if (!_loading && upcomingExams.isEmpty)
+                const EmptyState(
+                  icon: LucideIcons.clipboardCheck,
+                  title: 'No assessment needs action',
+                  message:
+                      'Upcoming timed assessments for your batch will appear here.',
+                )
+              else
+                ...upcomingExams.map((exam) {
+                  final attempt = _examAttempts[exam['id']];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _DeepWorkCard(
+                      icon: LucideIcons.clipboardCheck,
+                      title: exam['title']?.toString() ?? 'Mock assessment',
+                      metadata:
+                          '${exam['duration_minutes'] ?? 60} min · ${_dateLabel(exam['exam_date'])}',
+                      status: attempt?['status'] == 'in_progress'
+                          ? 'Attempt in progress'
+                          : 'Timed assessment',
+                      action: attempt?['status'] == 'in_progress'
+                          ? 'Resume assessment'
+                          : 'Open assessment',
+                      onTap: () => _openWebPath('/student/exam/${exam['id']}'),
+                    ),
+                  );
+                }),
+            ],
           ],
         ),
       ),
@@ -375,7 +384,7 @@ class _DeepWorkCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       color: AppTheme.accentCoral)),
               const SizedBox(width: 4),
-              const Icon(LucideIcons.externalLink,
+              Icon(LucideIcons.externalLink,
                   size: 14, color: AppTheme.accentCoral),
             ]),
           ],
@@ -397,8 +406,7 @@ class _Notice extends StatelessWidget {
           border: Border.all(color: const Color(0xFFFFD4BF)),
         ),
         child: Row(children: [
-          const Icon(LucideIcons.wifiOff,
-              size: 18, color: AppTheme.accentCoral),
+          Icon(LucideIcons.wifiOff, size: 18, color: AppTheme.accentCoral),
           const SizedBox(width: 10),
           Expanded(
               child: Text(message,

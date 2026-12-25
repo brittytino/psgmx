@@ -217,7 +217,7 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
     if (provider.isLoading) {
       return Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        body: const Center(
+        body: Center(
             child: CircularProgressIndicator(color: AppTheme.accentCoral)),
       );
     }
@@ -235,7 +235,7 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(LucideIcons.circleAlert,
+              Icon(LucideIcons.circleAlert,
                   size: 36, color: AppTheme.accentCoral),
               const SizedBox(height: 14),
               Text(provider.error ?? 'No questions are available today.',
@@ -277,7 +277,7 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                     children: [
                       Row(
                         children: [
-                          const Icon(LucideIcons.target,
+                          Icon(LucideIcons.target,
                               size: 18, color: AppTheme.accentCoral),
                           const SizedBox(width: 8),
                           Text(
@@ -390,7 +390,7 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(LucideIcons.lightbulb,
+                          Icon(LucideIcons.lightbulb,
                               size: 16, color: AppTheme.accentCoral),
                           const SizedBox(width: 6),
                           Flexible(
@@ -684,7 +684,7 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                                     Border.all(color: const Color(0xFFFFD4BF)),
                               ),
                               child: Row(children: [
-                                const Icon(LucideIcons.cloudOff,
+                                Icon(LucideIcons.cloudOff,
                                     color: AppTheme.accentCoral, size: 20),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -692,6 +692,21 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                                       style: GoogleFonts.inter(
                                           fontSize: 13, height: 1.4)),
                                 ),
+                                if (!provider.completedToday)
+                                  TextButton(
+                                    onPressed: provider.isSubmitting
+                                        ? null
+                                        : () {
+                                            final user = context
+                                                .read<UserProvider>()
+                                                .currentUser;
+                                            if (user == null) return;
+                                            provider.clearError();
+                                            provider.finalizeSession(
+                                                userId: user.uid);
+                                          },
+                                    child: const Text('Retry'),
+                                  ),
                               ]),
                             ),
                             const SizedBox(height: 16),
@@ -786,20 +801,18 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                                       ),
                                       const SizedBox(height: 12),
                                       // Options
-                                      ...List.generate(
-                                          q.options.length, (optIdx) {
+                                      ...List.generate(q.options.length,
+                                          (optIdx) {
                                         final letter = optionLetters[optIdx];
-                                        final isSelected =
-                                            selected == optIdx;
-                                        final isCorrect =
-                                            correct != null &&
-                                                correct == optIdx;
-                                        final isWrong =
-                                            isSelected && !isCorrect;
+                                        final isSelected = selected == optIdx;
+                                        final isCorrect = correct != null &&
+                                            correct == optIdx;
+                                        final isWrong = correct != null &&
+                                            isSelected &&
+                                            !isCorrect;
 
                                         Color bg = const Color(0xFFF8FAFC);
-                                        Color border =
-                                            const Color(0xFFE2E8F0);
+                                        Color border = const Color(0xFFE2E8F0);
                                         Color textColor =
                                             const Color(0xFF334155);
 
@@ -807,13 +820,11 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                                           if (isCorrect) {
                                             bg = const Color(0xFFDCFCE7);
                                             border = const Color(0xFF86EFAC);
-                                            textColor =
-                                                const Color(0xFF166534);
+                                            textColor = const Color(0xFF166534);
                                           } else if (isWrong) {
                                             bg = const Color(0xFFFEE2E2);
                                             border = const Color(0xFFFCA5A5);
-                                            textColor =
-                                                const Color(0xFF991B1B);
+                                            textColor = const Color(0xFF991B1B);
                                           }
                                         } else if (isSelected) {
                                           bg = AppTheme.accentCoral
@@ -823,8 +834,8 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                                         }
 
                                         return Container(
-                                          margin: const EdgeInsets.only(
-                                              bottom: 7),
+                                          margin:
+                                              const EdgeInsets.only(bottom: 7),
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 12, vertical: 10),
                                           decoration: BoxDecoration(
@@ -861,10 +872,10 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                                                 q.options[optIdx],
                                                 style: GoogleFonts.inter(
                                                   fontSize: 12,
-                                                  fontWeight: isSelected ||
-                                                          isCorrect
-                                                      ? FontWeight.w600
-                                                      : FontWeight.normal,
+                                                  fontWeight:
+                                                      isSelected || isCorrect
+                                                          ? FontWeight.w600
+                                                          : FontWeight.normal,
                                                   color: textColor,
                                                 ),
                                               ),
@@ -952,8 +963,7 @@ class _DailyFiveScreenState extends State<DailyFiveScreen>
                 Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: provider.isSubmitting
-                      ? const CircularProgressIndicator(
-                          color: AppTheme.accentCoral)
+                      ? CircularProgressIndicator(color: AppTheme.accentCoral)
                       : SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(

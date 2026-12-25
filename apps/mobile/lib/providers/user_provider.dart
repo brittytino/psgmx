@@ -2,10 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/app_user.dart';
-import '../models/batch.dart';
+import '../models/user_access.dart';
 import '../models/user_permission.dart';
 import '../services/auth_service.dart';
-import '../services/batch_service.dart';
 import '../services/notification_service.dart';
 import '../services/permission_service.dart';
 
@@ -16,7 +15,6 @@ import '../core/leetcode_identity.dart';
 
 class UserProvider with ChangeNotifier, SafeChangeNotifier {
   final AuthService _authService;
-  late final BatchService _batchService;
   late final PermissionService _permissionService;
   AppUser? _currentUser;
   bool _isLoading = true;
@@ -24,11 +22,8 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
   bool _needsCalibration = false;
   bool _needsGraduationScreen = false;
 
-  // Removed simulation mode fields
-
   UserProvider({required AuthService authService})
       : _authService = authService {
-    _batchService = BatchService(Supabase.instance.client);
     _permissionService = PermissionService(Supabase.instance.client);
     _init();
   }
@@ -39,22 +34,13 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
   bool get needsCalibration => _needsCalibration;
   bool get needsGraduationScreen => _needsGraduationScreen;
 
+  /// What the signed-in member may do, as decided by the database.
+  UserAccess get access => _currentUser?.access ?? UserAccess.none;
+
   /// Returns true if the current user holds [permission].
-  bool hasPermission(UserPermission permission) =>
-      _currentUser?.hasPermission(permission) ?? false;
+  bool hasPermission(UserPermission permission) => access.can(permission);
 
   AuthService get authService => _authService;
-
-  bool get isStudent => _currentUser?.isStudent ?? false;
-
-  bool get isTeamLeader => _currentUser?.isTeamLeader ?? false;
-
-  bool get isCoordinator => _currentUser?.isCoordinator ?? false;
-
-  bool get isPlacementRep => _currentUser?.isPlacementRep ?? false;
-
-  bool get hasActualAdminAccess => _currentUser?.hasAdminAccess ?? false;
-  bool get isActualPlacementRep => _currentUser?.isPlacementRep ?? false;
 
   void retryInit() {
     _init();
@@ -73,7 +59,7 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
       if (!kIsWeb) FlutterNativeSplash.remove();
 
       if (supabaseUser != null) {
-        _currentUser = await _loadFullProfile(supabaseUser.id);
+        _currentUser = await _loadFullProfile();
         if (_currentUser != null) {
           await _checkSpecialStates();
           _scheduleBirthdayNotificationIfNeeded();
@@ -100,12 +86,9 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
         final supabaseUser = authState.session?.user;
 
         if (supabaseUser != null) {
-          debugPrint('[UserProvider] User logged in: ${supabaseUser.email}');
           try {
-            _currentUser = await _loadFullProfile(supabaseUser.id);
+            _currentUser = await _loadFullProfile();
             if (_currentUser != null) {
-              debugPrint(
-                  '[UserProvider] ✅ Profile loaded: ${_currentUser!.name}');
               await _checkSpecialStates();
               _scheduleBirthdayNotificationIfNeeded();
             } else {
@@ -126,8 +109,6 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
           _needsGraduationScreen = false;
         }
         notifyListeners();
-        debugPrint(
-            '[UserProvider] notifyListeners() called, currentUser: ${_currentUser?.email}');
       },
       onError: (e) {
         debugPrint('[UserProvider] Auth stream error: $e');
@@ -135,43 +116,11 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
     );
   }
 
-  /// Loads the full user profile including batch assignment and permission flags.
-  ///
-  /// If the user has no [batchId] yet (first login), parses the batch from
-  /// their roll number and assigns it automatically.
-  Future<AppUser?> _loadFullProfile(String userId, {String? profileId}) async {
-    AppUser? user = await _authService.getUserProfile(userId, profileId: profileId);
+  /// Loads the profile together with what the member may do.
+  Future<AppUser?> _loadFullProfile() async {
+    final user = await _authService.getUserProfile();
     if (user == null) return null;
-
-    // Auto-assign batch on first login (batchId is null)
-    if (user.batchId == null && user.regNo.isNotEmpty) {
-      try {
-        final batch = await _batchService.batchFromRollNumber(user.regNo);
-        if (batch != null) {
-          await _batchService.assignUserToBatch(user.uid, batch.id);
-          user = user.copyWith(
-            batchId: batch.id,
-            batchStatus: batch.status.dbValue,
-            isGraduatedBatch: batch.isGraduated,
-          );
-          debugPrint(
-              '[UserProvider] Auto-assigned to batch ${batch.batchCode}');
-        }
-      } catch (e) {
-        debugPrint('[UserProvider] Batch auto-assign error: $e');
-      }
-    }
-
-    // Load permission flags
-    try {
-      final permissions =
-          await _permissionService.fetchUserPermissions(user!.uid);
-      user = user.copyWith(permissionFlags: permissions);
-    } catch (e) {
-      debugPrint('[UserProvider] Permission load error: $e');
-    }
-
-    return user;
+    return user.copyWith(access: await _permissionService.fetchMyAccess());
   }
 
   Future<void> _checkSpecialStates() async {
@@ -201,8 +150,7 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
   /// [calibration] is the map produced by the calibration wizard: confidence
   /// ratings per dimension, target role family, practice schedule, and an
   /// optional LeetCode username (see calibration_quiz_screen.dart /
-  /// outcome_reveal_screen.dart). Persists the real fields the PRD's Step 4
-  /// describes instead of a client-computed score that had nowhere to go.
+  /// outcome_reveal_screen.dart).
   Future<void> completeCalibration(Map<String, dynamic> calibration) async {
     if (_currentUser == null) return;
 
@@ -212,11 +160,7 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
 
     // 1. Update local state immediately (optimistic update) so the user is never trapped in a routing loop
     _needsCalibration = false;
-    _currentUser = _currentUser!.copyWith(
-      onboardingComplete: true,
-      leetcodeUsername:
-          hasLeetcode ? leetcodeUsername : _currentUser!.leetcodeUsername,
-    );
+    _currentUser = _currentUser!.copyWith(onboardingComplete: true);
     notifyListeners();
 
     try {
@@ -235,34 +179,20 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
           'confidence_communication': confidence['communication'],
           'practice_days_per_week': calibration['practiceDays'],
           'reminder_window': calibration['reminderWindow'],
-          if (hasLeetcode) 'leetcode_username': leetcodeUsername,
         }).eq('id', _currentUser!.uid);
       } catch (e) {
         debugPrint(
             '[UserProvider] Error updating users table onboarding_complete: $e');
       }
 
-      // Initialize daily_five_streaks if it doesn't exist
-      try {
-        await Supabase.instance.client.from('daily_five_streaks').upsert({
-          'user_id': _currentUser!.uid,
-          'current_streak': 0,
-          'longest_streak': 0,
-          'freezes_remaining': 2,
-        }, onConflict: 'user_id');
-      } catch (e) {
-        debugPrint('[UserProvider] Error initializing daily_five_streaks: $e');
-      }
-
-      // Initialize leetcode_stats if it doesn't exist (with minimal info)
-      try {
-        if (hasLeetcode) {
-          await Supabase.instance.client.from('leetcode_stats').upsert({
-            'username': leetcodeUsername,
-          }, onConflict: 'username');
+      // The username has its own function: it checks that nobody else uses it
+      // and keeps the roster and statistics in step.
+      if (hasLeetcode) {
+        try {
+          await updateLeetCodeUsername(leetcodeUsername);
+        } catch (e) {
+          debugPrint('[UserProvider] LeetCode username was not saved: $e');
         }
-      } catch (e) {
-        debugPrint('[UserProvider] Error initializing leetcode_stats: $e');
       }
 
       // Call readiness compute RPC to populate actual scores
@@ -297,10 +227,10 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      final profileId = await _authService.verifyOtp(email: email, otp: otp);
+      await _authService.verifyOtp(email: email, otp: otp);
       final supabaseUser = _authService.currentUser;
       if (supabaseUser != null) {
-        _currentUser = await _loadFullProfile(supabaseUser.id, profileId: profileId);
+        _currentUser = await _loadFullProfile();
         if (_currentUser != null) {
           await _checkSpecialStates();
           _scheduleBirthdayNotificationIfNeeded();
@@ -384,7 +314,6 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
     if (_currentUser == null) return;
     try {
       final normalizedUsername = LeetCodeIdentity.requireValid(username);
-      // Use RPC to ensure atomic update across users, whitelist, and stats tables
       await Supabase.instance.client.rpc(
         'update_leetcode_username_unified',
         params: {
@@ -396,9 +325,6 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
       _currentUser =
           _currentUser!.copyWith(leetcodeUsername: normalizedUsername);
       notifyListeners();
-
-      // Force refresh stats for the new username
-      // We can notify LeetCodeProvider if needed, but the periodic fetcher will catch it
     } catch (e) {
       debugPrint('[UserProvider] Error updating LeetCode username: $e');
       rethrow;
@@ -474,6 +400,12 @@ class UserProvider with ChangeNotifier, SafeChangeNotifier {
 
       _currentUser = _currentUser!.copyWith(taskRemindersEnabled: enabled);
       notifyListeners();
+
+      if (enabled) {
+        await NotificationService().scheduleTaskReminder();
+      } else {
+        await NotificationService().cancelTaskReminder();
+      }
     } catch (e) {
       rethrow;
     }

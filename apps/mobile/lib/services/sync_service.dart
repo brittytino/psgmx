@@ -55,10 +55,15 @@ class SyncService {
               jsonDecode(action.payloadJson) as Map<String, dynamic>;
 
           if (action.actionType == 'submit_daily_five') {
-            // Matches the payload queued by DailyFiveService.submitSession()
-            // ({'user_id', 'answers'}) and the server-side-grading RPC it
-            // calls when online — submit_daily_five_answers(p_user_id,
-            // p_answers), not the old client-graded submit_daily_five RPC.
+            // Answers count only for the day they were given (UTC, like the
+            // server). Sent later, they would be graded against another day's
+            // questions and use up that day's attempt.
+            if (!_isToday(action.queuedAt)) {
+              await (_db.delete(_db.syncQueue)
+                    ..where((t) => t.id.equals(action.id)))
+                  .go();
+              continue;
+            }
             await _supabase.rpc('submit_daily_five_answers', params: {
               'p_user_id': payload['user_id'],
               'p_answers': payload['answers'],
@@ -85,6 +90,12 @@ class SyncService {
     } finally {
       _isSyncing = false;
     }
+  }
+
+  static bool _isToday(DateTime moment) {
+    final day = moment.toUtc();
+    final now = DateTime.now().toUtc();
+    return day.year == now.year && day.month == now.month && day.day == now.day;
   }
 
   /// Manually trigger a sync
