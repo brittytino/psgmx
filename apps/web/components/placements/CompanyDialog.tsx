@@ -100,7 +100,7 @@ export function CompanyDialog({ batchId, initial, onClose, onSaved }: { batchId:
           {rounds.length < 12 && <Button variant="secondary" className="mt-3" onClick={() => setRounds([...rounds, { name: '', at: '', place: '' }])}><Plus className="h-4 w-4" aria-hidden="true" />Add round</Button>}
         </section>
         {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
-        <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-border-light bg-white p-4">
+        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-border-light bg-white p-4">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           {!editing || initial.status === 'draft'
             ? <><Button type="submit" variant="secondary" value="draft" busy={busy === 'draft'}>Save as draft</Button><Button type="submit" value="open" busy={busy === 'open'}>Publish</Button></>

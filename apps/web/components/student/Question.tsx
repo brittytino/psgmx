@@ -10,6 +10,7 @@ const SHORT = new Set(['dbms', 'sql', 'dsa', 'os', 'oop', 'cn', 'hr'])
 
 /** "data_structures" reads better as "Data structures", and "dbms" as "DBMS". */
 export function topicName(topic: string): string {
+  if (topic === 'hr_behavioral') return 'HR questions'
   const words = topic.replace(/[_-]+/g, ' ').trim()
   return SHORT.has(words.toLowerCase()) ? words.toUpperCase() : words.charAt(0).toUpperCase() + words.slice(1)
 }

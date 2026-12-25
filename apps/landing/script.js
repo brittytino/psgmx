@@ -233,7 +233,7 @@ ask()
 /* ---------- Roles ---------- */
 
 const ROLES = [
-  { name: 'Students', title: 'Open it, see what to do today', shot: 'student', tall: true, points: ['Daily Five, quick sprints and mock exams', 'Coding problems in the browser', 'A squad, a mentor and what seniors wrote', 'Reminders on the phone'] },
+  { name: 'Students', title: 'Open it, see what to do today', shot: 'student', tall: true, points: ['Which companies come, and whether you can apply', 'A clean one-page resume', 'Daily Five, coding problems and mock exams', 'Mock interviews with classmates'] },
   { name: 'Placement representative', title: 'You are the superadmin', shot: 'admin', points: ['Import the batch from a spreadsheet', 'Make any coordinator an admin and choose what they may do', 'Change names, colours, features and scoring', 'Hand over to the next batch in one step'] },
   { name: 'Faculty', title: 'See who needs a hand', shot: 'faculty', points: ['Progress of every batch', 'Review questions, exams and articles', 'Private requests for help from students'] },
   { name: 'Alumni', title: 'Give back in five minutes', shot: 'alumni', points: ['Answer the junior who has your number', 'Share how your interview went'] },

@@ -15,7 +15,8 @@ The command centre shows this list until it is done:
 3. **Members > Import:** a CSV file with the batch. Only people on the roster can
    sign in. There are no passwords; everyone gets a code by email.
 4. **Admins:** appoint coordinators.
-5. **Squads**, the first **daily task**, the first **session**, an **announcement**.
+5. **Settings > Companies and offers:** your rules for offers, before the first company.
+6. **Squads**, the first **daily task**, the first **session**, an **announcement**.
 
 ## Roles
 
@@ -23,7 +24,7 @@ The command centre shows this list until it is done:
 | --- | --- | --- |
 | In short | Superadmin | Admin |
 | Settings, integrations, admins, batches, audit log | yes | no |
-| Members, squads, sessions, attendance, tasks, questions, announcements, reports | yes | what the representative allows |
+| Companies, marks, members, squads, sessions, attendance, tasks, questions, announcements, reports | yes | what the representative allows |
 | Batches | all | their own, or all if allowed |
 
 - **Admins** sets what coordinators may do. Changes apply at once.
@@ -52,6 +53,36 @@ year**:
 When a batch graduates its students become alumni. They keep their account and
 sign in as before. Ask them for a personal address first: college addresses often stop
 working. Nothing is deleted.
+
+## Companies
+
+**Companies > Add company** holds one visit: roles, pay, the deadline, who can apply
+and the rounds. A draft is visible to the team only. **Publish** tells the students of
+the batch.
+
+- **Who can apply.** Fill in only what matters, such as CGPA 7 and no open backlogs.
+  Students see at once whether they fit and, if not, exactly why.
+- **Applicants.** Choose people and move them: next round, selected, not selected.
+  They hear about it at once. Going back a round is silent, for mistakes.
+  *Could still apply* lists who fits and has not applied. **Export for Excel** gives
+  the list on screen, ready for the company.
+- **Rounds.** Add time and place when you know them; students still in the running are
+  told about changes and reminded the evening before.
+- **Finish** closes a visit and keeps its results.
+
+Students enter their own marks. Compare them with the mark sheets under **Companies >
+Marks**. If a student changes them later, they go back to *To check*.
+
+**Settings > Companies and offers** holds your rules:
+
+| Setting | What it does |
+| --- | --- |
+| After someone has an offer | They may still apply anywhere, only where the pay is clearly better, or not any more |
+| Only checked marks count | Nobody applies before you have checked their marks |
+| Show results to students | Students see how many are placed and the highest and median pay, never names |
+
+Faculty and the Head of Department see and manage companies of every batch. Mock
+interviews, and the feedback in them, are private to the two students.
 
 ## The preparation score
 

@@ -107,8 +107,8 @@ export default function ResumePage() {
         <Button onClick={() => printResume(resume.name)}><Printer className="h-4 w-4" aria-hidden="true" />Save as PDF</Button>
       </PageHeader>
       <Notice notice={notice} onClose={clear} />
-      <div className="flex items-center justify-between gap-3">
-        <div className="lg:invisible"><Tabs value={view} onChange={setView} tabs={[{ id: 'write', label: 'Write' }, { id: 'look', label: 'Preview' }]} /></div>
+      <div className="flex items-center justify-between gap-3 lg:justify-end">
+        <div className="lg:hidden"><Tabs value={view} onChange={setView} tabs={[{ id: 'write', label: 'Write' }, { id: 'look', label: 'Preview' }]} /></div>
         <p role="status" className="text-sm font-semibold text-text-muted">{saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : 'Not saved yet'}</p>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-2">

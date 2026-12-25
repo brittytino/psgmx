@@ -123,7 +123,7 @@ export default function TodayPage() {
   const closing = today.drives.find((company) => company.apply_by && new Date(company.apply_by).getTime() < new Date().getTime() + 3 * 86_400_000)
   // The most urgent thing first: a round, then a deadline, then practice.
   const next = round
-    ? { title: round.title, text: `${formatDateTime(round.at!)}, ${round.detail}. You are prepared for this.`, href: round.href!, button: 'See details' }
+    ? { title: round.title, text: `${formatDateTime(round.at!)}, ${round.detail}. Look through the questions once more, then rest.`, href: round.href!, button: 'See details' }
     : closing
     ? { title: `Apply to ${closing.name}`, text: `You can apply. ${timeLeft(closing.apply_by)}.`, href: `/student/companies/${closing.id}`, button: 'Apply now' }
     : features.daily_five && !today.dailyDone

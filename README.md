@@ -9,12 +9,15 @@ is one app for phones and laptops.
   <img src="docs/images/student.png" alt="The student page on a phone" width="21%">
 </p>
 
-**For students:** five questions a day, coding problems with real test cases, mock
-exams, communication practice, a knowledge base written by seniors, squads and
-mentors, and a preparation score that shows where the work is needed.
+**For students:** every company visit with a clear answer to “can I apply?”, the
+rounds and the result; a resume that prints cleanly on one page; mock interviews with
+classmates; five questions a day, where mistakes come back until they are known;
+coding problems with real test cases, mock exams and communication practice; a
+knowledge base written by seniors, squads, mentors and a preparation score.
 
-**For the placement team:** the roster, attendance, daily tasks, announcements,
-question bank, exams and reports of every batch in one console.
+**For the placement team:** company visits from the first draft to the offers, with
+applicants, checked marks and an export for Excel; the roster, attendance, daily
+tasks, announcements, question bank, exams and reports of every batch in one console.
 
 **On every phone:** students open the address and add it to their home screen. It then
 has its own icon and sends reminders. There is no app store and no second app.

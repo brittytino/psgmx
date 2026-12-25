@@ -401,7 +401,7 @@ BEGIN
                 'action_required', 'action_required', 'students', NEW.batch_id, v_path, public.current_user_id());
     END IF;
     IF TG_OP = 'UPDATE' AND NEW.status = 'cancelled' AND OLD.status = 'open' THEN
-        PERFORM public.tell_user(d.user_id, NEW.name || ' is not coming', 'The visit was cancelled. Your application counts for nothing here, and you can apply to other companies.', 'alert', 'action_required', v_path)
+        PERFORM public.tell_user(d.user_id, NEW.name || ' is not coming', 'The visit was cancelled, so there is nothing more to do here. Good luck with the other companies.', 'alert', 'action_required', v_path)
         FROM public.drive_applications d WHERE d.company_id = NEW.id AND d.status IN ('applied', 'in_progress');
     ELSIF TG_OP = 'UPDATE' AND NEW.rounds IS DISTINCT FROM OLD.rounds AND NEW.status = 'open' THEN
         FOR a IN SELECT d.user_id, NEW.rounds -> (d.round - 1) AS round FROM public.drive_applications d

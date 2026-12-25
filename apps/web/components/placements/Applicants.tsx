@@ -6,7 +6,7 @@ import { Badge, Button, Card, EmptyState, Loading, Modal, Notice, SearchInput, T
 import { inputClass } from '@/components/styles'
 import { useSettings } from '@/components/providers/settings-provider'
 import { downloadCsv } from '@/lib/csv'
-import { statusText, type ApplicationStatus, type Company } from '@/lib/placements'
+import { isOpen, statusText, type ApplicationStatus, type Company } from '@/lib/placements'
 import { readResume, type Resume } from '@/lib/resume'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/../../supabase/types/database.types'
@@ -63,7 +63,7 @@ export function Applicants({ company, onChanged }: { company: Company; onChanged
     : id.startsWith('round-') ? (row.status === 'applied' || row.status === 'in_progress') && row.round === Number(id.slice(6)) : row.status === id)
   const stages = [
     { id: 'active', label: 'In the running' }, { id: 'round-0', label: 'Only applied' }, ...company.rounds.map((round, index) => ({ id: `round-${index + 1}`, label: round.name })),
-    { id: 'selected', label: 'Selected' }, { id: 'not_selected', label: 'Not selected' }, { id: 'missing', label: 'Could still apply' }, { id: 'withdrawn', label: 'Withdrawn' },
+    { id: 'selected', label: 'Selected' }, { id: 'not_selected', label: 'Not selected' }, { id: 'missing', label: isOpen(company) ? 'Could still apply' : 'Did not apply' }, { id: 'withdrawn', label: 'Withdrawn' },
   ].map((entry) => ({ ...entry, count: rows.filter(inStage(entry.id)).length })).filter((entry) => entry.id === 'active' || entry.count > 0)
   const current = stages.some((entry) => entry.id === stage) ? stage : 'active'
   const shown = rows.filter(inStage(current)).filter((row) => `${row.name} ${row.reg_no}`.toLowerCase().includes(query.trim().toLowerCase()))

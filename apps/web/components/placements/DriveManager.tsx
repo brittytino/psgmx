@@ -105,7 +105,7 @@ export function DriveManager({ batch }: { batch: Batch }) {
       {summary && summary.placed > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="Placed" value={summary.placed} hint={`of ${summary.students} students, ${Math.round((summary.placed / Math.max(1, summary.students)) * 100)}%`} />
-          <Stat label="Offers" value={summary.offers} hint={`from ${summary.companies} ${summary.companies === 1 ? 'company' : 'companies'}`} />
+          <Stat label="Offers" value={summary.offers} hint={`${summary.companies} ${summary.companies === 1 ? 'company' : 'companies'} so far`} />
           {summary.highest !== null && <Stat label="Highest pay" value={Number(summary.highest)} hint={placements.pay_unit} />}
           {summary.median !== null && <Stat label="Median pay" value={Number(summary.median)} hint={placements.pay_unit} />}
         </div>
