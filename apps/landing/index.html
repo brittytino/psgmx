@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Placement Platform: prepare together, on your own college server</title>
+<meta name="description" content="A free, open-source app for college placement teams. Daily practice, coding, mock exams, squads and mentors, on every phone and laptop, on your own server.">
+<meta name="theme-color" content="#FFE3BC">
+<meta property="og:title" content="Placement Platform">
+<meta property="og:description" content="Free and open source. Placement preparation that students run for each other.">
+<meta property="og:image" content="/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon-512.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="hero" id="hero">
+  <div class="sky" aria-hidden="true"><i class="day"></i><i class="sun"></i><i class="cloud c1"></i><i class="cloud c2"></i></div>
+
+  <header class="nav wrap">
+    <a class="logo" href="#hero"><img src="/art/read.webp" alt="" width="34" height="44"> Placement Platform</a>
+    <nav aria-label="Page">
+      <a href="#try">Try it</a>
+      <a href="#yours">Make it yours</a>
+      <a href="#run">Run it</a>
+    </nav>
+    <a class="btn small ink" href="https://github.com/brittytino/psgmx-placement-platform">Get the code</a>
+  </header>
+
+  <main id="main" class="hero-copy wrap">
+    <h1>Nobody should prepare for placements alone</h1>
+    <p>One free app where a whole batch practises together, on any phone or laptop, run by students on their own college’s server.</p>
+    <div class="actions">
+      <a class="btn" href="#run">Set it up for your college</a>
+      <a class="btn quiet" href="#try">Try a question</a>
+    </div>
+  </main>
+
+  <div class="stage" id="stage">
+    <canvas id="hills" aria-hidden="true"></canvas>
+    <ol class="posts" id="posts" aria-label="The way to an offer"></ol>
+    <div class="walker" id="walker" aria-hidden="true"><img src="/art/wave.webp" alt="" width="150" height="148"></div>
+    <canvas id="grass" aria-hidden="true"></canvas>
+    <p class="bubble" id="bubble" role="status"></p>
+  </div>
+</div>
+
+<section class="try wrap" id="try">
+  <div>
+    <h2>Five questions a day. That’s the habit.</h2>
+    <p class="lead">Short enough for the bus. Go on, answer one. These come from the thousand questions the app starts with.</p>
+  </div>
+  <div class="quiz" id="quiz" aria-live="polite"></div>
+</section>
+
+<section class="roles" id="roles">
+  <div class="wrap">
+    <h2>One app. Everyone finds their place.</h2>
+    <div class="tabs" role="tablist" aria-label="Who it is for" id="role-tabs"></div>
+    <div class="role" id="role" role="tabpanel" tabindex="0"></div>
+  </div>
+</section>
+
+<section class="yours wrap" id="yours">
+  <div class="controls">
+    <h2>Your college. Your name on it.</h2>
+    <p class="lead">The placement representative changes everything in the browser. No code and no restart. Play with it here:</p>
+    <label>College <input id="in-college" value="City Engineering College" maxlength="40" autocomplete="off"></label>
+    <label>App name <input id="in-app" value="Placement Club" maxlength="24" autocomplete="off"></label>
+    <fieldset><legend>Colour</legend><div class="swatches" id="swatches"></div></fieldset>
+    <fieldset><legend>What you use</legend><div class="switches" id="switches"></div></fieldset>
+  </div>
+  <div class="phone" aria-label="Preview of the app" role="img">
+    <div class="screen" id="screen"></div>
+  </div>
+</section>
+
+<section class="story">
+  <div class="wrap">
+    <img src="/art/friends.webp" alt="Drawing of a group of students with the orange mascot" width="504" height="600" loading="lazy">
+    <div>
+      <h2>Made by a placement representative</h2>
+      <p>I was the placement representative in my postgraduate course, and I built this for my friends.</p>
+      <p>Now it is for every college and university, and for the student in each batch who looks after everyone else.</p>
+      <p class="sign"><a href="https://github.com/brittytino">brittytino</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="run wrap" id="run">
+  <h2>Run it in your department</h2>
+  <p class="lead">A spare Linux machine with 4 GB of memory is enough for a few hundred students. Your students’ data stays with your college.</p>
+  <div class="terminal">
+    <div class="bar"><span>On the server, with Docker installed</span><button type="button" id="copy">Copy</button></div>
+<pre id="commands"><code>git clone https://github.com/brittytino/psgmx-placement-platform.git
+cd psgmx-placement-platform
+./placement.sh setup https://placement.college.edu</code></pre>
+  </div>
+  <ol class="steps">
+    <li><strong>Open the link it prints</strong> and enter your college. You are the superadmin.</li>
+    <li><strong>Import your batch</strong> from a spreadsheet and make your coordinators admins.</li>
+    <li><strong>Share the address.</strong> Students sign in with a code from their email and add the app to their home screen.</li>
+  </ol>
+  <div class="actions">
+    <a class="btn" href="https://github.com/brittytino/psgmx-placement-platform/blob/main/docs/SELF_HOSTING.md">Read the setup guide</a>
+    <a class="btn quiet" href="https://github.com/brittytino/psgmx-placement-platform">See it on GitHub</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <img src="/art/sit.webp" alt="" width="190" height="188" loading="lazy">
+    <p>Free and open source under the <a href="https://github.com/brittytino/psgmx-placement-platform/blob/main/LICENSE">MIT licence</a>.<br>© 2026 <a href="https://github.com/brittytino">brittytino</a></p>
+  </div>
+</footer>
+</body>
+</html>
