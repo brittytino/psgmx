@@ -2,7 +2,8 @@
 
 import React, { use } from 'react'
 import Link from 'next/link'
-import { Button, buttonClass, Card, EmptyState, inputClass, Loading, Mascot } from '@/components/kit'
+import { Button, Card, EmptyState, Loading, Mascot } from '@/components/kit'
+import { buttonClass, inputClass } from '@/components/styles'
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
 

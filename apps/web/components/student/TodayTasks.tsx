@@ -38,7 +38,7 @@ export function TodayTasks({ tasks, done, onChange }: { tasks: Task[]; done: boo
           </li>
         ))}
       </ul>
-      <Button variant={done ? 'secondary' : 'primary'} busy={busy} onClick={() => void toggle()} className="mt-3 w-full sm:w-auto">{done ? 'Not done after all' : 'I finished these'}</Button>
+      <Button variant={done ? 'secondary' : 'primary'} busy={busy} onClick={() => void toggle()} className="mt-3 w-full sm:w-auto">{done ? 'Undo' : 'I finished these'}</Button>
     </Card>
   )
 }

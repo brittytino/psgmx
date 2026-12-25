@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Badge, Button, Card, Field, inputClass, Loading, Notice, PageHeader, useNotice } from '@/components/kit'
+import { Badge, Button, Card, Field, Loading, Notice, PageHeader, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { formatDate } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'

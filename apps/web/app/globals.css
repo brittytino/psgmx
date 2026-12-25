@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/bricolage-grotesque";
 @import "tw-animate-css";
-@import "./shadcn.css";
 
 :root {
   /* Daybreak Cream Theme Base (Light) */

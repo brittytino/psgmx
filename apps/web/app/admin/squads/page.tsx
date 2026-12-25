@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Crown, GraduationCap, Pencil, Plus, Search, Trash2, WandSparkles } from 'lucide-react'
 import { WithBatch, type Batch } from '@/components/admin/active-batch'
-import { Button, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, useNotice } from '@/components/kit'
+import { Button, Card, EmptyState, Field, Modal, Notice, PageHeader, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { useSettings } from '@/components/providers/settings-provider'
 import { createClient } from '@/lib/supabase/client'
 

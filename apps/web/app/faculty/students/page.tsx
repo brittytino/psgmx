@@ -3,7 +3,8 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Avatar from '@/components/basic/Avatar'
-import { Badge, Button, Card, EmptyState, inputClass, Loading, Notice, PageHeader, SearchInput, Stat, Tabs, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Loading, Notice, PageHeader, SearchInput, Stat, Tabs, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { createClient } from '@/lib/supabase/client'
 
 interface Student { id: string; name: string; email: string; regNo: string; batch: string; section: string | null; score: number | null }

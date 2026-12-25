@@ -3,7 +3,8 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Button, Field, Hills, inputClass, Mascot } from '@/components/kit'
+import { Button, Field, Hills, Mascot } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import Logo from '@/components/basic/Logo'
 import { useSettings } from '@/components/providers/settings-provider'
 

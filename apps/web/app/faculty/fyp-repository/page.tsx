@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { Download, ExternalLink } from 'lucide-react'
-import { Badge, Button, buttonClass, Card, EmptyState, Loading, Notice, PageHeader, Progress, SearchInput, Tabs, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Loading, Notice, PageHeader, Progress, SearchInput, Tabs, useNotice } from '@/components/kit'
+import { buttonClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { downloadCsv } from '@/lib/csv'
 import { formatDate, localDay } from '@/lib/dates'

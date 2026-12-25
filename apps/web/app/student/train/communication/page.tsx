@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
-import { Badge, Button, Card, EmptyState, inputClass, Loading, Mascot, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Loading, Mascot, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { topicName } from '@/components/student/Question'
 import { formatDate } from '@/lib/dates'
 

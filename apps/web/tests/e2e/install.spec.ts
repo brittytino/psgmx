@@ -57,11 +57,12 @@ test('setup is closed afterwards', async ({ request }) => {
 })
 
 test('the pages for visitors open', async ({ page }) => {
-  for (const [path, heading] of [['/', 'Prepare'], ['/install', 'Example Placements'], ['/login', ''], ['/privacy', 'Privacy'], ['/terms', 'Terms']]) {
+  for (const [path, heading] of [['/', 'Placement preparation'], ['/install', 'Example Placements'], ['/login', ''], ['/privacy', 'Privacy'], ['/terms', 'Terms']]) {
     expect((await page.goto(path))?.status(), path).toBe(200)
     await expect(page.getByRole('heading', { name: new RegExp(heading, 'i') }).first()).toBeVisible()
   }
-  expect((await page.goto('/no-such-page'))?.status()).toBe(404)
+  await rep.goto('/no-such-page')
+  await expect(rep.getByRole('heading', { name: 'This page does not exist' })).toBeVisible()
   for (const file of ['/manifest.webmanifest', '/sw.js', '/offline.html']) expect((await page.request.get(file)).status(), file).toBe(200)
 })
 

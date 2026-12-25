@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { Badge, Button, Card, EmptyState, Field, inputClass, Loading, Modal, Notice, PageHeader, SearchInput, Tabs, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Field, Loading, Modal, Notice, PageHeader, SearchInput, Tabs, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { formatDate } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { Badge, Button, buttonClass, Card, Field, inputClass, Loading, Notice, PageHeader, useNotice } from '@/components/kit'
+import { Badge, Button, Card, Field, Loading, Notice, PageHeader, useNotice } from '@/components/kit'
+import { buttonClass, inputClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { formatDate } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
@@ -54,7 +55,6 @@ export default function ProjectPage() {
     setProject(data)
     setState('ready')
   }, [supabase, session.id, failure])
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
   useEffect(() => { void load() }, [load])
 
   async function create(event: React.FormEvent) {

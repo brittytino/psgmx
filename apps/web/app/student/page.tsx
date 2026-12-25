@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { Badge, Button, buttonClass, Card, Loading, Mascot, Notice, PageHeader, Progress, useNotice } from '@/components/kit'
+import { Badge, Button, Card, Loading, Mascot, Notice, PageHeader, Progress, useNotice } from '@/components/kit'
+import { buttonClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import { topicName } from '@/components/student/Question'
@@ -107,7 +108,7 @@ export default function TodayPage() {
       ) : (
         <section className="flex items-center gap-4 rounded-3xl border border-border-light bg-white p-5 sm:p-7">
           <Mascot pose="jump" size={72} className="shrink-0" />
-          <div className="min-w-0"><h2 className="text-xl">You are done for today</h2><p className="mt-1 text-[15px] text-text-muted">{features.codebox ? <>Rest, or <Link href="/student/codebox" className="font-bold text-brand-800 underline">solve a coding problem</Link>.</> : 'Rest well. See you tomorrow.'}</p></div>
+          <div className="min-w-0"><h2 className="text-xl">You are done for today</h2><p className="mt-1 text-[15px] text-text-muted">{today.upcoming[0]?.at && `Next: ${today.upcoming[0].title}, ${formatDateTime(today.upcoming[0].at)}. `}{features.codebox ? <>Rest, or <Link href="/student/codebox" className="font-bold text-brand-800 underline">solve a coding problem</Link>.</> : 'Rest well.'}</p></div>
         </section>
       )}
 

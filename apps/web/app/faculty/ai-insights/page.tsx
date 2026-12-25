@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Badge, Button, buttonClass, Card, EmptyState, Loading, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Loading, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { buttonClass } from '@/components/styles'
 import { useSettings } from '@/components/providers/settings-provider'
 import { formatDate } from '@/lib/dates'
 

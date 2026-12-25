@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { buttonClass, EmptyState, inputClass, PageHeader } from '@/components/kit'
+import { EmptyState, PageHeader } from '@/components/kit'
+import { buttonClass, inputClass } from '@/components/styles'
 import { formatDate } from '@/lib/dates'
 
 export interface Article {

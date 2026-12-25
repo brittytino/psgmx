@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
-import { Button, Card, Field, inputClass, Notice, useNotice } from '@/components/kit'
+import { Button, Card, Field, Notice, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { useSettings } from '@/components/providers/settings-provider'
 
 /** Year-end handover: the next batch's representative takes over from the graduating batch's. */

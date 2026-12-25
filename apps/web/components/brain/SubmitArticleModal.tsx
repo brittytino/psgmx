@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Field, inputClass, Modal } from '@/components/kit'
+import { Button, Field, Modal } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 
 const EMPTY = { title: '', content: '', tags: '', category: 'survival_guide' }
 

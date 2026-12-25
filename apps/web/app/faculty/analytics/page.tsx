@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
-import { Badge, Button, Card, EmptyState, inputClass, Loading, Notice, PageHeader, Progress, SearchInput, Stat, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Loading, Notice, PageHeader, Progress, SearchInput, Stat, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import { downloadCsv } from '@/lib/csv'

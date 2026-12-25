@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Button, buttonClass, Card, EmptyState, Loading, Notice, PageHeader, Progress, useNotice } from '@/components/kit'
+import { Button, Card, EmptyState, Loading, Notice, PageHeader, Progress, useNotice } from '@/components/kit'
+import { buttonClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import { formatDate } from '@/lib/dates'

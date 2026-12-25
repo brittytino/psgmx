@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Button, Card, Field, inputClass, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
+import { Button, Card, Field, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import PushCard from '@/components/app/PushCard'
 import Avatar from '@/components/basic/Avatar'
 import { useSettings } from '@/components/providers/settings-provider'

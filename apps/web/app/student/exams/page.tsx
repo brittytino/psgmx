@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Badge, Button, buttonClass, Card, EmptyState, Field, inputClass, Loading, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { Badge, Button, Card, EmptyState, Field, Loading, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { buttonClass, inputClass } from '@/components/styles'
 import { useSession } from '@/components/portal/session-context'
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'

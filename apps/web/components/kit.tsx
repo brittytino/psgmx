@@ -9,8 +9,6 @@ import { useSettings } from '@/components/providers/settings-provider'
 export type Pose = 'wave' | 'jump' | 'sit' | 'read' | 'work' | 'robot' | 'checklist'
 
 /** The mascot. Superadmins can switch it off under Settings > Branding. */
-export { buttonClass, inputClass }
-
 export function Mascot({ pose = 'wave', size = 120, className = '' }: { pose?: Pose; size?: number; className?: string }) {
   const { branding } = useSettings()
   if (!branding.show_mascot) return null

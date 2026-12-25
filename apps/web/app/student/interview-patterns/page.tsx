@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Badge, Button, EmptyState, inputClass, Loading, Modal, Notice, PageHeader, SearchInput, useNotice } from '@/components/kit'
+import { Badge, Button, EmptyState, Loading, Modal, Notice, PageHeader, SearchInput, useNotice } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { createClient } from '@/lib/supabase/client'
 
 interface Pattern {

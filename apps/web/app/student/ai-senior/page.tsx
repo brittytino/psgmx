@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, SendHorizontal } from 'lucide-react'
-import { Button, inputClass, Mascot, PageHeader } from '@/components/kit'
+import { Button, Mascot, PageHeader } from '@/components/kit'
+import { inputClass } from '@/components/styles'
 import { Markdown } from '@/components/student/Markdown'
 
 const SUGGESTIONS = [
