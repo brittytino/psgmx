@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import Editor from '@monaco-editor/react';
+import Editor, { loader } from '@monaco-editor/react';
 import { Play, Check, ChevronLeft, Loader2, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+// Served by this website, so CodeBox also works on networks that block CDNs.
+loader.config({ paths: { vs: '/monaco/vs' } });
 
 const EMPTY_STARTER = '# Read from stdin and print the exact required output.\n'
 

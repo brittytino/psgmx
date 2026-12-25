@@ -1,10 +1,14 @@
 import { supabaseAnonKey, supabaseServerUrl } from '@/lib/env'
+import { shared } from '@/lib/shared'
 import { DEFAULT_SETTINGS, withDefaults, type OrgSettings } from './schema'
 
 const MAX_AGE_MS = 30_000
 
-let cached: { settings: OrgSettings; at: number } | null = null
-let pending: Promise<OrgSettings> | null = null
+const state = shared('settings', {
+  cached: null as { settings: OrgSettings; at: number } | null,
+  pending: null as Promise<OrgSettings> | null,
+  version: 0,
+})
 
 async function load(): Promise<OrgSettings> {
   const url = supabaseServerUrl()
@@ -26,25 +30,25 @@ async function load(): Promise<OrgSettings> {
  * reached, the last known settings (or the defaults) keep the pages working.
  */
 export async function getSettings(): Promise<OrgSettings> {
-  if (cached && Date.now() - cached.at < MAX_AGE_MS) return cached.settings
-  pending ??= load()
-    .then((settings) => {
-      cached = { settings, at: Date.now() }
-      return settings
-    })
-    .catch((error) => {
+  if (state.cached && Date.now() - state.cached.at < MAX_AGE_MS) return state.cached.settings
+  if (state.pending) return state.pending
+  const version = state.version
+  // An answer that was requested before a change was saved must not be kept.
+  const keep = (settings: OrgSettings, at: number) => {
+    if (version === state.version) Object.assign(state, { cached: { settings, at }, pending: null })
+    return settings
+  }
+  state.pending = load().then(
+    (settings) => keep(settings, Date.now()),
+    (error) => {
       console.warn('[settings] using fallback:', error instanceof Error ? error.message : error)
-      const settings = cached?.settings ?? DEFAULT_SETTINGS
-      cached = { settings, at: Date.now() - MAX_AGE_MS + 5_000 } // try again in five seconds
-      return settings
-    })
-    .finally(() => {
-      pending = null
-    })
-  return pending
+      return keep(state.cached?.settings ?? DEFAULT_SETTINGS, Date.now() - MAX_AGE_MS + 5_000) // try again in five seconds
+    },
+  )
+  return state.pending
 }
 
-/** Call after saving, so the person who saved sees the change at once. */
+/** Call after saving, so everyone sees the change at once. */
 export function clearSettingsCache() {
-  cached = null
+  Object.assign(state, { cached: null, pending: null, version: state.version + 1 })
 }

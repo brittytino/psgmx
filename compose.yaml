@@ -1,0 +1,274 @@
+# The whole platform on one server. Settings come from .env, which
+# ./placement.sh setup creates. See docs/SELF_HOSTING.md.
+name: placement
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+
+services:
+  gateway:
+    <<: *service
+    image: caddy:2-alpine
+    # Changes with the files in deploy/, so that updates restart the container.
+    labels: { placement.config: '${CONFIG_HASH:-}' }
+    ports:
+      - '${HTTP_PORT:-80}:${HTTP_PORT:-80}'
+      - '${HTTPS_PORT:-443}:${HTTPS_PORT:-443}'
+      - '${HTTPS_PORT:-443}:${HTTPS_PORT:-443}/udp'
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-${APP_URL:?Run ./placement.sh setup first}}
+      TLS_OPTIONS: ${TLS_OPTIONS:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/certs:/certs:ro
+      - gateway-data:/data
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8000/auth/v1/health']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      auth: { condition: service_healthy }
+
+  web:
+    <<: *service
+    image: placement-web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment: &web-environment
+      TZ: ${TIMEZONE:-UTC}
+      APP_URL: ${APP_URL}
+      SUPABASE_PUBLIC_URL: ${APP_URL}
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY}
+      SETUP_TOKEN: ${SETUP_TOKEN}
+      CRON_SECRET: ${CRON_SECRET}
+      # Optional. All of these can also be set in the browser.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      PISTON_API_URL: ${PISTON_API_URL:-}
+      ECAMPUS_API_URL: ${ECAMPUS_API_URL:-}
+      ECAMPUS_API_SECRET: ${ECAMPUS_API_SECRET:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks: [default, runner]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:3000/api/health']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      gateway: { condition: service_healthy }
+      rest: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+
+  scheduler:
+    <<: *service
+    image: placement-web
+    pull_policy: never
+    command: [node, scheduler.mjs]
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      CRON_SECRET: ${CRON_SECRET}
+    depends_on:
+      web: { condition: service_healthy }
+
+  db:
+    <<: *service
+    image: supabase/postgres:15.8.1.085
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/roles.sql:/etc/postgresql.schema.sql:ro
+      - ./deploy/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      # Over TCP: while it is being created, the database listens only locally.
+      test: [CMD, pg_isready, -h, localhost, -U, postgres]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    shm_size: 256m
+
+  migrate:
+    image: supabase/postgres:15.8.1.085
+    entrypoint: [/deploy/migrate.sh]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      ECAMPUS_ENCRYPTION_KEY: ${ECAMPUS_ENCRYPTION_KEY}
+    volumes:
+      - ./deploy:/deploy:ro
+      - ./supabase/migrations:/migrations:ro
+    depends_on:
+      # Both create tables of their own that the migrations refer to.
+      auth: { condition: service_healthy }
+      storage: { condition: service_healthy }
+
+  auth:
+    <<: *service
+    image: supabase/gotrue:v2.186.0
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${APP_URL}/auth/v1
+      GOTRUE_SITE_URL: ${APP_URL}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      # The web server creates accounts, for people on the roster only.
+      GOTRUE_DISABLE_SIGNUP: 'true'
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
+      GOTRUE_MAILER_OTP_EXP: 600
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      # A whole college shares one address, and the web server limits sign-ins.
+      GOTRUE_RATE_LIMIT_VERIFY: 3000
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: 3000
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:9999/health']
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    depends_on:
+      db: { condition: service_healthy }
+
+  rest:
+    <<: *service
+    image: postgrest/postgrest:v14.8
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  storage:
+    <<: *service
+    image: supabase/storage-api:v1.48.26
+    environment:
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      POSTGREST_URL: http://rest:3000
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      FILE_SIZE_LIMIT: 52428800
+      TENANT_ID: placement
+      REGION: local
+      GLOBAL_S3_BUCKET: placement
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
+    volumes:
+      - storage-data:/var/lib/storage
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:5000/status']
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    depends_on:
+      db: { condition: service_healthy }
+
+  realtime:
+    <<: *service
+    image: supabase/realtime:v2.76.5
+    labels: { placement.config: '${CONFIG_HASH:-}' }
+    entrypoint: [/usr/bin/tini, -s, -g, --, /deploy/realtime.sh]
+    command: [/app/bin/server]
+    volumes:
+      - ./deploy/realtime.sh:/deploy/realtime.sh:ro
+    healthcheck:
+      test: [CMD, curl, -sf, -o, /dev/null, 'http://127.0.0.1:4000/healthcheck']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${REALTIME_ENCRYPTION_KEY}
+      API_JWT_SECRET: ${JWT_SECRET}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: '10000'
+      APP_NAME: realtime
+      SEED_SELF_HOST: 'true'
+      RUN_JANITOR: 'true'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Runs the programs students write in CodeBox. Needs a privileged container,
+  # so it has no access to the network the other services use.
+  piston:
+    <<: *service
+    profiles: [code-runner]
+    image: ghcr.io/engineer-man/piston
+    privileged: true
+    environment:
+      PISTON_RUN_TIMEOUT: 15000
+      PISTON_COMPILE_TIMEOUT: 15000
+      PISTON_RUN_MEMORY_LIMIT: 536870912
+      PISTON_COMPILE_MEMORY_LIMIT: 536870912
+    volumes:
+      - piston-packages:/piston/packages
+    tmpfs:
+      - /tmp:exec
+    networks: [runner]
+
+  # Copies attendance from a college portal. See services/ecampus/README.md.
+  ecampus:
+    <<: *service
+    profiles: [ecampus]
+    build: services/ecampus
+    environment:
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      API_SECRET: ${ECAMPUS_API_SECRET:-}
+      ECAMPUS_BASE_URL: ${ECAMPUS_BASE_URL:-}
+      ECAMPUS_ATTENDANCE_PORTAL_PATH: ${ECAMPUS_ATTENDANCE_PORTAL_PATH:-}
+      ECAMPUS_TIMETABLE_PORTAL_PATH: ${ECAMPUS_TIMETABLE_PORTAL_PATH:-}
+
+  # Catches all email instead of sending it, for trying the platform out.
+  mailpit:
+    profiles: [demo]
+    image: axllent/mailpit
+    ports:
+      - 127.0.0.1:8025:8025
+
+volumes:
+  db-data:
+  storage-data:
+  gateway-data:
+  piston-packages:
+
+networks:
+  runner:

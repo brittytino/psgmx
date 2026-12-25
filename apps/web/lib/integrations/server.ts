@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { shared } from '@/lib/shared'
 import { canStoreSecrets, decryptValue, encryptValue } from './crypto'
 import { INTEGRATION_FIELDS } from './fields'
 
@@ -6,17 +7,17 @@ const MAX_AGE_MS = 30_000
 
 export type IntegrationValues = Record<string, string>
 
-let cached: { values: IntegrationValues; unreadable: string[]; at: number } | null = null
+const state = shared('integrations', { cached: null as { values: IntegrationValues; unreadable: string[]; at: number } | null })
 
 async function savedValues() {
-  if (cached && Date.now() - cached.at < MAX_AGE_MS) return cached
+  if (state.cached && Date.now() - state.cached.at < MAX_AGE_MS) return state.cached
   const values: IntegrationValues = {}
   const unreadable: string[] = []
   if (canStoreSecrets()) {
     const { data, error } = await supabaseAdmin.from('org_secrets').select('key, ciphertext')
     if (error) {
       console.warn('[integrations] using the environment only:', error.message)
-      return cached ?? { values, unreadable, at: 0 }
+      return state.cached ?? { values, unreadable, at: 0 }
     }
     for (const row of data) {
       const value = decryptValue(row.key, row.ciphertext)
@@ -24,8 +25,8 @@ async function savedValues() {
       else values[row.key] = value
     }
   }
-  cached = { values, unreadable, at: Date.now() }
-  return cached
+  state.cached = { values, unreadable, at: Date.now() }
+  return state.cached
 }
 
 // Names used before these settings had an admin page.
@@ -81,7 +82,7 @@ export async function saveIntegrations(changes: IntegrationValues, actorId: stri
     const { error } = await supabaseAdmin.from('org_secrets').delete().in('key', remove)
     if (error) throw new Error(error.message)
   }
-  cached = null
+  state.cached = null
   await supabaseAdmin.from('audit_logs').insert({
     actor_id: actorId,
     action: 'INTEGRATIONS_UPDATED',

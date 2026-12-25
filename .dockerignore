@@ -1,0 +1,12 @@
+*
+!apps/web
+!supabase/types
+!deploy/*.mjs
+**/node_modules
+**/.next
+**/.env*
+**/*.tsbuildinfo
+apps/web/public/monaco
+apps/web/coverage
+apps/web/test-results
+apps/web/playwright-report

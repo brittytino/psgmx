@@ -1,0 +1,52 @@
+{
+	admin off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
+# The database services, one path each.
+(services) {
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+	handle_path /storage/v1/* {
+		reverse_proxy storage:5000
+	}
+	handle_path /realtime/v1/* {
+		rewrite * /socket{uri}
+		reverse_proxy realtime:4000 {
+			# Realtime takes its tenant from the first part of the host name.
+			header_up Host realtime-dev.supabase-realtime
+		}
+	}
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+}
+
+# For the web server only. This port is not published.
+http://:8000 {
+	import services
+}
+
+{$SITE_ADDRESS} {
+	{$TLS_OPTIONS}
+	encode zstd gzip
+	request_body {
+		max_size 60MB
+	}
+
+	# "route" keeps this order; Caddy would sort the blocks otherwise.
+	route {
+		# Codes are requested and checked by the web server, which limits
+		# attempts. Nobody outside needs these addresses.
+		@closed path /auth/v1/admin* /auth/v1/verify* /auth/v1/otp* /auth/v1/signup* /auth/v1/recover* /auth/v1/magiclink* /auth/v1/invite* /auth/v1/resend* /realtime/v1/api* /api/cron/*
+		respond @closed 404
+
+		import services
+		reverse_proxy web:3000 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}

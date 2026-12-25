@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Button, Field, inputClass } from '@/components/admin/ui'
 import Logo from '@/components/basic/Logo'
 import { useSettings } from '@/components/providers/settings-provider'
@@ -16,7 +16,6 @@ async function post(path: string, body: unknown) {
 
 export default function LoginClient() {
   const params = useSearchParams()
-  const router = useRouter()
   const { branding, institution } = useSettings()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -46,8 +45,8 @@ export default function LoginClient() {
     const answer = await post('/api/auth/verify', { email, token: code })
     const wanted = params.get('redirect')
     // Only paths on this site; "//host" and "/\host" would leave it.
-    router.replace(wanted && /^\/(?![/\\])/.test(wanted) ? wanted : answer.redirect)
-    router.refresh()
+    // A full page load, because the router remembers redirects from before.
+    window.location.replace(wanted && /^\/(?![/\\])/.test(wanted) ? wanted : answer.redirect)
   })
 
   return (

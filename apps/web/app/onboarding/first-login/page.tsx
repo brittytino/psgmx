@@ -1,12 +1,10 @@
 'use client'
 
 import React, { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button, Card, Field, inputClass } from '@/components/admin/ui'
 import { useSettings } from '@/components/providers/settings-provider'
 
 export default function FirstLoginPage() {
-  const router = useRouter()
   const { branding, features } = useSettings()
   const [form, setForm] = useState({ github_url: '', linkedin_url: '', leetcode_username: '', skills: '', interests: '', career_goal: '', arrears: '' })
   const [busy, setBusy] = useState(false)
@@ -20,7 +18,8 @@ export default function FirstLoginPage() {
     setError('')
     const response = await fetch('/api/user/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, onboarding_complete: true }) }).catch(() => null)
     const answer = await response?.json().catch(() => null)
-    if (response?.ok) return router.replace(answer.redirect)
+    // A full page load: the router remembers that this address led back here.
+    if (response?.ok) return window.location.replace(answer.redirect)
     setError(answer?.error ?? 'The server could not be reached.')
     setBusy(false)
   }

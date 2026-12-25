@@ -141,3 +141,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Copied from node_modules by scripts/copy-monaco.mjs
+/public/monaco/

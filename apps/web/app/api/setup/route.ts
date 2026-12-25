@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   const warnings: string[] = []
   const sections = {
-    branding: { app_name: field('app_name'), short_name: field('app_name').slice(0, 12).trim() },
+    branding: { app_name: field('app_name'), short_name: field('app_name').length <= 12 ? field('app_name') : '' },
     institution: { name: field('institution'), department: field('department'), timezone: field('timezone') },
   }
   for (const [section, values] of Object.entries(sections)) {

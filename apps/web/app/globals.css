@@ -172,7 +172,7 @@
   --color-error: var(--error);
   --color-on-error: var(--on-error);
 
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
   --font-heading: var(--font-sans);
 
@@ -254,6 +254,14 @@
 }
 
 @layer base {
+  /* Long content shrinks or scrolls inside its column instead of widening the page. */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Keeps hidden screen reader text inside scrolling tables. */
+  .overflow-x-auto {
+    position: relative;
+  }
   body {
     background-color: var(--page-bg);
     color: var(--text-secondary);

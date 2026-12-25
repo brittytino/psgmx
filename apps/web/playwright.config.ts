@@ -1,48 +1,16 @@
 import { defineConfig, devices } from '@playwright/test'
 
-
+// These tests need a freshly started, empty installation; see tests/e2e/README.md.
 export default defineConfig({
   testDir: './tests/e2e',
-  use: { 
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000', 
+  workers: 1,
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:8080',
     trace: 'retain-on-failure',
+    // Set CHROMIUM_PATH to use a browser that is installed already.
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
   },
-  webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : { 
-    command: 'npm run dev', 
-    url: 'http://127.0.0.1:3000', 
-    reuseExistingServer: true,
-    timeout: 120 * 1000,
-  },
-  projects: [
-    { name: 'setup', testMatch: /.*\.setup\.ts/ },
-    {
-      name: 'student',
-      testMatch: /student\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], storageState: 'tests/e2e/.auth/student.json' },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'pr',
-      testMatch: /pr-admin\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], storageState: 'tests/e2e/.auth/pr.json' },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'faculty-hod',
-      testMatch: /faculty-hod\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], storageState: 'tests/e2e/.auth/faculty.json' },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'api-security',
-      testMatch: /api-security\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] }, // We will dynamically load storage states in the test
-      dependencies: ['setup'],
-    },
-    {
-      name: 'public-smoke',
-      testMatch: /public-smoke\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
-    }
-  ],
 })

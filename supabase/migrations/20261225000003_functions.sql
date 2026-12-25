@@ -1642,7 +1642,7 @@ $$;
 
 -- Makes a person superadmin by email, adding them to the roster if needed. They
 -- get the role now if they have signed in before, otherwise at first sign-in.
--- From the server: scripts/make-superadmin.sh person@example.edu "Full Name"
+-- From the server: ./placement.sh superadmin person@example.edu "Full Name"
 CREATE OR REPLACE FUNCTION public.grant_superadmin_by_email(p_email text, p_name text DEFAULT NULL) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
@@ -1655,8 +1655,8 @@ BEGIN
 
     SELECT whitelist_email INTO v_roster FROM public.whitelist_email_aliases WHERE email = v_email;
     IF v_roster IS NULL THEN
-        INSERT INTO public.whitelist (email, name, role_label, roles, batch)
-        VALUES (v_email, COALESCE(NULLIF(trim(p_name), ''), split_part(v_email, '@', 1)), 'Student', '{"isPlacementRep": true}'::jsonb, '')
+        INSERT INTO public.whitelist (email, personal_email, name, role_label, roles, batch)
+        VALUES (v_email, v_email, COALESCE(NULLIF(trim(p_name), ''), split_part(v_email, '@', 1)), 'Student', '{"isPlacementRep": true}'::jsonb, '')
         RETURNING email INTO v_roster;
     ELSE
         UPDATE public.whitelist SET roles = COALESCE(roles, '{}'::jsonb) || '{"isPlacementRep": true}'::jsonb WHERE email = v_roster;

@@ -72,6 +72,7 @@ export default function StudentDashboard() {
   const settings = useSettings();
   const [data, setData] = React.useState<DashboardData | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [now] = React.useState(() => Date.now());
 
   const [aiQuery, setAiQuery] = React.useState('');
   const [aiResponse, setAiResponse] = React.useState('');
@@ -470,7 +471,7 @@ export default function StudentDashboard() {
               {data?.upcomingExams.map((exam) => {
                 const daysLeft = Math.max(
                   0,
-                  Math.ceil((new Date(exam.examDate || Date.now()).getTime() - Date.now()) / 86400000)
+                  Math.ceil((new Date(exam.examDate || now).getTime() - now) / 86400000)
                 );
                 return (
                   <div

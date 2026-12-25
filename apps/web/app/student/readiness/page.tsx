@@ -140,7 +140,7 @@ export default function ReadinessPage() {
         </div>
         <div className="flex flex-col justify-center">
           <p className="text-xs font-black uppercase tracking-[0.18em] text-text-muted">
-            {batchCode} · Updated {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(snapshot?.computed_at || Date.now()))}
+            {batchCode} · {snapshot ? `Updated ${new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(snapshot.computed_at))}` : 'Not calculated yet'}
           </p>
           <h2 className={`mt-2 text-4xl font-black ${currentBand.color}`}>{currentBand.label}</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-text-muted">{currentBand.message}</p>

@@ -5,15 +5,7 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
-    ignores: [
-      ".next/**",
-      "out/**",
-      "build/**",
-      "next-env.d.ts",
-      "scratch/**",
-      "scripts/**/*.js",
-      "tests/verify-source.js",
-    ],
+    ignores: [".next/**", "coverage/**", "next-env.d.ts", "public/monaco/**"],
   },
   {
     rules: {
@@ -22,6 +14,8 @@ const config = [
       "@typescript-eslint/ban-ts-comment": "off",
       "@next/next/no-img-element": "off",
       "react-hooks/exhaustive-deps": "error",
+      // Pages load their data in an effect and show a loading state meanwhile.
+      "react-hooks/set-state-in-effect": "warn",
       "react/no-unescaped-entities": "off",
       "react-hooks/rules-of-hooks": "error"
     },
