@@ -1,387 +1,103 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { motion, AnimatePresence } from 'framer-motion'
-import { 
-  Bell, 
-  X, 
-  CheckCheck, 
-  Megaphone, 
-  Zap, 
-  ClipboardList, 
-  Users, 
-  ArrowRight, 
-  Clock,
-  ShieldCheck,
-  Loader2,
-} from 'lucide-react'
+import { X } from 'lucide-react'
+import { Button, buttonClass, EmptyState, Loading, Notice, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { useSettings } from '@/components/providers/settings-provider'
 import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 
-export type NotificationItem = {
-  id: string
-  type: 'announcement' | 'quest' | 'exam' | 'lineage'
-  title: string
-  description: string
-  timeAgo: string
-  unread: boolean
-  link: string
-  actionLabel: string
-}
-
-type NotificationRow = {
-  id: string
-  title: string
-  message: string
-  notification_type: string
-  category: string | null
-  generated_at: string
-  action_path: string | null
-}
+interface Item { id: string; title: string; message: string; generated_at: string; action_path: string | null; unread: boolean }
 
 function relativeTime(value: string) {
-  const elapsed = Math.max(0, Date.now() - new Date(value).getTime())
-  const minutes = Math.floor(elapsed / 60_000)
+  const minutes = Math.floor(Math.max(0, Date.now() - new Date(value).getTime()) / 60_000)
   if (minutes < 1) return 'Now'
-  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 60) return `${minutes} min ago`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
+  if (hours < 24) return `${hours} h ago`
   const days = Math.floor(hours / 24)
-  return days === 1 ? 'Yesterday' : `${days}d ago`
+  return days === 1 ? 'Yesterday' : `${days} days ago`
 }
 
-function displayType(row: NotificationRow): NotificationItem['type'] {
-  if (row.category === 'community') return 'lineage'
-  if (row.notification_type === 'reminder' || row.category === 'scheduled_reminder') return 'quest'
-  if (row.category === 'action_required') return 'exam'
-  return 'announcement'
-}
+interface NotificationDrawerProps { isOpen: boolean; onClose: () => void; onUnreadCountChange?: (count: number) => void }
 
-interface NotificationDrawerProps {
-  isOpen: boolean
-  onClose: () => void
-  onUnreadCountChange?: (count: number) => void
-}
-
+/** Notifications behind the bell. It stays mounted so that the bell knows how many are new. */
 export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: NotificationDrawerProps) {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [userId, setUserId] = useState('')
-  const [notifications, setNotifications] = useState<NotificationItem[]>([])
-  const [activeTab, setActiveTab] = useState<'all' | 'announcement' | 'quest' | 'exam'>('all')
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { features } = useSettings()
+  const { notice, failure, clear } = useNotice()
+  const [items, setItems] = useState<Item[] | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
 
-  const loadNotifications = useCallback(async () => {
-    setLoading(true)
-    setLoadError('')
-    try {
-      const me = await getCurrentProfile(supabase)
-      if (!me?.id) throw new Error('Sign in again to load notifications.')
-      setUserId(me.id)
-      const [{ data: rows, error: rowsError }, { data: reads, error: readsError }] = await Promise.all([
-        supabase
-          .from('notifications')
-          .select('id,title,message,notification_type,category,generated_at,action_path')
-          .eq('is_active', true)
-          .or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`)
-          .order('generated_at', { ascending: false })
-          .limit(50),
-        supabase.from('notification_reads').select('notification_id').eq('user_id', me.id),
-      ])
-      if (rowsError || readsError) throw rowsError || readsError
-      const readIds = new Set((reads ?? []).map((read) => read.notification_id))
-      setNotifications(((rows ?? []) as NotificationRow[]).map((row) => ({
-        id: row.id,
-        type: displayType(row),
-        title: row.title,
-        description: row.message,
-        timeAgo: relativeTime(row.generated_at),
-        unread: !readIds.has(row.id),
-        link: row.action_path || '/student/inbox',
-        actionLabel: row.action_path ? 'Open update' : 'View in inbox',
-      })))
-    } catch (cause) {
-      setLoadError(cause instanceof Error ? cause.message : 'Notifications could not be loaded.')
-    } finally {
-      setLoading(false)
-    }
-  }, [supabase])
+  const load = useCallback(async () => {
+    const [list, reads] = await Promise.all([
+      supabase.from('notifications').select('id, title, message, generated_at, action_path').eq('is_active', true)
+        .or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`).order('generated_at', { ascending: false }).limit(50),
+      supabase.from('notification_reads').select('notification_id').eq('user_id', session.id),
+    ])
+    if (list.error || reads.error) failure('Notifications could not be loaded. Check your connection and try again.')
+    else clear()
+    const read = new Set((reads.data ?? []).map((row) => row.notification_id))
+    setItems((list.data ?? []).map((row) => ({ ...row, unread: !read.has(row.id) })))
+  }, [supabase, session.id, failure, clear])
 
-  useEffect(() => { void loadNotifications() }, [loadNotifications])
-
-  // Realtime subscription for live student notifications
   useEffect(() => {
-    if (!userId) return
-    const channel = supabase
-      .channel('student-notifications-realtime')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notifications' },
-        () => {
-          void loadNotifications()
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notification_reads', filter: `user_id=eq.${userId}` },
-        () => {
-          void loadNotifications()
-        }
-      )
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+    void load()
+    const channel = supabase.channel('student-notifications-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => void load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notification_reads', filter: `user_id=eq.${session.id}` }, () => void load())
       .subscribe()
+    return () => { void supabase.removeChannel(channel) }
+  }, [supabase, session.id, load])
 
-    return () => {
-      void supabase.removeChannel(channel)
-    }
-  }, [supabase, userId, loadNotifications])
-
-  // Close on Escape key
+  const unread = (items ?? []).filter((item) => item.unread)
+  const count = unread.length
+  useEffect(() => { onUnreadCountChange?.(count) }, [onUnreadCountChange, count])
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown)
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+    if (isOpen && !dialog.current?.open) dialog.current?.showModal()
+    if (!isOpen) dialog.current?.close()
+  }, [isOpen])
 
-  const unreadCount = notifications.filter(n => n.unread).length
-
-  useEffect(() => { onUnreadCountChange?.(unreadCount) }, [onUnreadCountChange, unreadCount])
-
-  const markAllAsRead = async () => {
-    const unread = notifications.filter((item) => item.unread).map((item) => item.id)
-    if (!userId || unread.length === 0) return
-    const { error } = await supabase.from('notification_reads').upsert(
-      unread.map((notification_id) => ({ notification_id, user_id: userId })),
-      { onConflict: 'notification_id,user_id' },
-    )
-    if (error) return setLoadError(error.message)
-    setNotifications(prev => prev.map(n => ({ ...n, unread: false })))
-  }
-
-  const markAsRead = async (id: string) => {
-    if (!userId || !notifications.find((item) => item.id === id)?.unread) return
-    const { error } = await supabase.from('notification_reads').upsert(
-      { notification_id: id, user_id: userId },
-      { onConflict: 'notification_id,user_id' },
-    )
-    if (error) return setLoadError(error.message)
-    setNotifications(prev => prev.map(n => n.id === id ? ({ ...n, unread: false }) : n))
-  }
-
-  const filtered = notifications.filter(n => {
-    if (activeTab === 'all') return true
-    return n.type === activeTab
-  })
-
-  const getIcon = (type: NotificationItem['type']) => {
-    switch (type) {
-      case 'announcement':
-        return <Megaphone className="w-4 h-4 text-brand" />
-      case 'quest':
-        return <Zap className="w-4 h-4 text-amber-500" />
-      case 'exam':
-        return <ClipboardList className="w-4 h-4 text-emerald-600" />
-      case 'lineage':
-        return <Users className="w-4 h-4 text-blue-600" />
-    }
+  async function markRead(fresh: Item[]) {
+    if (!fresh.length) return
+    const ids = new Set(fresh.map((item) => item.id))
+    const { error } = await supabase.from('notification_reads').upsert([...ids].map((id) => ({ notification_id: id, user_id: session.id })), { onConflict: 'notification_id,user_id' })
+    if (error) return failure('This could not be marked as read. Please try again.')
+    setItems((current) => (current ?? []).map((item) => ids.has(item.id) ? { ...item, unread: false } : item))
   }
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden font-sans">
-          {/* Backdrop overlay */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
-          />
-
-          {/* Right Slide-Over Panel */}
-          <div className="fixed inset-y-0 right-0 flex max-w-full pl-6 sm:pl-10 z-50">
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="w-screen max-w-md h-full bg-white shadow-2xl flex flex-col border-l border-border-light overflow-hidden"
-            >
-              {/* Drawer Header */}
-              <div className="p-5 border-b border-border-light bg-page-bg shrink-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-brand/10 flex items-center justify-center text-brand shadow-2xs">
-                      <Bell className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-black text-text-main leading-tight">Notifications</h2>
-                      <p className="text-xs font-semibold text-text-muted">
-                        {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-label="Close notifications"
-                    onClick={onClose}
-                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-border-light text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Filter Tabs & Mark as read */}
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-border-light shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('all')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                        activeTab === 'all'
-                          ? 'bg-brand text-white shadow-2xs'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('announcement')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                        activeTab === 'announcement'
-                          ? 'bg-brand text-white shadow-2xs'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Notices
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('quest')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                        activeTab === 'quest'
-                          ? 'bg-brand text-white shadow-2xs'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Quests
-                    </button>
-                  </div>
-
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void markAllAsRead()}
-                      className="text-xs font-bold text-brand hover:text-brand-strong hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <CheckCheck className="w-3.5 h-3.5" /> Mark read
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Drawer Content Body: min-h-0 prevents overflow/clipping */}
-              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-2.5 custom-scrollbar">
-                {loading ? (
-                  <div className="grid min-h-48 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
-                ) : loadError ? (
-                  <div className="rounded-2xl bg-red-50 p-4 text-center text-xs font-bold text-red-700">
-                    {loadError} <button onClick={() => void loadNotifications()} className="underline cursor-pointer">Retry</button>
-                  </div>
-                ) : filtered.length === 0 ? (
-                  <div className="text-center py-16 space-y-3">
-                    <div className="w-14 h-14 rounded-full bg-page-bg border border-border-light flex items-center justify-center mx-auto text-text-muted shadow-2xs">
-                      <Bell className="w-6 h-6" />
-                    </div>
-                    <p className="font-bold text-text-main text-sm">No notifications found</p>
-                    <p className="text-xs text-text-muted max-w-xs mx-auto">
-                      All new department broadcasts, mock tests, and daily streaks will appear right here.
-                    </p>
-                  </div>
-                ) : (
-                  filtered.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.link}
-                      onClick={() => { void markAsRead(item.id); onClose(); }}
-                      className={`group relative block p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                        item.unread
-                          ? 'bg-brand-50 border-brand/30 border-l-4 border-l-brand shadow-2xs'
-                          : 'bg-white border-border-light hover:border-border-light hover:bg-page-bg'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-white border border-border-light flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                          {getIcon(item.type)}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className={`text-xs font-bold truncate ${item.unread ? 'text-brand' : 'text-text-main'}`}>
-                              {item.title}
-                            </h3>
-                            <span className="text-[10px] font-medium text-text-muted shrink-0 flex items-center gap-1">
-                              <Clock className="w-2.5 h-2.5" />
-                              {item.timeAgo}
-                            </span>
-                          </div>
-
-                          <p className="mt-1 text-xs text-text-muted leading-relaxed line-clamp-2">
-                            {item.description}
-                          </p>
-
-                          <div className="mt-2.5 flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-brand group-hover:translate-x-0.5 transition-transform">
-                              {item.actionLabel}
-                              <ArrowRight className="w-3 h-3" />
-                            </span>
-
-                            {item.unread && (
-                              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </Link>
-                  ))
-                )}
-              </div>
-
-              {/* Drawer Footer Actions */}
-              <div className="p-4 border-t border-border-light bg-page-bg shrink-0 space-y-2">
-                <Link
-                  href="/student/announcements"
-                  onClick={onClose}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white hover:bg-border-light border border-border-light text-xs font-bold text-text-main transition-colors shadow-2xs cursor-pointer"
-                >
-                  <Megaphone className="w-3.5 h-3.5 text-brand" />
-                  View Full Department Announcements
-                </Link>
-
-                <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-text-muted">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Real-Time Live Feed
-                  </span>
-                  <Link
-                    href="/student/settings"
-                    onClick={onClose}
-                    className="hover:underline font-semibold hover:text-text-main"
-                  >
-                    Manage Alerts
+    <dialog ref={dialog} aria-label="Notifications" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+      className="m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-white p-0 text-text-main shadow-2xl backdrop:bg-black/50">
+      <div className="flex h-full flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-border-light px-5 py-3">
+          <h2 className="text-lg">Notifications</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-xl text-text-muted hover:bg-black/5"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+          {notice && <div className="space-y-3 p-4"><Notice notice={notice} onClose={clear} /><Button variant="secondary" onClick={() => void load()}>Try again</Button></div>}
+          {!items ? <Loading /> : items.length > 0 ? (
+            <ul className="divide-y divide-border-light">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <Link href={item.action_path || '/student/inbox'} onClick={() => { void markRead(item.unread ? [item] : []); onClose() }} className={`block px-5 py-4 hover:bg-black/[.02] ${item.unread ? 'bg-brand-50' : ''}`}>
+                    <span className="flex items-start justify-between gap-3"><span className="min-w-0 break-words font-semibold">{item.title}</span><span className="shrink-0 text-xs leading-6 text-text-muted">{relativeTime(item.generated_at)}</span></span>
+                    <span className="mt-1 line-clamp-2 text-sm leading-6 text-text-muted">{item.message}</span>
                   </Link>
-                </div>
-              </div>
-            </motion.div>
-          </div>
+                </li>
+              ))}
+            </ul>
+          ) : !notice && <div className="p-5"><EmptyState title="Nothing new">Reminders and messages for you appear here.</EmptyState></div>}
         </div>
-      )}
-    </AnimatePresence>
+        <footer className="flex flex-wrap gap-2 border-t border-border-light p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {count > 0 && <Button onClick={() => void markRead(unread)}>Mark all as read</Button>}
+          {features.announcements && <Link href="/student/announcements" onClick={onClose} className={buttonClass('secondary')}>Announcements</Link>}
+          <Link href="/student/settings" onClick={onClose} className={buttonClass('secondary')}>Settings</Link>
+        </footer>
+      </div>
+    </dialog>
   )
 }

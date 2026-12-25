@@ -1,54 +1,67 @@
 'use client'
 
-import React from 'react'
-import { Bell, CheckCheck, Inbox, Loader2, Megaphone, Zap } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Button, EmptyState, Loading, Notice, PageHeader, Tabs, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { formatDateTime } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 
-type Item = { id: string; title: string; message: string; notification_type: string; generated_at: string; read: boolean }
+interface Item { id: string; title: string; message: string; generated_at: string; read: boolean }
 
-export default function StudentInboxPage() {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [userId, setUserId] = React.useState('')
-  const [items, setItems] = React.useState<Item[]>([])
-  const [filter, setFilter] = React.useState<'all' | 'unread'>('all')
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState('')
+export default function InboxPage() {
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { notice, failure, clear } = useNotice()
+  const [items, setItems] = useState<Item[] | null>(null)
+  const [filter, setFilter] = useState<'all' | 'unread'>('all')
 
-  const load = React.useCallback(async () => {
-    setLoading(true); setError('')
-    try {
-      const me = await getCurrentProfile(supabase)
-      if (!me?.id) throw new Error('Sign in again to load your inbox.')
-      setUserId(me.id)
-      const [{ data: notifications, error: notificationError }, { data: reads, error: readError }] = await Promise.all([
-        supabase.from('notifications').select('id,title,message,notification_type,generated_at').eq('is_active', true).or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`).order('generated_at', { ascending: false }).limit(100),
-        supabase.from('notification_reads').select('notification_id').eq('user_id', me.id),
-      ])
-      if (notificationError || readError) throw notificationError || readError
-      const readSet = new Set((reads ?? []).map((row) => row.notification_id))
-      setItems((notifications ?? []).map((row) => ({ ...row, read: readSet.has(row.id) })) as Item[])
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Inbox could not be loaded.') }
-    finally { setLoading(false) }
-  }, [supabase])
-  React.useEffect(() => { void load() }, [load])
+  const load = useCallback(async () => {
+    const [list, reads] = await Promise.all([
+      supabase.from('notifications').select('id, title, message, generated_at').eq('is_active', true).or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`).order('generated_at', { ascending: false }).limit(100),
+      supabase.from('notification_reads').select('notification_id').eq('user_id', session.id),
+    ])
+    if (list.error || reads.error) failure('Your inbox could not be loaded. Check your connection and try again.')
+    const read = new Set((reads.data ?? []).map((row) => row.notification_id))
+    setItems((list.data ?? []).map((row) => ({ ...row, read: read.has(row.id) })))
+  }, [supabase, session.id, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-  async function markRead(ids: string[]) {
-    if (!userId) return
-    const unread = ids.filter((id) => !items.find((item) => item.id === id)?.read)
-    if (!unread.length) return
-    const { error: saveError } = await supabase.from('notification_reads').upsert(unread.map((notification_id) => ({ notification_id, user_id: userId })), { onConflict: 'notification_id,user_id' })
-    if (saveError) return setError(saveError.message)
-    setItems((current) => current.map((item) => unread.includes(item.id) ? { ...item, read: true } : item))
+  async function markRead(fresh: Item[]) {
+    if (!fresh.length) return
+    const ids = new Set(fresh.map((item) => item.id))
+    const { error } = await supabase.from('notification_reads').upsert([...ids].map((id) => ({ notification_id: id, user_id: session.id })), { onConflict: 'notification_id,user_id' })
+    if (error) return failure('This could not be marked as read. Please try again.')
+    setItems((current) => (current ?? []).map((item) => ids.has(item.id) ? { ...item, read: true } : item))
   }
 
-  if (loading) return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
-  const unreadCount = items.filter((item) => !item.read).length
-  const visible = filter === 'unread' ? items.filter((item) => !item.read) : items
-  return <div className="mx-auto max-w-4xl space-y-7 pb-12">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="flex items-center gap-2 text-2xl font-black"><Inbox className="h-6 w-6 text-brand" />Your inbox</h1><p className="mt-1 text-sm text-text-muted">Personal reminders, preparation updates, and department messages.</p></div>{unreadCount > 0 && <button onClick={() => void markRead(items.map((item) => item.id))} className="inline-flex items-center gap-1 text-xs font-black text-brand"><CheckCheck className="h-4 w-4" />Mark all read</button>}</header>
-    {error && <div className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">{error} <button onClick={() => void load()} className="underline">Retry</button></div>}
-    <div className="flex gap-2">{(['all','unread'] as const).map((value) => <button key={value} onClick={() => setFilter(value)} className={`rounded-xl px-4 py-2 text-xs font-bold capitalize ${filter === value ? 'bg-brand text-white' : 'border border-border-light bg-white'}`}>{value} ({value === 'all' ? items.length : unreadCount})</button>)}</div>
-    <div className="space-y-3">{visible.map((item) => <button key={item.id} onClick={() => void markRead([item.id])} className={`w-full rounded-2xl border p-5 text-left ${item.read ? 'border-border-light bg-white' : 'border-brand/40 bg-brand-50/20 shadow-sm'}`}><div className="flex gap-4"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand">{item.notification_type === 'announcement' ? <Megaphone className="h-5 w-5" /> : item.notification_type === 'reminder' ? <Zap className="h-5 w-5" /> : <Bell className="h-5 w-5" />}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-black">{item.title}</h2><span className="text-xs text-text-muted">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(item.generated_at))}</span></div><p className="mt-2 text-sm leading-6 text-text-muted">{item.message}</p></div></div></button>)}{!visible.length && <div className="rounded-3xl border border-dashed border-border-light bg-white p-10 text-center text-sm text-text-muted">No notifications in this view.</div>}</div>
-  </div>
+  if (!items) return <Loading />
+  const unread = items.filter((item) => !item.read)
+  const visible = filter === 'unread' ? unread : items
+  return (
+    <>
+      <PageHeader title="Inbox" description={unread.length ? `You have ${unread.length} new.` : 'You have read everything.'}>
+        {unread.length > 0 && <Button variant="secondary" onClick={() => void markRead(unread)}>Mark all as read</Button>}
+      </PageHeader>
+      <Notice notice={notice} onClose={clear} />
+      {notice?.tone === 'error' && !items.length && <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>}
+      {items.length > 0 && <Tabs tabs={[{ id: 'all', label: 'All' }, { id: 'unread', label: 'New', count: unread.length }]} value={filter} onChange={setFilter} />}
+      {visible.length > 0
+        ? (
+          <ul className="divide-y divide-border-light overflow-hidden rounded-2xl border border-border-light bg-white">
+            {visible.map((item) => (
+              <li key={item.id} className={`p-4 sm:p-5 ${item.read ? '' : 'bg-brand-50'}`}>
+                <h2 className="break-words text-base">{item.title}</h2>
+                <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-6 text-text-muted">{item.message}</p>
+                <div className="mt-1 flex min-h-11 items-center justify-between gap-3 text-sm text-text-muted">
+                  {formatDateTime(item.generated_at)}
+                  {!item.read && <button type="button" onClick={() => void markRead([item])} className="min-h-11 font-bold text-brand-800 hover:underline">Mark as read</button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+        : !notice && <EmptyState title={items.length ? 'Nothing new' : 'No messages yet'}>{items.length ? 'Choose All to see older messages.' : 'Reminders and messages for you appear here.'}</EmptyState>}
+    </>
+  )
 }

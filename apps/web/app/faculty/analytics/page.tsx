@@ -1,459 +1,137 @@
-'use client';
+'use client'
 
-import React from 'react';
-import {
-  BarChart2,
-  Users,
-  FolderOpen,
-  CheckCircle2,
-  TrendingUp,
-  Loader2,
-  Download,
-  ShieldCheck,
-  Search,
-} from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import { getCurrentProfile } from '@/lib/current-profile';
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Download } from 'lucide-react'
+import { Badge, Button, Card, EmptyState, inputClass, Loading, Notice, PageHeader, Progress, SearchInput, Stat, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { useSettings } from '@/components/providers/settings-provider'
+import { downloadCsv } from '@/lib/csv'
+import { localDay } from '@/lib/dates'
+import { createClient } from '@/lib/supabase/client'
 
-interface BatchOption {
-  id: string;
-  batch_code: string;
-  status: string;
+interface Batch { id: string; batch_code: string; status: string }
+interface Student { id: string; name: string; regNo: string; readiness: number | null; attendance: number | null; practised: boolean }
+interface Report { students: Student[]; projects: number; projectsDone: number; leetcode: number }
+
+const average = (values: Array<number | null>) => {
+  const known = values.filter((value): value is number => value !== null)
+  return known.length ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null
 }
 
-interface Stats {
-  activeStudents: number;
-  activeProjects: number;
-  completedProjects: number;
-  avgProgress: number;
-  avgReadiness: number | null;
-  avgAttendance: number | null;
-  leetcodeTotal: number;
-  dailyFiveActive: number;
-}
+export default function FacultyAnalyticsPage() {
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { features } = useSettings()
+  const { notice, failure, clear } = useNotice()
+  const [batches, setBatches] = useState<Batch[] | null>(null)
+  const [batchId, setBatchId] = useState('')
+  const [report, setReport] = useState<Report | null>(null)
+  const [query, setQuery] = useState('')
 
-interface StudentRow {
-  id: string;
-  name: string;
-  reg_no: string;
-  readiness: number | null;
-  attendance: number | null;
-  dailyFive: number;
-}
+  useEffect(() => {
+    void supabase.from('batches').select('id, batch_code, status').order('start_year', { ascending: false }).then(({ data, error }) => {
+      if (error) failure('The batches could not be loaded. Refresh to try again.')
+      const all = data ?? []
+      setBatches(all)
+      // Their own batch first, then the final year, then the junior year.
+      const first = all.find((batch) => batch.id === session.batchId) ?? all.find((batch) => batch.status === 'active_senior') ?? all.find((batch) => batch.status === 'active_junior') ?? all[0]
+      setBatchId(first?.id ?? '')
+    })
+  }, [supabase, session.batchId, failure])
 
-function escapeCsv(v: unknown) {
-  return `"${String(v ?? '').replaceAll('"', '""')}"`;
-}
+  const load = useCallback(async (id: string, isCurrent: () => boolean) => {
+    const [people, projects, scores, attendance, leetcode, practice] = await Promise.all([
+      supabase.from('users').select('id, name, reg_no, leetcode_username').eq('batch_id', id).eq('role_label', 'Student').order('reg_no'),
+      supabase.from('fyp_projects').select('status').eq('batch_id', id),
+      supabase.from('current_readiness_scores').select('user_id, score'),
+      supabase.from('placement_attendance_summary').select('user_id, attendance_pct').eq('batch_id', id),
+      supabase.from('leetcode_stats').select('username, total_solved'),
+      supabase.from('daily_five_attempts').select('user_id').gte('attempt_date', localDay(new Date(Date.now() - 7 * 86_400_000))),
+    ])
+    if (!isCurrent()) return
+    if ([people, projects, scores, attendance, leetcode, practice].some((answer) => answer.error)) failure('Some numbers could not be loaded. Refresh to try again.')
+    const score = new Map((scores.data ?? []).map((row) => [row.user_id, Number(row.score ?? 0)]))
+    const present = new Map((attendance.data ?? []).map((row) => [row.user_id, Number(row.attendance_pct ?? 0)]))
+    const solved = new Map((leetcode.data ?? []).map((row) => [row.username.toLowerCase(), Number(row.total_solved ?? 0)]))
+    const practised = new Set((practice.data ?? []).map((row) => row.user_id))
+    const students = people.data ?? []
+    setReport({
+      students: students.map((row) => ({ id: row.id, name: row.name || '—', regNo: row.reg_no || '—', readiness: score.get(row.id) ?? null, attendance: present.get(row.id) ?? null, practised: practised.has(row.id) })),
+      projects: (projects.data ?? []).filter((row) => ['proposal', 'in_progress'].includes(row.status)).length,
+      projectsDone: (projects.data ?? []).filter((row) => row.status === 'completed').length,
+      leetcode: students.reduce((sum, row) => sum + (solved.get(row.leetcode_username?.trim().toLowerCase() ?? '') ?? 0), 0),
+    })
+  }, [supabase, failure])
 
-export default function FacultyAnalyticsDashboard() {
-  const supabase = React.useMemo(() => createClient(), []);
-  const [loading, setLoading] = React.useState(true);
-  const [batches, setBatches] = React.useState<BatchOption[]>([]);
-  const [selectedBatchId, setSelectedBatchId] = React.useState<string>('');
-  const [stats, setStats] = React.useState<Stats | null>(null);
-  const [students, setStudents] = React.useState<StudentRow[]>([]);
-  const [batchCode, setBatchCode] = React.useState('');
-  const [searchFilter, setSearchFilter] = React.useState('');
-  const [error, setError] = React.useState('');
+  useEffect(() => {
+    if (!batchId) return
+    let current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+    void load(batchId, () => current)
+    return () => { current = false }
+  }, [batchId, load])
 
-  const load = React.useCallback(
-    async (targetBatchId?: string) => {
-      setLoading(true);
-      setError('');
-      try {
-        const me = await getCurrentProfile(supabase);
+  if (!batches) return <Loading />
 
-        // Fetch all available batches
-        const { data: batchList, error: batchErr } = await supabase
-          .from('batches')
-          .select('id, batch_code, status')
-          .order('start_year', { ascending: false });
-
-        if (batchErr) throw batchErr;
-        const availableBatches: BatchOption[] = batchList ?? [];
-        setBatches(availableBatches);
-
-        if (availableBatches.length === 0) {
-          setBatchCode('No active batches');
-          setStats({
-            activeStudents: 0,
-            activeProjects: 0,
-            completedProjects: 0,
-            avgProgress: 0,
-            avgReadiness: null,
-            avgAttendance: null,
-            leetcodeTotal: 0,
-            dailyFiveActive: 0,
-          });
-          setStudents([]);
-          return;
-        }
-
-        // Determine which batch to display:
-        // 1. Explicit targetBatchId
-        // 2. Previously selected batch if still valid
-        // 3. User profile batch_id if set and valid
-        // 4. Batch marked 'active_senior'
-        // 5. Batch marked 'active_junior'
-        // 6. First available batch
-        let resolvedBatchId =
-          targetBatchId ||
-          (selectedBatchId && availableBatches.some((b) => b.id === selectedBatchId)
-            ? selectedBatchId
-            : null);
-
-        if (!resolvedBatchId && me?.batch_id && availableBatches.some((b) => b.id === me.batch_id)) {
-          resolvedBatchId = me.batch_id;
-        }
-
-        if (!resolvedBatchId) {
-          const activeSenior = availableBatches.find((b) => b.status === 'active_senior');
-          const activeJunior = availableBatches.find((b) => b.status === 'active_junior');
-          resolvedBatchId = (activeSenior || activeJunior || availableBatches[0]).id;
-        }
-
-        setSelectedBatchId(resolvedBatchId);
-
-        const currentBatch = availableBatches.find((b) => b.id === resolvedBatchId);
-        setBatchCode(currentBatch?.batch_code ?? '');
-
-        const [
-          { data: userRows, error: userErr },
-          { data: fypRows },
-          { data: scoreRows },
-          { data: attendanceRows },
-          { data: leetRows },
-          { data: dailyRows },
-        ] = await Promise.all([
-          supabase
-            .from('users')
-            .select('id, name, reg_no, leetcode_username')
-            .eq('batch_id', resolvedBatchId)
-            .eq('role_label', 'Student')
-            .order('reg_no'),
-          supabase
-            .from('fyp_projects')
-            .select('id, status')
-            .eq('batch_id', resolvedBatchId),
-          supabase.from('current_readiness_scores').select('user_id, score'),
-          supabase
-            .from('placement_attendance_summary')
-            .select('user_id, attendance_pct')
-            .eq('batch_id', resolvedBatchId),
-          supabase.from('leetcode_stats').select('username, total_solved'),
-          supabase
-            .from('daily_five_attempts')
-            .select('user_id')
-            .gte('attempt_date', new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)),
-        ]);
-
-        if (userErr) throw userErr;
-
-        const scoreMap = new Map((scoreRows ?? []).map((r) => [r.user_id, Number(r.score ?? 0)]));
-        const attendanceMap = new Map((attendanceRows ?? []).map((r) => [r.user_id, Number(r.attendance_pct ?? 0)]));
-        const leetMap = new Map((leetRows ?? []).map((r) => [r.username.toLowerCase(), Number(r.total_solved ?? 0)]));
-        const dailySet = new Set((dailyRows ?? []).map((r) => r.user_id));
-
-        const activeStudents = userRows ?? [];
-        const allScores = activeStudents
-          .map((u) => scoreMap.get(u.id))
-          .filter((value): value is number => value !== undefined && value > 0);
-        const allAttendance = activeStudents
-          .map((u) => attendanceMap.get(u.id))
-          .filter((value): value is number => value !== undefined);
-
-        const avgReadiness = allScores.length
-          ? Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)
-          : null;
-        const avgAttendance = allAttendance.length
-          ? Math.round(allAttendance.reduce((a, b) => a + b, 0) / allAttendance.length)
-          : null;
-
-        const leetcodeTotal = activeStudents.reduce((total, student) => {
-          const username = student.leetcode_username?.trim().toLowerCase();
-          return total + (username ? leetMap.get(username) ?? 0 : 0);
-        }, 0);
-
-        const activeProjects = (fypRows ?? []).filter((f) =>
-          ['active', 'registered', 'in_progress', 'proposal'].includes(f.status ?? '')
-        ).length;
-        const completedProjects = (fypRows ?? []).filter((f) => f.status === 'completed').length;
-        const totalProjects = (fypRows ?? []).length;
-        const avgProgress = totalProjects > 0 ? Math.round((completedProjects / totalProjects) * 100) : 0;
-        const dailyFiveActive = activeStudents.filter((u) => dailySet.has(u.id)).length;
-
-        setStats({
-          activeStudents: activeStudents.length,
-          activeProjects,
-          completedProjects,
-          avgProgress,
-          avgReadiness,
-          avgAttendance,
-          leetcodeTotal,
-          dailyFiveActive,
-        });
-
-        setStudents(
-          activeStudents.map((u) => ({
-            id: u.id,
-            name: u.name || '—',
-            reg_no: u.reg_no || '—',
-            readiness: scoreMap.get(u.id) ?? null,
-            attendance: attendanceMap.get(u.id) ?? null,
-            dailyFive: dailySet.has(u.id) ? 1 : 0,
-          }))
-        );
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Analytics could not be loaded.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [supabase, selectedBatchId]
-  );
-
-  React.useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function handleBatchChange(newBatchId: string) {
-    setSelectedBatchId(newBatchId);
-    void load(newBatchId);
-  }
+  const batch = batches.find((entry) => entry.id === batchId)
+  const students = report?.students ?? []
+  // A score of 0 means the student has not done anything yet.
+  const readiness = average(students.map((student) => student.readiness || null))
+  const attendance = average(students.map((student) => student.attendance))
+  const active = students.filter((student) => student.practised).length
+  const term = query.trim().toLowerCase()
+  const shown = students.filter((student) => `${student.name} ${student.regNo}`.toLowerCase().includes(term))
 
   function exportCsv() {
-    const csv = [
+    downloadCsv(`analytics-${batch?.batch_code ?? 'batch'}-${localDay()}.csv`, [
       ['reg_no', 'name', 'readiness_score', 'attendance_pct', 'daily_five_this_week'],
-      ...students.map((s) => [
-        s.reg_no,
-        s.name,
-        s.readiness?.toFixed(0) ?? '',
-        s.attendance?.toFixed(0) ?? '',
-        s.dailyFive,
-      ]),
-    ]
-      .map((r) => r.map(escapeCsv).join(','))
-      .join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `analytics-${batchCode || 'batch'}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+      ...students.map((student) => [student.regNo, student.name, student.readiness?.toFixed(0), student.attendance?.toFixed(0), student.practised ? 1 : 0]),
+    ])
   }
-
-  const filteredStudents = React.useMemo(() => {
-    if (!searchFilter.trim()) return students;
-    const query = searchFilter.toLowerCase();
-    return students.filter(
-      (s) => s.name.toLowerCase().includes(query) || s.reg_no.toLowerCase().includes(query)
-    );
-  }, [students, searchFilter]);
-
-  if (loading && !stats) {
-    return (
-      <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" />
-      </div>
-    );
-  }
-
-  if (error && !stats) {
-    return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-bold text-red-700">
-        {error}{' '}
-        <button onClick={() => void load()} className="ml-2 underline cursor-pointer">
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  const statCards = [
-    {
-      title: 'Active Students',
-      value: stats?.activeStudents ?? 0,
-      sub: batchCode ? `Batch ${batchCode}` : 'All students',
-      icon: Users,
-      color: 'text-brand',
-    },
-    {
-      title: 'FYP Projects Active',
-      value: stats?.activeProjects ?? 0,
-      sub: `${stats?.completedProjects ?? 0} completed`,
-      icon: FolderOpen,
-      color: 'text-sage',
-    },
-    {
-      title: 'Avg Readiness Score',
-      value: stats?.avgReadiness === null || stats?.avgReadiness === undefined ? '—' : `${stats.avgReadiness}%`,
-      sub: 'Students with evidence',
-      icon: TrendingUp,
-      color: 'text-gold',
-    },
-    {
-      title: 'Avg Attendance',
-      value: stats?.avgAttendance === null || stats?.avgAttendance === undefined ? '—' : `${stats.avgAttendance}%`,
-      sub: 'Recorded sessions',
-      icon: CheckCircle2,
-      color: 'text-success',
-    },
-    {
-      title: 'LeetCode Solved',
-      value: stats?.leetcodeTotal ?? 0,
-      sub: 'Across batch (total)',
-      icon: BarChart2,
-      color: 'text-brand',
-    },
-    {
-      title: 'Daily Five Active',
-      value: stats?.dailyFiveActive ?? 0,
-      sub: 'Active this week',
-      icon: ShieldCheck,
-      color: 'text-success',
-    },
-  ];
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-8 pb-8">
-      {/* Header with Title and Controls */}
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[26px] font-bold text-text-main tracking-tight mb-0.5">Analytics</h1>
-          <p className="text-[14px] text-text-muted">
-            Live cohort performance metrics{batchCode ? ` — Batch ${batchCode}` : ''}.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {batches.length > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-text-muted hidden sm:inline">Cohort:</span>
-              <select
-                value={selectedBatchId}
-                onChange={(e) => handleBatchChange(e.target.value)}
-                className="rounded-xl border border-border-light bg-white px-3.5 py-2.5 text-sm font-bold text-text-main shadow-2xs outline-none transition focus:border-brand cursor-pointer"
-              >
-                {batches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.batch_code} {b.status ? `(${b.status.replace('_', ' ')})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <button
-            onClick={exportCsv}
-            disabled={students.length === 0}
-            className="flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-strong transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
-          >
-            <Download className="h-4 w-4" /> Export CSV
-          </button>
-        </div>
-      </div>
-
-      {loading && (
-        <div className="flex items-center gap-2 text-xs font-semibold text-text-muted">
-          <Loader2 className="h-4 w-4 animate-spin text-brand" /> Updating batch analytics...
-        </div>
+    <>
+      <PageHeader title="Analytics" description="How one batch is doing: readiness, attendance and daily practice.">
+        <Button variant="secondary" onClick={exportCsv} disabled={!students.length}><Download className="h-4 w-4" /> Export</Button>
+      </PageHeader>
+      <Notice notice={notice} onClose={clear} />
+      {batches.length > 1 && (
+        <select aria-label="Batch" value={batchId} onChange={(event) => { setReport(null); setBatchId(event.target.value) }} className={`${inputClass} font-bold sm:!w-auto`}>
+          {batches.map((entry) => <option key={entry.id} value={entry.id}>Batch {entry.batch_code}{entry.status === 'graduated' ? ' (graduated)' : ''}</option>)}
+        </select>
       )}
-
-      {/* Stat Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        {statCards.map((card, i) => (
-          <div key={i} className="rounded-2xl border border-border-light bg-white p-5 shadow-xs transition hover:shadow-sm">
-            <card.icon className={`h-5 w-5 ${card.color}`} />
-            <p className="mt-3 text-2xl font-black text-text-main">{card.value}</p>
-            <p className="mt-1 text-xs font-bold text-text-muted">{card.title}</p>
-            <p className="text-[10px] text-text-muted capitalize">{card.sub}</p>
+      {!batches.length ? <EmptyState title="No batches yet">Numbers appear here after the placement team creates a batch.</EmptyState> : !report ? <Loading /> : !students.length ? (
+        <EmptyState title="No students yet">Students of batch {batch?.batch_code} appear here after they sign in.</EmptyState>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <Stat label="Students" value={students.length} />
+            {readiness !== null && <Stat label="Average readiness" value={readiness} hint="Out of 100" />}
+            {attendance !== null && <Stat label="Average attendance" value={`${attendance}%`} hint="Placement sessions" />}
+            {features.daily_five && active > 0 && <Stat label="Did a Daily Five" value={active} hint="Students, last 7 days" />}
+            {features.leetcode && report.leetcode > 0 && <Stat label="LeetCode solved" value={report.leetcode} hint="Whole batch" />}
+            {features.fyp && report.projects + report.projectsDone > 0 && <Stat label="Open projects" value={report.projects} hint={`${report.projectsDone} completed`} />}
           </div>
-        ))}
-      </div>
-
-      {/* Student Table */}
-      <div className="rounded-2xl border border-border-light bg-white shadow-xs overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border-light px-6 py-4 gap-3">
-          <div>
-            <h2 className="font-black text-text-main">
-              Student breakdown {batchCode ? `— Batch ${batchCode}` : ''}
-            </h2>
-            <p className="mt-1 text-xs text-text-muted">
-              Readiness score, attendance, and weekly engagement for {students.length} students.
-            </p>
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-text-muted" />
-            <input
-              type="text"
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Filter by name or reg no..."
-              className="w-full rounded-xl border border-border-light bg-page-bg py-2 pl-9 pr-3 text-xs font-medium text-text-main outline-none focus:border-brand"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-sm text-left">
-            <thead className="bg-page-bg text-xs font-black uppercase tracking-wider text-text-muted">
-              <tr>
-                <th className="px-6 py-3">Student</th>
-                <th className="px-4 py-3">Readiness</th>
-                <th className="px-4 py-3">Attendance</th>
-                <th className="px-4 py-3">Daily 5 (week)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-light">
-              {filteredStudents.map((s) => (
-                <tr key={s.id} className="hover:bg-page-bg/50 transition-colors">
-                  <td className="px-6 py-3">
-                    <p className="font-bold text-text-main">{s.name}</p>
-                    <p className="text-xs text-text-muted font-mono">{s.reg_no}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-page-bg border border-border-light">
-                        <div
-                          className="h-full rounded-full bg-brand"
-                          style={{ width: `${Math.min(100, Math.max(0, s.readiness ?? 0))}%` }}
-                        />
-                      </div>
-                      <span className="text-xs font-bold">
-                        {s.readiness === null ? '—' : `${s.readiness.toFixed(0)}%`}
-                      </span>
+          <SearchInput label="Search name or number" value={query} onChange={(event) => setQuery(event.target.value)} />
+          {!shown.length ? <EmptyState>Nobody matches this search.</EmptyState> : (
+            <Card className="!p-0">
+              <ul className="divide-y divide-border-light">
+                {shown.map((student) => (
+                  <li key={student.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[1fr_12rem_6rem_8rem] sm:items-center sm:px-5">
+                    <div className="min-w-0"><p className="truncate font-bold">{student.name}</p><p className="text-sm text-text-muted">{student.regNo}</p></div>
+                    <div>
+                      <p className="mb-1.5 flex justify-between text-sm"><span className="text-text-muted">Readiness</span><strong>{student.readiness === null ? 'No score yet' : Math.round(student.readiness)}</strong></p>
+                      {student.readiness !== null && <Progress value={student.readiness} label={`Readiness of ${student.name}`} />}
                     </div>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-bold text-text-main">
-                    {s.attendance === null ? '—' : `${s.attendance.toFixed(0)}%`}
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.dailyFive ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-200">
-                        ✓ Active
-                      </span>
-                    ) : (
-                      <span className="text-xs text-text-muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {filteredStudents.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-6 py-10 text-center text-sm text-text-muted">
-                    {students.length === 0
-                      ? `No students found enrolled in Batch ${batchCode || ''}.`
-                      : 'No students match your filter query.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
+                    <p className="flex justify-between text-sm sm:block"><span className="text-text-muted">Attendance</span><strong className="sm:block">{student.attendance === null ? '—' : `${Math.round(student.attendance)}%`}</strong></p>
+                    {features.daily_five && <div className="sm:text-right"><Badge tone={student.practised ? 'good' : 'neutral'}>{student.practised ? 'Practised' : 'Not this week'}</Badge></div>}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
+      )}
+    </>
+  )
 }
-

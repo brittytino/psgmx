@@ -1,284 +1,144 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { Linkedin, Loader2, Mail, Save, Users, ShieldCheck, HeartHandshake } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Linkedin, Mail } from 'lucide-react'
 import Avatar from '@/components/basic/Avatar'
-import { useUI } from '@/components/providers/ui-provider'
+import { Badge, Button, buttonClass, Card, EmptyState, Loading, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { useSettings } from '@/components/providers/settings-provider'
+import { getCurrentProfile } from '@/lib/current-profile'
+import { formatDate } from '@/lib/dates'
+import { createClient } from '@/lib/supabase/client'
 
-type Person = {
-  id: string
-  name: string
-  reg_no: string
-  email: string
-  linkedin_url: string | null
-  current_company: string | null
-  current_role_title: string | null
+interface Person { id: string; name: string; regNo: string | null; email: string | null; linkedin: string | null; job: string }
+interface Question { id: string; student_id: string; topic: string; question: string; status: string; created_at: string }
+
+const job = (role: string | null, company: string | null) => [role, company].filter(Boolean).join(' at ')
+const STATUS: Record<string, { label: string; tone: 'neutral' | 'good' | 'warn' }> = {
+  pending: { label: 'New', tone: 'warn' }, accepted: { label: 'You said yes', tone: 'good' }, declined: { label: 'You said no', tone: 'neutral' }, redirected: { label: 'Passed on', tone: 'neutral' },
 }
 
 export default function AlumniLineagePage() {
   const supabase = useMemo(() => createClient(), [])
-  const { showToast } = useUI()
-  const [me, setMe] = useState<Person | null>(null)
-  const [senior, setSenior] = useState<Person | null>(null)
+  const session = useSession()
+  const { identity } = useSettings()
+  const { notice, success, failure, clear } = useNotice()
   const [juniors, setJuniors] = useState<Person[]>([])
-  const [mentorshipOpen, setMentorshipOpen] = useState(false)
+  const [senior, setSenior] = useState<Person | null>(null)
+  const [questions, setQuestions] = useState<Question[]>([])
+  const [open, setOpen] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const [busyId, setBusyId] = useState('')
 
   const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const profile = await getCurrentProfile(supabase)
-      if (!profile) throw new Error('Your alumni profile could not be found.')
-      setMe(profile)
-      setMentorshipOpen(Boolean(profile.mentorship_open))
+    // Nobody may read another person's row; these two functions return only the caller's own senior and juniors.
+    const [me, above, below, asked] = await Promise.all([
+      getCurrentProfile(supabase),
+      supabase.rpc('get_my_lineage'),
+      supabase.rpc('get_my_juniors'),
+      supabase.from('lineage_requests').select('id, student_id, topic, question, status, created_at').eq('alumni_id', session.id).order('created_at', { ascending: false }).limit(30),
+    ])
+    if (!me || above.error || below.error || asked.error) failure('Some of this page could not be loaded. Refresh to try again.')
+    setOpen(me ? Boolean(me.mentorship_open) : null)
+    const first = above.data?.[0]
+    setSenior(first ? {
+      id: first.senior_user_id, name: first.senior_name, regNo: first.senior_reg_no, email: first.senior_email, linkedin: first.senior_linkedin_url,
+      job: job(first.senior_current_role_title, first.senior_current_company),
+    } : null)
+    setJuniors((below.data ?? []).map((row) => ({
+      id: row.junior_user_id, name: row.junior_name, regNo: row.junior_reg_no, email: row.junior_email, linkedin: row.junior_linkedin_url,
+      job: job(row.junior_current_role_title, row.junior_current_company),
+    })))
+    setQuestions(asked.data ?? [])
+    setLoading(false)
+  }, [supabase, session.id, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-      // Both directions go through SECURITY DEFINER RPCs, not raw table
-      // reads — RLS on `users` has no policy letting an alumnus read an
-      // arbitrary junior's row (or a junior read an arbitrary senior's), so
-      // the previous direct queries here — and their client-side "guess by
-      // register-suffix" fallbacks — always returned nothing for a real
-      // account. get_my_lineage() is scoped to the caller's own senior;
-      // get_my_juniors() to students actually assigned to the caller.
-      const [{ data: seniorData, error: seniorErr }, { data: juniorData, error: juniorErr }] = await Promise.all([
-        supabase.rpc('get_my_lineage' as never),
-        supabase.rpc('get_my_juniors' as never),
-      ])
-      if (seniorErr) throw seniorErr
-      if (juniorErr) throw juniorErr
-
-      const seniorRows = (seniorData ?? []) as {
-        senior_user_id: string
-        senior_name: string
-        senior_reg_no: string | null
-        senior_email: string | null
-        senior_linkedin_url: string | null
-        senior_current_company: string | null
-        senior_current_role_title: string | null
-      }[]
-      const seniorRow = seniorRows[0]
-        ? {
-            id: seniorRows[0].senior_user_id,
-            name: seniorRows[0].senior_name,
-            reg_no: seniorRows[0].senior_reg_no ?? '',
-            email: seniorRows[0].senior_email ?? '',
-            linkedin_url: seniorRows[0].senior_linkedin_url,
-            current_company: seniorRows[0].senior_current_company,
-            current_role_title: seniorRows[0].senior_current_role_title,
-          }
-        : null
-
-      const juniorRows = ((juniorData ?? []) as {
-        junior_user_id: string
-        junior_name: string
-        junior_reg_no: string | null
-        junior_email: string | null
-        junior_linkedin_url: string | null
-        junior_current_company: string | null
-        junior_current_role_title: string | null
-      }[]).map((row) => ({
-        id: row.junior_user_id,
-        name: row.junior_name,
-        reg_no: row.junior_reg_no ?? '',
-        email: row.junior_email ?? '',
-        linkedin_url: row.junior_linkedin_url,
-        current_company: row.junior_current_company,
-        current_role_title: row.junior_current_role_title,
-      }))
-
-      setSenior(seniorRow)
-      setJuniors(juniorRows)
-    } catch (cause) {
-      const msg = cause instanceof Error ? cause.message : 'Lineage could not be loaded.'
-      showToast(msg, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }, [supabase, showToast])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  async function saveAvailability(nextState?: boolean) {
-    if (!me) return
-    const newState = nextState !== undefined ? nextState : mentorshipOpen
-    setSaving(true)
-    try {
-      const { error } = await supabase.from('users').update({ mentorship_open: newState }).eq('id', me.id)
-      if (error) throw error
-      setMentorshipOpen(newState)
-      showToast(
-        newState
-          ? 'Mentorship enabled. Your juniors can reach you through your verified contacts.'
-          : 'Mentorship availability paused.',
-        'success'
-      )
-    } catch (cause) {
-      const msg = cause instanceof Error ? cause.message : 'Failed to update mentorship availability.'
-      showToast(msg, 'error')
-    } finally {
-      setSaving(false)
-    }
+  async function changeOpen(value: boolean) {
+    setOpen(value)
+    const { error } = await supabase.from('users').update({ mentorship_open: value }).eq('id', session.id)
+    if (error) {
+      setOpen(!value)
+      failure('This could not be saved. Try again.')
+    } else success(value ? 'Your juniors can ask you questions now.' : 'Your juniors see that you are not taking questions.')
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" />
-      </div>
-    )
+  async function respond(id: string, status: 'accepted' | 'declined') {
+    setBusyId(id)
+    const { error } = await supabase.from('lineage_requests').update({ status, responded_at: new Date().toISOString() }).eq('id', id)
+    if (error) failure('Your answer could not be saved. Try again.')
+    else {
+      setQuestions((current) => current.map((entry) => (entry.id === id ? { ...entry, status } : entry)))
+      success(status === 'accepted' ? 'Your junior sees that you said yes. Now write to them.' : 'Your junior sees that you cannot help this time.')
+    }
+    setBusyId('')
   }
 
+  if (loading) return <Loading />
+
+  const byId = new Map(juniors.map((junior) => [junior.id, junior]))
   return (
-    <div className="mx-auto max-w-5xl space-y-7 pb-12">
-      <header>
-        <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-brand">
-          <Users className="h-4 w-4" /> Department Lineage
-        </div>
-        <h1 className="text-3xl font-black tracking-tight text-text-main">Your Lineage Tree</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Real people connected across batches by matching register number suffixes.
-        </p>
-      </header>
+    <>
+      <PageHeader title="My juniors" pose="wave" description={`People from each batch are matched by the end of their ${identity.register_number_label.toLowerCase()}.`} />
+      <Notice notice={notice} onClose={clear} />
+      {open !== null && <Toggle label="Open to questions" hint="Juniors can see that you are happy to help, and how to reach you." checked={open} onChange={(value) => void changeOpen(value)} />}
 
-      {/* Mentorship Availability Control */}
-      <section className="rounded-3xl border border-border-light bg-white p-6 md:p-8 shadow-sm">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="text-xs font-black uppercase tracking-wide text-text-muted">Mentorship Availability</span>
-            <h2 className="mt-1 text-xl font-black text-text-main">
-              {mentorshipOpen ? 'Open to your Lineage Juniors' : 'Currently Paused'}
-            </h2>
-            <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-text-muted">
-              When enabled, assigned juniors can contact you via LinkedIn or college email for project reviews and career roadmaps.
-            </p>
-          </div>
-          <label className="flex items-center gap-3 rounded-2xl bg-page-bg p-4 text-sm font-black cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={mentorshipOpen}
-              onChange={(e) => {
-                const checked = e.target.checked
-                setMentorshipOpen(checked)
-                void saveAvailability(checked)
-              }}
-              className="h-5 w-5 accent-[#5B3FD1] cursor-pointer"
-            />
-            <span>{mentorshipOpen ? 'Available' : 'Paused'}</span>
-          </label>
-        </div>
+      {questions.length > 0 && (
+        <Card title="Questions for you">
+          <ul className="divide-y divide-border-light">
+            {questions.map((item) => {
+              const junior = byId.get(item.student_id)
+              return (
+                <li key={item.id} className="py-4 first:pt-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><h3 className="text-base">{item.topic}</h3><p className="text-sm text-text-muted">{junior?.name ?? 'A junior'}, {formatDate(item.created_at)}</p></div>
+                    <Badge tone={STATUS[item.status]?.tone}>{STATUS[item.status]?.label ?? item.status}</Badge>
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{item.question}</p>
+                  {item.status === 'pending' && (
+                    <div className="mt-3 flex gap-2">
+                      <Button busy={busyId === item.id} onClick={() => void respond(item.id, 'accepted')}>Yes, I can help</Button>
+                      <Button variant="secondary" disabled={busyId === item.id} onClick={() => void respond(item.id, 'declined')}>Not this time</Button>
+                    </div>
+                  )}
+                  {item.status === 'accepted' && junior && <Contacts person={junior} />}
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
 
-        <div className="mt-5 flex items-center gap-3">
-          <button
-            onClick={() => void saveAvailability()}
-            disabled={!me || saving}
-            className="flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-brand-strong disabled:opacity-50 transition-colors"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Save Availability
-          </button>
-        </div>
-      </section>
-
-      {/* Juniors & Senior Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-black text-text-main text-base">Juniors Assigned to You ({juniors.length})</h2>
-            <span className="text-xs font-bold text-text-muted">Same Register Suffix</span>
-          </div>
-          <div className="space-y-3">
-            {juniors.map((person) => (
-              <PersonCard key={person.id} person={person} contacts={mentorshipOpen} />
-            ))}
-          </div>
-          {juniors.length === 0 && (
-            <Empty text="No junior has been assigned to you yet. Assignments automatically happen when the matching person of a new batch joins." />
-          )}
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="font-black text-text-main text-base">Your Senior</h2>
-          <div>
-            {senior ? (
-              <PersonCard person={senior} contacts={true} />
-            ) : (
-              <Empty text="No senior record is linked to this account register suffix." />
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Explanatory Info Card */}
-      <section className="rounded-3xl border border-brand-100 bg-brand-50/40 p-6">
-        <div className="flex items-start gap-3">
-          <HeartHandshake className="h-5 w-5 text-brand shrink-0 mt-0.5" />
-          <div>
-            <h3 className="text-sm font-black text-text-main">Scalable Lineage Architecture</h3>
-            <p className="mt-1 text-xs leading-relaxed text-text-muted">
-              Lineage assignments are dynamically stored by UUID relations and register suffix patterns. Every incoming batch seamlessly inherits their senior lineage connections without hardcoding.
-            </p>
-          </div>
-        </div>
-      </section>
-    </div>
+      {juniors.length ? (
+        <Card title={juniors.length === 1 ? 'Your junior' : `Your ${juniors.length} juniors`}>
+          <ul className="divide-y divide-border-light">{juniors.map((person) => <PersonRow key={person.id} person={person} contacts={Boolean(open)} />)}</ul>
+          {!open && <p className="mt-4 text-sm text-text-muted">Switch on “Open to questions” to see how to reach them.</p>}
+        </Card>
+      ) : <EmptyState title="No junior yet">You get one when the student with a matching number joins.</EmptyState>}
+      {senior && <Card title="Your senior"><ul><PersonRow person={senior} contacts /></ul></Card>}
+    </>
   )
 }
 
-function PersonCard({ person, contacts }: { person: Person; contacts: boolean }) {
+function PersonRow({ person, contacts }: { person: Person; contacts: boolean }) {
   return (
-    <article className="rounded-3xl border border-border-light bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-start gap-4">
-        <Avatar name={person.name} size={44} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-black text-text-main text-sm truncate">{person.name}</h3>
-            <span className="rounded-full bg-page-bg px-2.5 py-0.5 text-[10px] font-bold text-text-muted">
-              {person.reg_no}
-            </span>
-          </div>
-
-          {(person.current_role_title || person.current_company) && (
-            <p className="mt-1 text-xs font-semibold text-text-main truncate">
-              {[person.current_role_title, person.current_company].filter(Boolean).join(' · ')}
-            </p>
-          )}
-
-          {contacts && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {person.linkedin_url && (
-                <a
-                  href={person.linkedin_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand-100 transition-colors"
-                >
-                  <Linkedin className="h-3.5 w-3.5" /> LinkedIn
-                </a>
-              )}
-              {person.email && (
-                <a
-                  href={`mailto:${person.email}`}
-                  className="flex items-center gap-1.5 rounded-xl bg-page-bg px-3 py-1.5 text-xs font-bold text-text-main hover:bg-border-light transition-colors"
-                >
-                  <Mail className="h-3.5 w-3.5" /> Email
-                </a>
-              )}
-            </div>
-          )}
-        </div>
+    <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
+      <Avatar name={person.name} size={44} />
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{person.name}</p>
+        <p className="text-sm text-text-muted">{[person.regNo, person.job].filter(Boolean).join(', ')}</p>
+        {contacts && <Contacts person={person} />}
       </div>
-    </article>
+    </li>
   )
 }
 
-function Empty({ text }: { text: string }) {
+function Contacts({ person }: { person: Person }) {
   return (
-    <div className="rounded-3xl border border-dashed border-border-light bg-white p-8 text-center text-xs leading-6 text-text-muted">
-      {text}
+    <div className="mt-3 flex flex-wrap gap-2">
+      {person.email && <a href={`mailto:${person.email}`} className={buttonClass('secondary')}><Mail className="h-4 w-4" aria-hidden="true" /> Email</a>}
+      {person.linkedin && <a href={person.linkedin} target="_blank" rel="noreferrer" className={buttonClass('secondary')}><Linkedin className="h-4 w-4" aria-hidden="true" /> LinkedIn</a>}
     </div>
   )
 }

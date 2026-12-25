@@ -1,112 +1,110 @@
 'use client'
 
-import React from 'react'
-import { AlertTriangle, Award, Loader2, Search, Users } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Avatar from '@/components/basic/Avatar'
+import { Badge, Button, Card, EmptyState, inputClass, Loading, Notice, PageHeader, SearchInput, Stat, Tabs, useNotice } from '@/components/kit'
+import { createClient } from '@/lib/supabase/client'
 
-type Student = {
-  id: string
-  name: string
-  email: string
-  regNo: string
-  batchCode: string
-  section: string
-  score: number | null
-  status: string
-  lastActive: string
+interface Student { id: string; name: string; email: string; regNo: string; batch: string; section: string | null; score: number | null }
+
+function band(score: number | null): { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' } {
+  if (score === null) return { label: 'No score yet', tone: 'neutral' }
+  if (score >= 80) return { label: 'Strong', tone: 'good' }
+  if (score >= 60) return { label: 'Getting there', tone: 'neutral' }
+  if (score >= 40) return { label: 'Needs attention', tone: 'warn' }
+  return { label: 'Needs help', tone: 'bad' }
 }
 
-function readinessBand(score: number | null) {
-  if (score === null) return 'Not measured'
-  if (score >= 80) return 'Strong'
-  if (score >= 60) return 'Building'
-  if (score >= 40) return 'Needs attention'
-  return 'At risk'
+export default function FacultyStudentsPage() {
+  return <Suspense><Students /></Suspense>
 }
 
-export default function FacultyStudentsDashboard() {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [students, setStudents] = React.useState<Student[]>([])
-  const [query, setQuery] = React.useState('')
-  const [batchFilter, setBatchFilter] = React.useState('all')
-  const [riskOnly, setRiskOnly] = React.useState(false)
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState('')
+function Students() {
+  const supabase = useMemo(() => createClient(), [])
+  const { notice, failure, clear } = useNotice()
+  const [students, setStudents] = useState<Student[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [query, setQuery] = useState('')
+  const [batch, setBatch] = useState('all')
+  const [view, setView] = useState<'all' | 'low'>(useSearchParams().has('low') ? 'low' : 'all')
 
-  const load = React.useCallback(async () => {
-    setLoading(true)
-    setError('')
-    const { data: userRows, error: userError } = await supabase
-      .from('users')
-      .select('id,name,email,reg_no,batch,batch_id,updated_at,batches(batch_code,status)')
-      .eq('role_label', 'Student')
-      .order('reg_no')
-    if (userError) {
-      setError(userError.message)
-      setLoading(false)
-      return
+  const load = useCallback(async () => {
+    const { data: rows, error } = await supabase.from('users').select('id, name, email, reg_no, batch, batches(batch_code)').eq('role_label', 'Student').order('reg_no')
+    setFailed(Boolean(error))
+    if (error) {
+      setStudents([])
+      return failure('The students could not be loaded. Try again.')
     }
-    const ids = (userRows ?? []).map((row) => row.id)
-    const { data: scores, error: scoreError } = ids.length
-      ? await supabase.from('current_readiness_scores').select('user_id,score').in('user_id', ids)
+    const { data: scores, error: scoreError } = rows.length
+      ? await supabase.from('current_readiness_scores').select('user_id, score').in('user_id', rows.map((row) => row.id))
       : { data: [], error: null }
-    if (scoreError) setError('Student identities loaded, but readiness scores are temporarily unavailable.')
-    const scoreMap = new Map((scores ?? []).map((row) => [row.user_id, Number(row.score)]))
-    setStudents((userRows ?? []).map((row) => {
-      const batch = Array.isArray(row.batches) ? row.batches[0] : row.batches
-      const score = scoreMap.get(row.id) ?? null
-      return {
-        id: row.id,
-        name: row.name,
-        email: row.email,
-        regNo: row.reg_no,
-        batchCode: batch?.batch_code ?? 'Unassigned',
-        section: row.batch,
-        score,
-        status: batch?.status ?? 'unassigned',
-        lastActive: row.updated_at,
-      }
+    if (scoreError) failure('The readiness scores could not be loaded. Refresh to try again.')
+    const byStudent = new Map((scores ?? []).map((row) => [row.user_id, Number(row.score)]))
+    setStudents(rows.map((row) => {
+      const own = Array.isArray(row.batches) ? row.batches[0] : row.batches
+      return { id: row.id, name: row.name, email: row.email, regNo: row.reg_no, batch: own?.batch_code ?? 'No batch', section: row.batch, score: byStudent.get(row.id) ?? null }
     }))
-    setLoading(false)
-  }, [supabase])
+  }, [supabase, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-  React.useEffect(() => { void load() }, [load])
+  if (!students) return <Loading />
 
-  const batchCodes = [...new Set(students.map((student) => student.batchCode))].sort()
-  const filtered = students.filter((student) => {
-    const searchMatch = `${student.name} ${student.regNo} ${student.email}`.toLowerCase().includes(query.toLowerCase())
-    const batchMatch = batchFilter === 'all' || student.batchCode === batchFilter
-    const riskMatch = !riskOnly || (student.score !== null && student.score < 40)
-    return searchMatch && batchMatch && riskMatch
-  })
+  const isLow = (student: Student) => student.score !== null && student.score < 40
   const measured = students.filter((student) => student.score !== null)
-  const atRisk = measured.filter((student) => (student.score ?? 100) < 40).length
-  const strong = measured.filter((student) => (student.score ?? 0) >= 80).length
-  const stats = [
-    { label: 'Active students', value: students.length, icon: Users },
-    { label: 'Readiness measured', value: measured.length, icon: Award },
-    { label: 'Needs intervention', value: atRisk, icon: AlertTriangle },
-  ]
+  const low = students.filter(isLow).length
+  const batches = [...new Set(students.map((student) => student.batch))].sort()
+  const shown = students.filter((student) =>
+    `${student.name} ${student.regNo} ${student.email}`.toLowerCase().includes(query.trim().toLowerCase())
+    && (batch === 'all' || student.batch === batch)
+    && (view === 'all' || isLow(student)))
 
-  if (loading) return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand"/></div>
-
-  return <div className="mx-auto max-w-7xl space-y-7 pb-10">
-    <div><h1 className="flex items-center gap-2 text-2xl font-black"><Users className="h-6 w-6 text-brand"/>Student pulse</h1><p className="mt-1 text-sm text-text-muted">Live identity and readiness data across every current batch.</p></div>
-
-    <div className="grid gap-3 sm:grid-cols-3">{stats.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-border-light bg-white p-5"><Icon className="h-5 w-5 text-brand"/><p className="mt-4 text-3xl font-black">{value}</p><p className="mt-1 text-xs font-bold text-text-muted">{label}</p></div>)}</div>
-
-    {error && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold">{error}<button onClick={load} className="ml-2 font-black text-brand">Retry</button></div>}
-
-    <div className="flex flex-col gap-3 rounded-2xl border border-border-light bg-white p-4 md:flex-row md:items-center">
-      <label className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-text-muted"/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, register number or email" className="w-full rounded-xl border border-border-light bg-page-bg py-2.5 pl-10 pr-4 text-sm outline-none focus:border-brand"/></label>
-      <select value={batchFilter} onChange={(event) => setBatchFilter(event.target.value)} className="rounded-xl border border-border-light bg-page-bg px-4 py-2.5 text-sm font-bold"><option value="all">All batches</option>{batchCodes.map((code) => <option key={code} value={code}>{code}</option>)}</select>
-      <label className="flex items-center gap-2 rounded-xl bg-page-bg px-4 py-2.5 text-sm font-bold"><input type="checkbox" checked={riskOnly} onChange={(event) => setRiskOnly(event.target.checked)} className="accent-[#5B3FD1]"/>At risk only</label>
-    </div>
-
-    <div className="overflow-hidden rounded-2xl border border-border-light bg-white">
-      <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-page-bg text-xs uppercase text-text-muted"><tr><th className="p-4">Student</th><th>Batch</th><th>Readiness</th><th>Band</th><th>Record updated</th></tr></thead><tbody className="divide-y divide-border-light">{filtered.map((student) => <tr key={student.id} className="hover:bg-page-bg/60"><td className="p-4"><div className="flex items-center gap-3"><Avatar name={student.name} size={36}/><div><p className="font-black">{student.name}</p><p className="text-xs text-text-muted">{student.regNo} · {student.email}</p></div></div></td><td><p className="font-bold">{student.batchCode}</p><p className="text-xs text-text-muted">{student.section} · {student.status.replaceAll('_', ' ')}</p></td><td><p className="font-black">{student.score === null ? '—' : `${Math.round(student.score)}/100`}</p></td><td><span className={`rounded-full px-3 py-1 text-xs font-bold ${student.score === null ? 'bg-slate-100 text-slate-600' : student.score < 40 ? 'bg-red-50 text-red-700' : student.score >= 80 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{readinessBand(student.score)}</span></td><td className="text-xs text-text-muted">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(student.lastActive))}</td></tr>)}{filtered.length === 0 && <tr><td colSpan={5} className="p-12 text-center text-sm text-text-muted">No real student records match this view.</td></tr>}</tbody></table></div>
-    </div>
-    <p className="text-xs text-text-muted">{strong} students are currently in the Strong band. Readiness is shown only after the scoring engine has real activity to measure.</p>
-  </div>
+  return (
+    <>
+      <PageHeader title="Students" description="See how ready each student is for placements, and who needs help." />
+      <Notice notice={notice} onClose={clear} />
+      {failed ? <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button> : !students.length ? (
+        <EmptyState title="No students yet">Students appear here after they sign in for the first time.</EmptyState>
+      ) : (
+        <>
+          {measured.length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              <Stat label="Strong" value={measured.filter((student) => (student.score ?? 0) >= 80).length} hint="80 or more" />
+              <Stat label="With a score" value={measured.length} hint={`of ${students.length} students`} />
+            </div>
+          )}
+          <Tabs value={view} onChange={setView} tabs={[{ id: 'all', label: 'Everyone', count: students.length }, { id: 'low', label: 'Needs help', count: low }]} />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <SearchInput label="Search name, number or email" value={query} onChange={(event) => setQuery(event.target.value)} />
+            {batches.length > 1 && (
+              <select aria-label="Batch" value={batch} onChange={(event) => setBatch(event.target.value)} className={`${inputClass} sm:w-auto`}>
+                <option value="all">All batches</option>{batches.map((code) => <option key={code}>{code}</option>)}
+              </select>
+            )}
+          </div>
+          {!shown.length ? <EmptyState>{view === 'low' && !query ? 'No student has a score below 40.' : 'Nobody matches this search.'}</EmptyState> : (
+            <Card className="!p-0">
+              <ul className="divide-y divide-border-light">
+                {shown.map((student) => (
+                  <li key={student.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
+                    <Avatar name={student.name} size={40} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-bold">{student.name}</p>
+                      <p className="truncate text-sm text-text-muted">{student.regNo}, {[student.batch, student.section].filter(Boolean).join(' ')}</p>
+                      <p className="hidden truncate text-sm text-text-muted sm:block">{student.email}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+                      {student.score !== null && <span className="font-heading font-bold tabular-nums">{Math.round(student.score)}<span className="text-sm text-text-muted"> / 100</span></span>}
+                      <Badge tone={band(student.score).tone}>{band(student.score).label}</Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
+      )}
+    </>
+  )
 }

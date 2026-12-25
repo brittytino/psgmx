@@ -1,239 +1,120 @@
 'use client'
 
-import React from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Award, CalendarCheck2, CheckSquare2, Code2, Loader2, Target } from 'lucide-react'
+import { Button, buttonClass, Card, EmptyState, Loading, Notice, PageHeader, Progress, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { useSettings } from '@/components/providers/settings-provider'
+import { formatDate } from '@/lib/dates'
+import type { Feature, OrgSettings } from '@/lib/settings/schema'
 import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 
-type Snapshot = { score: number; computed_at: string; components_json: Record<string, unknown> }
-type Dimension = { dimension: string; score: number; confidence: string; evidence_count: number; evidence_fresh_at: string | null }
+interface Snapshot { score: number; computed_at: string; components_json: Record<string, unknown> }
+interface Part { key: string; weight: keyof OrgSettings['scoring']; label: string; explain: string; next: string; href?: string; button?: string; feature?: Feature }
 
-const dimensionLabels: Record<string, string> = {
-  aptitude_reasoning: 'Aptitude & reasoning',
-  coding_problem_solving: 'Coding problem solving',
-  core_computer_science: 'Core computer science',
-  communication_interview: 'Communication & interview',
-  assessment_performance: 'Assessment performance',
-  portfolio_project: 'Portfolio & project proof',
-}
-
-// No hardcoded dimension defaults — empty state is shown when no DB data exists
-
-const components = [
-  { key: 'placement_attendance_pct', label: 'Preparation participation', weight: 30, icon: CalendarCheck2, action: 'Join the next preparation session' },
-  { key: 'daily_five_adherence_pct', label: 'Daily Five consistency', weight: 20, icon: Target, action: 'Complete today’s five questions' },
-  { key: 'task_completion_rate_pct', label: 'Quest completion', weight: 20, icon: CheckSquare2, action: 'Finish your current preparation quest' },
-  { key: 'daily_five_accuracy_pct', label: 'Daily Five accuracy', weight: 15, icon: Award, action: 'Review explanations after each attempt' },
-  { key: 'leetcode_momentum_percentile', label: 'LeetCode momentum', weight: 15, icon: Code2, action: 'Solve one useful problem today' },
+// The database works these out; the weights come from Admin > Settings.
+const PARTS: Part[] = [
+  { key: 'placement_attendance_pct', weight: 'session_attendance', label: 'Sessions attended', explain: 'Placement sessions you came to', next: 'Come to the next placement session' },
+  { key: 'daily_five_adherence_pct', weight: 'daily_streak', label: 'Daily Five streak', explain: 'Full at 30 days in a row', next: 'Do today’s Daily Five', href: '/student/train', button: 'Go to Daily Five', feature: 'daily_five' },
+  { key: 'daily_five_accuracy_pct', weight: 'daily_accuracy', label: 'Right answers', explain: 'In your last Daily Five', next: 'Read the answers after each Daily Five', href: '/student/train', button: 'Go to Daily Five', feature: 'daily_five' },
+  { key: 'task_completion_rate_pct', weight: 'task_completion', label: 'Daily tasks', explain: 'In the last 30 days', next: 'Finish today’s tasks and mark them as done', href: '/student', button: 'See today’s tasks', feature: 'tasks' },
+  { key: 'leetcode_momentum_percentile', weight: 'leetcode', label: 'LeetCode', explain: 'Compared with your batch', next: 'Solve one problem on LeetCode', href: 'https://leetcode.com/problemset/', button: 'Open LeetCode', feature: 'leetcode' },
 ]
 
-function numeric(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : null
-}
-
 function band(score: number) {
-  if (score >= 80) return { label: 'Strong', color: 'text-emerald-700', message: 'Keep the rhythm. Consistency is now your advantage.' }
-  if (score >= 60) return { label: 'Building', color: 'text-amber-700', message: 'You have momentum. Improve the lowest input next.' }
-  if (score >= 40) return { label: 'Needs attention', color: 'text-orange-700', message: 'A small daily recovery plan can move this quickly.' }
-  return { label: 'At risk', color: 'text-red-700', message: 'Start with one action today and ask your mentor for support.' }
+  if (score >= 80) return { label: 'Strong', message: 'You are doing very well. Keep going like this.' }
+  if (score >= 60) return { label: 'Good progress', message: 'You are on the way. Work on your weakest part next.' }
+  if (score >= 40) return { label: 'Getting there', message: 'A little practice every day will move this up quickly.' }
+  return { label: 'Just starting', message: 'Do one small thing today. Your mentor can help you too.' }
 }
 
 export default function ReadinessPage() {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [snapshot, setSnapshot] = React.useState<Snapshot | null>(null)
-  const [history, setHistory] = React.useState<Snapshot[]>([])
-  const [dimensions, setDimensions] = React.useState<Dimension[]>([])
-  const [batchCode, setBatchCode] = React.useState('')
-  const [loading, setLoading] = React.useState(true)
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { features, scoring } = useSettings()
+  const { notice, failure, clear } = useNotice()
+  const [history, setHistory] = useState<Snapshot[] | null>(null)
 
-  const load = React.useCallback(async () => {
-    setLoading(true)
-    try {
-      const me = await getCurrentProfile(supabase)
-      let snap: Snapshot | null = null
-      let dims: Dimension[] = []
-      let hist: Snapshot[] = []
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('readiness_scores').select('score, computed_at, components_json').eq('user_id', session.id).order('computed_at', { ascending: false }).limit(12)
+    if (error) failure('Your progress could not be loaded. Check your connection and try again.')
+    setHistory((data ?? []) as unknown as Snapshot[])
+  }, [supabase, session.id, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-      if (me?.id) {
-        try {
-          const [{ data: current }, { data: trend }, { data: dimensionRows }] = await Promise.all([
-            supabase.from('current_readiness_scores').select('score,computed_at,components_json').eq('user_id', me.id).maybeSingle(),
-            supabase.from('readiness_scores').select('score,computed_at,components_json').eq('user_id', me.id).order('computed_at', { ascending: false }).limit(12),
-            supabase.from('readiness_dimension_scores').select('dimension,score,confidence,evidence_count,evidence_fresh_at').eq('user_id', me.id).order('dimension'),
-          ])
-          if (current) snap = current as Snapshot
-          if (trend) hist = (trend as Snapshot[]).reverse()
-          if (dimensionRows && dimensionRows.length > 0) dims = dimensionRows as Dimension[]
-        } catch {}
-      }
-
-      setSnapshot(snap ?? null)
-      setHistory(hist.length > 0 ? hist : (snap ? [snap] : []))
-      setDimensions(dims)
-      if (me?.batch) setBatchCode(me.batch)
-
-    } catch (err) {
-      console.warn('Readiness loading fallback:', err)
-    } finally {
-      setLoading(false)
-    }
-  }, [supabase])
-
-  React.useEffect(() => { void load() }, [load])
-
-  if (loading) {
-    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand"/></div>
-  }
-
-  if (!snapshot) {
+  if (!history) return <Loading />
+  const latest = history[0]
+  if (!latest) {
     return (
-      <div className="mx-auto max-w-6xl pb-10">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-            <Award className="h-6 w-6 text-brand"/>
-            Readiness &amp; Progress Index
-          </h1>
-          <p className="mt-1 text-sm text-text-muted">A transparent 6-dimension score built from real preparation evidence.</p>
-        </div>
-        <div className="mt-8 rounded-3xl border border-dashed border-border-light bg-white p-12 text-center">
-          <Award className="mx-auto h-12 w-12 text-text-muted" />
-          <h2 className="mt-5 font-black text-text-main text-xl">No readiness evidence yet</h2>
-          <p className="mt-3 max-w-md mx-auto text-sm leading-6 text-text-muted">
-            Your score is computed from attendance, Daily Five responses, exam attempts, and LeetCode activity.
-            Complete your first preparation session to see your score here.
-          </p>
-          <Link href="/student/train" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-bold text-white">
-            <ArrowRight className="h-4 w-4" /> Start your first training session
-          </Link>
-        </div>
-      </div>
+      <>
+        <PageHeader title="My progress" description="See how your practice adds up." />
+        <Notice notice={notice} onClose={clear} />
+        {notice
+          ? <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>
+          : <EmptyState title="No score yet" pose="jump" action={features.daily_five && <Link href="/student/train" className={buttonClass()}>Do my first Daily Five</Link>}>Practise once and your score appears here.</EmptyState>}
+      </>
     )
   }
 
-  const score = Math.round(Number(snapshot.score))
-  const currentBand = band(score)
-  const values = components.map((item) => ({ ...item, value: numeric(snapshot.components_json?.[item.key]) }))
-  const measuredValues = values.filter((item): item is typeof item & { value: number } => item.value !== null)
-  const focus = [...measuredValues].sort((a, b) => a.value - b.value)[0]
-  const previous = history.length > 1 ? Number(history.at(-2)?.score ?? score) : score
-  const change = Math.round(score - previous)
+  const score = Math.round(Number(latest.score))
+  const { label, message } = band(score)
+  const change = history[1] ? score - Math.round(Number(history[1].score)) : 0
+  const parts = PARTS.filter((part) => !part.feature || features[part.feature]).flatMap((part) => {
+    const value = latest.components_json?.[part.key]
+    return value === null || value === undefined || !Number.isFinite(Number(value)) ? [] : [{ ...part, value: Math.max(0, Math.min(100, Math.round(Number(value)))) }]
+  })
+  const focus = [...parts].sort((a, b) => a.value - b.value)[0]
 
   return (
-    <div className="mx-auto max-w-6xl space-y-7 pb-10">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-          <Award className="h-6 w-6 text-brand"/>
-          Readiness & Progress Index
-        </h1>
-        <p className="mt-1 text-sm text-text-muted">
-          A transparent 6-dimension score built from real preparation evidence—not a prediction or a label.
-        </p>
-      </div>
-
-      <section className="grid gap-5 rounded-3xl border border-border-light bg-white p-6 md:grid-cols-[220px_1fr] md:p-8 shadow-sm">
-        <div className="flex h-48 w-48 flex-col items-center justify-center justify-self-center rounded-full border-[14px] border-brand-100 bg-page-bg">
-          <p className="text-5xl font-black text-text-main">{score}</p>
-          <p className="text-xs font-black text-text-muted">OUT OF 100</p>
+    <>
+      <PageHeader title="My progress" description="Only you, your faculty and your placement team see this." />
+      <Notice notice={notice} onClose={clear} />
+      <Card>
+        <div className="flex items-end justify-between gap-4">
+          <div><h2 className="text-2xl">{label}</h2><p className="mt-1 text-sm text-text-muted">{formatDate(latest.computed_at)}{change !== 0 && `, ${Math.abs(change)} ${change > 0 ? 'up' : 'down'} from before`}</p></div>
+          <p className="shrink-0 font-heading text-5xl font-bold tabular-nums text-text-main">{score}<span className="ml-1 text-base text-text-muted">of 100</span></p>
         </div>
-        <div className="flex flex-col justify-center">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-text-muted">
-            {batchCode} · {snapshot ? `Updated ${new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(snapshot.computed_at))}` : 'Not calculated yet'}
-          </p>
-          <h2 className={`mt-2 text-4xl font-black ${currentBand.color}`}>{currentBand.label}</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-text-muted">{currentBand.message}</p>
-          
-          <div className="mt-5 rounded-2xl bg-page-bg p-4 border border-border-light">
-            <p className="text-xs font-black uppercase text-text-muted">Targeted Growth Opportunity</p>
-            <p className="mt-1 font-black text-text-main">{focus?.action ?? 'Complete one verified preparation activity'}</p>
-            <p className="mt-1 text-xs text-text-muted">
-              {focus ? `${focus.label} is currently your clearest growth opportunity.` : 'More evidence is needed before a targeted recommendation can be made.'}
-            </p>
-          </div>
+        <div className="mt-4"><Progress value={score} label="Your score" /></div>
+        <p className="mt-4 text-[15px] leading-6 text-text-main">{message}</p>
+      </Card>
 
-          <p className="mt-4 text-xs font-bold text-text-muted">
-            {change === 0 ? 'Consistent momentum maintained across your snapshot.' : `${change > 0 ? '+' : ''}${change} points progress.`}
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="font-black text-text-main text-lg">Readiness Dimensions</h2>
-        <p className="mt-1 text-sm text-text-muted">Evidence count and freshness across all 6 core competencies.</p>
-        <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {dimensions.map((item) => (
-            <article key={item.dimension} className="rounded-2xl border border-border-light bg-white p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="text-sm font-black text-text-main">{dimensionLabels[item.dimension] ?? item.dimension}</h3>
-                <span className={`rounded-full px-2.5 py-0.5 text-[9px] font-black uppercase ${
-                  item.evidence_count === 0 
-                    ? 'bg-slate-100 text-slate-600' 
-                    : item.confidence === 'high' 
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}>
-                  {item.evidence_count === 0 ? 'Not measured' : `${item.confidence} confidence`}
-                </span>
-              </div>
-              <p className="mt-4 text-3xl font-black text-text-main">
-                {Math.round(item.score)}<span className="text-sm text-text-muted">/100</span>
-              </p>
-              <p className="mt-2 text-xs text-text-muted">
-                {item.evidence_count} verified evidence source{item.evidence_count === 1 ? '' : 's'}
-              </p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="font-black text-text-main text-lg">What Shapes the Score</h2>
-        <p className="mt-1 text-sm text-text-muted">How each part counts towards your score.</p>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {values.map((item) => (
-            <div key={item.key} className="rounded-2xl border border-border-light bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                  <item.icon className="h-5 w-5 text-brand"/>
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-black text-text-main">{item.label}</p>
-                    <p className="text-sm font-black text-text-main">{item.value === null ? 'No evidence' : `${Math.round(item.value)}%`}</p>
-                  </div>
-                  <p className="text-xs text-text-muted">{item.weight}% of overall readiness</p>
-                </div>
-              </div>
-              <div className="mt-4 h-2 overflow-hidden rounded-full bg-page-bg">
-                <div className="h-full rounded-full bg-brand" style={{ width: `${item.value ?? 0}%` }}/>
-              </div>
-              <p className="mt-3 text-xs text-text-muted">{item.action}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {history.length > 1 && (
-        <section className="rounded-3xl border border-border-light bg-white p-6 shadow-sm">
-          <h2 className="font-black text-text-main text-lg">Recent Momentum Trend</h2>
-          <p className="mt-1 text-sm text-text-muted">Your latest computed snapshots over time.</p>
-          <div className="mt-6 flex h-36 items-end gap-2">
-            {history.map((item, idx) => (
-              <div key={idx} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                <span className="text-[10px] font-bold opacity-0 group-hover:opacity-100 text-text-muted">
-                  {Math.round(item.score)}
-                </span>
-                <div 
-                  className="w-full rounded-t-lg bg-brand/80 hover:bg-brand transition-all" 
-                  style={{ height: `${Math.max(12, Number(item.score))}%` }}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
+      {focus && focus.value < 100 && (
+        <Card title={focus.next} description={`${focus.label} is your lowest part right now.`} actions={focus.href && (
+          focus.href.startsWith('http')
+            ? <a href={focus.href} target="_blank" rel="noreferrer" className={buttonClass()}>{focus.button}</a>
+            : <Link href={focus.href} className={buttonClass()}>{focus.button}</Link>
+        )}>{null}</Card>
       )}
-    </div>
+
+      {parts.length > 0 && (
+        <Card title="What makes your score">
+          <ul className="space-y-5">
+            {parts.map((part) => (
+              <li key={part.key}>
+                <div className="mb-2 flex items-end justify-between gap-3">
+                  <div className="min-w-0"><p className="font-semibold text-text-main">{part.label}</p><p className="text-sm text-text-muted">{part.explain} · counts {scoring[part.weight]}%</p></div>
+                  <span className="shrink-0 font-heading text-lg font-bold tabular-nums">{part.value}%</span>
+                </div>
+                <Progress value={part.value} label={part.label} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {history.length > 2 && (
+        <Card title="Your last scores">
+          <ol className="flex h-36 items-end gap-1.5 sm:gap-3">
+            {[...history].reverse().map((entry) => (
+              <li key={entry.computed_at} title={formatDate(entry.computed_at)} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+                <span className="text-xs font-semibold tabular-nums text-text-muted">{Math.round(Number(entry.score))}</span>
+                <span className="w-full max-w-12 rounded-t-lg bg-brand-300" style={{ height: `${Math.max(3, Number(entry.score)) * 0.8}%` }} />
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+    </>
   )
 }

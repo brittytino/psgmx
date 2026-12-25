@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Card, PageHeader } from '@/components/kit'
 import SitePage, { PlainText } from '@/components/site/SitePage'
 import { getSettings } from '@/lib/settings/server'
 
@@ -19,5 +20,5 @@ Submit your own work. Do not try to reach other people's data, disturb the servi
 # What this is not
 
 Scores and AI answers are practice help and can be wrong. They are not official results and promise no placement. Only the placement office announces official drives.`
-  return <SitePage><article className="mx-auto max-w-2xl px-5 py-10"><h1 className="mb-6 text-3xl">Terms of use</h1><PlainText text={text} /></article></SitePage>
+  return <SitePage><div className="mx-auto max-w-3xl space-y-5 px-4 pb-10 pt-2 sm:space-y-6"><PageHeader title="Terms of use" pose="read" description="The rules for using this app." /><Card><PlainText text={text} /></Card></div></SitePage>
 }

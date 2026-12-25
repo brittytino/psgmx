@@ -1,237 +1,78 @@
 'use client'
 
-import React from 'react'
-import {
-  GraduationCap,
-  BookOpen,
-  HandHeart,
-  Briefcase,
-  Users,
-  Loader2,
-  Building2,
-  Linkedin,
-  ArrowRight,
-  Sparkles,
-} from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useSettings } from '@/components/providers/settings-provider'
-import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 import Avatar from '@/components/basic/Avatar'
+import { buttonClass, Card, EmptyState, Loading, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { useSettings } from '@/components/providers/settings-provider'
+import { getCurrentProfile, type Profile } from '@/lib/current-profile'
+import { formatDate } from '@/lib/dates'
+import { createClient } from '@/lib/supabase/client'
 
-type AlumniJourney = {
-  name: string
-  regNo: string
-  batchCode: string
-  startYear: number | null
-  endYear: number | null
-  company: string | null
-  role: string | null
-  linkedin: string | null
-  articlesCount: number
-  totalViews: number
-  lineageCount: number
-  postsCount: number
-  joinedAt: string
-}
+interface Journey { me: Profile; batch: { batch_code: string; start_year: number; end_year: number } | null; stories: number; views: number; juniors: number; posts: number }
 
 export default function JourneyPage() {
-  const { institution } = useSettings()
-  const supabase = React.useMemo(() => createClient(), [])
-  const [data, setData] = React.useState<AlumniJourney | null>(null)
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState('')
+  const { institution, features } = useSettings()
+  const supabase = useMemo(() => createClient(), [])
+  const { notice, failure, clear } = useNotice()
+  const [journey, setJourney] = useState<Journey | null>(null)
+  const [loading, setLoading] = useState(true)
 
-  React.useEffect(() => {
+  useEffect(() => {
     void (async () => {
-      try {
-        const me = await getCurrentProfile(supabase)
-        if (!me) throw new Error('Your alumni profile could not be found.')
-
-        const [
-          { data: batch },
-          { data: articles },
-          { data: lineageRows },
-          { count: postsCount },
-        ] = await Promise.all([
-          me.batch_id
-            ? supabase.from('batches').select('batch_code, start_year, end_year').eq('id', me.batch_id).single()
-            : Promise.resolve({ data: null }),
-          supabase
-            .from('knowledge_brain_articles')
-            .select('id, view_count')
-            .eq('author_id', me.id)
-            .eq('approval_status', 'approved'),
-          supabase
-            .from('lineage_map')
-            .select('id')
-            .eq('senior_user_id', me.id),
-          supabase
-            .from('collaboration_posts')
-            .select('id', { count: 'exact', head: true })
-            .eq('posted_by', me.id),
+      const me = await getCurrentProfile(supabase)
+      if (me) {
+        const [batch, articles, juniors, posts] = await Promise.all([
+          me.batch_id ? supabase.from('batches').select('batch_code, start_year, end_year').eq('id', me.batch_id).maybeSingle() : Promise.resolve({ data: null }),
+          supabase.from('knowledge_brain_articles').select('view_count').eq('author_id', me.id).eq('approval_status', 'approved'),
+          supabase.from('lineage_map').select('id', { count: 'exact', head: true }).eq('senior_user_id', me.id),
+          supabase.from('collaboration_posts').select('id', { count: 'exact', head: true }).eq('posted_by', me.id),
         ])
-
-        const totalViews = (articles || []).reduce((acc, a) => acc + (a.view_count || 0), 0)
-
-        setData({
-          name: me.name,
-          regNo: me.reg_no || '',
-          batchCode: batch?.batch_code ?? '—',
-          startYear: batch?.start_year ?? null,
-          endYear: batch?.end_year ?? null,
-          company: me.current_company ?? null,
-          role: me.current_role_title ?? null,
-          linkedin: me.linkedin_url ?? null,
-          articlesCount: (articles || []).length,
-          totalViews,
-          lineageCount: (lineageRows || []).length,
-          postsCount: postsCount ?? 0,
-          joinedAt: me.created_at,
+        setJourney({
+          me, batch: batch.data, stories: articles.data?.length ?? 0, juniors: juniors.count ?? 0, posts: posts.count ?? 0,
+          views: (articles.data ?? []).reduce((sum, article) => sum + (article.view_count ?? 0), 0),
         })
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Your alumni journey could not be loaded.')
-      } finally {
-        setLoading(false)
-      }
+      } else failure('Your profile could not be loaded. Refresh to try again.')
+      setLoading(false)
     })()
-  }, [supabase])
+  }, [supabase, failure])
 
-  if (loading) {
-    return (
-      <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" />
-      </div>
-    )
-  }
-  if (!data) {
-    return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 font-bold">{error}</div>
-  }
+  if (loading) return <Loading />
 
+  const header = <PageHeader title="My journey" description="Your time here, and what you have given back since." />
+  if (!journey) return <>{header}<Notice notice={notice} onClose={clear} /></>
 
-  const milestones = [
-    {
-      label: 'Approved Knowledge Guides',
-      value: data.articlesCount.toString(),
-      sub: 'Published in Knowledge Brain',
-      icon: BookOpen,
-      color: 'bg-brand',
-    },
-    {
-      label: 'Student Reader Views',
-      value: data.totalViews.toString(),
-      sub: 'Total student engagement',
-      icon: Sparkles,
-      color: 'bg-sage',
-    },
-    {
-      label: 'Lineage Juniors Guided',
-      value: data.lineageCount.toString(),
-      sub: 'Connected department juniors',
-      icon: Users,
-      color: 'bg-emerald-600',
-    },
-    {
-      label: 'Community Posts',
-      value: data.postsCount.toString(),
-      sub: 'Opportunities & mentorship',
-      icon: Briefcase,
-      color: 'bg-gold',
-    },
-  ]
+  const { me, batch } = journey
+  const stats = [
+    { label: 'Stories published', value: journey.stories },
+    { label: 'Times read', value: journey.views },
+    { label: 'Your juniors', value: features.lineage ? journey.juniors : 0 },
+    { label: 'Community posts', value: features.community ? journey.posts : 0 },
+  ].filter(({ value }) => value > 0)
+  const share = <Link href="/alumni/contribute" className={buttonClass()}>Share a story</Link>
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7 pb-10">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-          <GraduationCap className="h-7 w-7 text-brand" />
-          Your journey
-        </h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Your time here, and what you have given back since.
-        </p>
-      </div>
-
-      {/* Cohort & Degree Profile Card */}
-      <section className="grid gap-6 rounded-3xl border border-border-light bg-white p-6 md:grid-cols-[160px_1fr] md:p-8 shadow-sm">
-        <div className="flex h-36 w-36 flex-col items-center justify-center justify-self-center rounded-3xl bg-brand/10 border border-brand/20 text-brand">
-          <GraduationCap className="h-14 w-14" />
-          <span className="mt-1 text-xs font-black uppercase tracking-wider">{data.batchCode}</span>
-        </div>
-        <div className="flex flex-col justify-center">
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-black uppercase text-emerald-700">
-              Verified Alumni
-            </span>
-            {data.startYear && data.endYear && (
-              <span className="text-xs font-bold text-text-muted">
-                Batch {data.startYear}–{data.endYear}
-              </span>
-            )}
-          </div>
-          <h2 className="mt-2 text-3xl font-black text-text-main">
-            {data.name} {data.regNo && <span className="text-xl font-bold text-text-muted">({data.regNo})</span>}
-          </h2>
-          <p className="mt-1 text-sm font-semibold text-text-main">
-            {[institution.programme, institution.name].filter(Boolean).join(', ')}
-          </p>
-          <p className="mt-2 text-sm text-text-muted">
-            {(data.role || data.company)
-              ? [data.role, data.company].filter(Boolean).join(' at ')
-              : 'Add your current role in Settings'}
-            {' · '}
-            Alumni member since {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(data.joinedAt))}
-          </p>
-        </div>
-      </section>
-
-      {/* 4 Impact & Contribution Milestone Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {milestones.map(({ label, value, sub, icon: Icon, color }) => (
-          <div key={label} className="rounded-3xl border border-border-light bg-white p-6 shadow-sm flex flex-col justify-between h-[150px]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-text-muted">{label}</span>
-              <div className={`grid h-8 w-8 place-items-center rounded-xl ${color} text-white shadow-sm`}>
-                <Icon className="h-4 w-4" />
-              </div>
-            </div>
-            <div>
-              <p className="text-3xl font-black text-text-main">{value}</p>
-              <p className="mt-0.5 text-[11px] text-text-muted">{sub}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Legacy & Impact Statement */}
-      <section className="rounded-3xl border border-border-light bg-white p-6 md:p-8 shadow-sm">
+    <>
+      {header}
+      <Card>
         <div className="flex items-start gap-4">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand">
-            <HandHeart className="h-6 w-6" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-text-main">Giving back through lineage and knowledge</h2>
-            <p className="mt-2 text-sm leading-6 text-text-muted">
-              Your guidance bridges the gap between campus and industry.
-              By sharing interview patterns, mentoring juniors assigned from your lineage register suffix, and posting opportunities on the Community Board, you directly impact placement readiness across every batch.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Link
-                href="/alumni/contribute"
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-strong transition"
-              >
-                <BookOpen className="h-4 w-4" /> Contribute an Article
-              </Link>
-              <Link
-                href="/alumni/lineage"
-                className="inline-flex items-center gap-2 rounded-xl bg-page-bg px-4 py-2.5 text-xs font-bold text-text-main hover:bg-border-light transition"
-              >
-                <Users className="h-4 w-4" /> Check Lineage Tree
-              </Link>
-            </div>
+          <Avatar name={me.name} avatarUrl={me.avatar_url} size={56} />
+          <div className="min-w-0 space-y-1 text-sm text-text-muted">
+            <h2 className="text-xl text-text-main">{me.name}</h2>
+            <p>{[institution.programme, institution.name].filter(Boolean).join(', ')}</p>
+            {batch && <p>Batch {batch.batch_code}, {batch.start_year}–{batch.end_year}</p>}
+            <p className="font-semibold text-text-main">{[me.current_role_title, me.current_company].filter(Boolean).join(' at ') || 'Add your current job in Settings.'}</p>
+            <p>Here since {formatDate(me.created_at)}</p>
           </div>
         </div>
-      </section>
-    </div>
+        <Link href="/alumni/settings" className={`mt-5 ${buttonClass('secondary')}`}>Edit my details</Link>
+      </Card>
+      {stats.length ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map((stat) => <Stat key={stat.label} {...stat} />)}</div>
+          <Card title="Keep going" description="Every story helps the next batch prepare.">{share}</Card>
+        </>
+      ) : <EmptyState title="Your first story counts" pose="read" action={share}>What you share, and how many people read it, appears here.</EmptyState>}
+    </>
   )
 }

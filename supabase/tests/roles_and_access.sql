@@ -115,6 +115,8 @@ RESET ROLE;
 SELECT test.login('student');
 SELECT test.ok((SELECT count(*) = 1 FROM public.users), 'a student sees only their own profile');
 SELECT test.ok((SELECT name = 'Rep One' FROM public.get_people(ARRAY[test.uid('rep')])), 'but can look up names for bylines');
+INSERT INTO public.collaboration_posts (post_type, title, description, visibility, posted_by) VALUES ('project', 'A small project', 'Looking for one more person.', 'department', test.uid('student'));
+SELECT test.allowed($$UPDATE public.collaboration_posts SET is_active = false WHERE title = 'A small project'$$, 'a student closing their own post');
 SELECT test.allowed(format($$UPDATE public.users SET name = 'Student Renamed', skills = '{sql}' WHERE id = %L$$, test.uid('student')), 'a student editing their own profile');
 SELECT test.denied(format($$UPDATE public.users SET roles = '{"isPlacementRep": true}' WHERE id = %L$$, test.uid('student')), 'a student making themself superadmin');
 SELECT test.denied(format($$UPDATE public.users SET role_label = 'HOD' WHERE id = %L$$, test.uid('student')), 'a student making themself HOD');

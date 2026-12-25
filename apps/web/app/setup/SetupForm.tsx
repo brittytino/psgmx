@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Button, Card, Field, inputClass } from '@/components/kit'
+import { Button, Card, Field, inputClass, Mascot } from '@/components/kit'
 
 export default function SetupForm({ emailReady, canStore }: { emailReady: boolean; canStore: boolean }) {
   const year = new Date().getFullYear()
@@ -29,8 +29,10 @@ export default function SetupForm({ emailReady, canStore }: { emailReady: boolea
 
   if (warnings) {
     return (
-      <Card title="Almost done" className="mt-8">
-        <p className="text-sm">You are signed in as the first superadmin, but some details need another look:</p>
+      <Card>
+        <Mascot pose="jump" size={104} />
+        <h2 className="mt-4 text-2xl">Almost done</h2>
+        <p className="mt-2 text-sm leading-6">You are signed in as the first superadmin, but some details need another look:</p>
         <ul className="my-4 list-disc space-y-1 pl-5 text-sm text-amber-900">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
         <Button onClick={() => window.location.assign('/admin')}>Open the admin console</Button>
       </Card>
@@ -43,7 +45,7 @@ export default function SetupForm({ emailReady, canStore }: { emailReady: boolea
   }
 
   return (
-    <form onSubmit={submit} className="mt-8 space-y-5">
+    <form onSubmit={submit} className="space-y-5 sm:space-y-6">
       <Card title="Server">{text('token', 'Setup token', { required: true, type: 'password', autoComplete: 'off', hint: 'SETUP_TOKEN from the server’s .env file.' })}</Card>
       <Card title="Your college">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -80,7 +82,7 @@ export default function SetupForm({ emailReady, canStore }: { emailReady: boolea
           )}
         </Card>
       )}
-      {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
       <Button type="submit" busy={busy} className="h-12 w-full">Finish setup</Button>
     </form>
   )

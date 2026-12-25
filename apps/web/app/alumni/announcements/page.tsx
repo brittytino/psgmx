@@ -1,6 +1,9 @@
-import { Megaphone } from 'lucide-react'
+import type { Metadata } from 'next'
+import { PageHeader } from '@/components/kit'
 import { LiveAnnouncements } from '@/components/LiveAnnouncements'
 
+export const metadata: Metadata = { title: 'Inbox' }
+
 export default function AlumniAnnouncementsPage() {
-  return <div className="mx-auto max-w-4xl space-y-7 pb-10"><div><h1 className="flex items-center gap-2 text-2xl font-black"><Megaphone className="h-6 w-6 text-brand"/>Department updates</h1><p className="mt-1 text-sm text-text-muted">Live notices for your cohort, including mentorship and alumni opportunities.</p></div><LiveAnnouncements audience="my-batch"/></div>
+  return <><PageHeader title="Inbox" pose="sit" description="News from your college and your batch." /><LiveAnnouncements audience="my-batch" /></>
 }

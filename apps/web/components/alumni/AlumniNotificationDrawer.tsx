@@ -2,21 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
-import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Bell,
-  X,
-  CheckCheck,
-  Megaphone,
-  Briefcase,
-  BookOpen,
-  Users,
-  ArrowRight,
-  Clock,
-  ShieldCheck,
-  Loader2,
-  Sparkles,
-} from 'lucide-react'
+import { X } from 'lucide-react'
+import { Button, buttonClass, EmptyState, Loading, Tabs } from '@/components/kit'
+import { formatDate } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
 import { getCurrentProfile } from '@/lib/current-profile'
 
@@ -45,13 +33,13 @@ function relativeTime(value: string) {
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime())
   const minutes = Math.floor(elapsed / 60_000)
   if (minutes < 1) return 'Just now'
-  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 60) return `${minutes} min ago`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
+  if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
   const days = Math.floor(hours / 24)
   if (days === 1) return 'Yesterday'
-  if (days < 7) return `${days}d ago`
-  return new Date(value).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })
+  if (days < 7) return `${days} days ago`
+  return formatDate(value)
 }
 
 function displayType(row: NotificationRow): AlumniNotificationItem['type'] {
@@ -64,19 +52,19 @@ function displayType(row: NotificationRow): AlumniNotificationItem['type'] {
 
 function resolveActionLink(row: NotificationRow, type: AlumniNotificationItem['type']): { link: string; actionLabel: string } {
   if (row.action_path) {
-    return { link: row.action_path, actionLabel: 'View details' }
+    return { link: row.action_path, actionLabel: 'Open' }
   }
   switch (type) {
     case 'community':
-      return { link: '/alumni/community-board', actionLabel: 'Open Community Board' }
+      return { link: '/alumni/community-board', actionLabel: 'Open the community' }
     case 'lineage':
-      return { link: '/alumni/lineage', actionLabel: 'View Lineage Tree' }
+      return { link: '/alumni/lineage', actionLabel: 'See my juniors' }
     case 'knowledge':
-      return { link: '/alumni/knowledge-brain', actionLabel: 'Explore Knowledge Brain' }
+      return { link: '/alumni/knowledge-brain', actionLabel: 'Read articles' }
     case 'announcement':
-      return { link: '/alumni/announcements', actionLabel: 'Read Announcement' }
+      return { link: '/alumni/announcements', actionLabel: 'Open' }
     default:
-      return { link: '/alumni/announcements', actionLabel: 'View Update' }
+      return { link: '/alumni/announcements', actionLabel: 'Open' }
   }
 }
 
@@ -136,8 +124,8 @@ export function AlumniNotificationDrawer({
       })
 
       setNotifications(items)
-    } catch (cause) {
-      setLoadError(cause instanceof Error ? cause.message : 'Notifications could not be loaded.')
+    } catch {
+      setLoadError('Notifications could not be loaded.')
     } finally {
       setLoading(false)
     }
@@ -173,16 +161,10 @@ export function AlumniNotificationDrawer({
     }
   }, [supabase, userId, loadNotifications])
 
-  // Escape key handler
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown)
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  // A native dialog keeps the focus inside and closes with Escape.
+  const showDialog = useCallback((dialog: HTMLDialogElement | null) => {
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
 
   const unreadCount = notifications.filter((n) => n.unread).length
 
@@ -197,7 +179,7 @@ export function AlumniNotificationDrawer({
       unread.map((notification_id) => ({ notification_id, user_id: userId })),
       { onConflict: 'notification_id,user_id' }
     )
-    if (error) return setLoadError(error.message)
+    if (error) return setLoadError('This could not be saved.')
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
   }
 
@@ -207,7 +189,7 @@ export function AlumniNotificationDrawer({
       { notification_id: id, user_id: userId },
       { onConflict: 'notification_id,user_id' }
     )
-    if (error) return setLoadError(error.message)
+    if (error) return setLoadError('This could not be saved.')
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)))
   }
 
@@ -219,227 +201,51 @@ export function AlumniNotificationDrawer({
     return true
   })
 
-  const getIcon = (type: AlumniNotificationItem['type']) => {
-    switch (type) {
-      case 'announcement':
-        return <Megaphone className="w-4 h-4 text-brand" />
-      case 'community':
-        return <Briefcase className="w-4 h-4 text-gold" />
-      case 'knowledge':
-        return <BookOpen className="w-4 h-4 text-sage" />
-      case 'lineage':
-        return <Users className="w-4 h-4 text-emerald-600" />
-      default:
-        return <Sparkles className="w-4 h-4 text-brand" />
-    }
-  }
-
+  if (!isOpen) return null
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden font-sans">
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
-          />
-
-          {/* Right Slide-Over Panel */}
-          <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-              className="w-screen max-w-md bg-white shadow-2xl flex flex-col border-l border-border-light"
-            >
-              {/* Header */}
-              <div className="p-6 border-b border-border-light bg-page-bg/50 shrink-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-brand-100 flex items-center justify-center text-brand">
-                      <Bell className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-black text-text-main leading-tight">Alumni Notifications</h2>
-                      <p className="text-xs font-semibold text-text-muted">
-                        {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-label="Close notifications"
-                    onClick={onClose}
-                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-200/70 text-text-muted hover:text-text-main transition-colors"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Filter Tabs & Mark All as Read */}
-                <div className="mt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-1 overflow-x-auto bg-white p-1 rounded-xl border border-border-light">
-                    <button
-                      onClick={() => setActiveTab('all')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
-                        activeTab === 'all'
-                          ? 'bg-brand text-white shadow-sm'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      All
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('unread')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
-                        activeTab === 'unread'
-                          ? 'bg-brand text-white shadow-sm'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Unread
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('community')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
-                        activeTab === 'community'
-                          ? 'bg-brand text-white shadow-sm'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Network
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('announcements')}
-                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
-                        activeTab === 'announcements'
-                          ? 'bg-brand text-white shadow-sm'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Notices
-                    </button>
-                  </div>
-
-                  {unreadCount > 0 && (
-                    <button
-                      onClick={() => void markAllAsRead()}
-                      className="self-end text-xs font-bold text-brand hover:underline flex items-center gap-1"
-                    >
-                      <CheckCheck className="w-3.5 h-3.5" /> Mark read
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Notification List */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-3 custom-scrollbar">
-                {loading ? (
-                  <div className="grid min-h-48 place-items-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-brand" />
-                  </div>
-                ) : loadError ? (
-                  <div className="rounded-2xl bg-red-50 p-4 text-center text-xs font-bold text-red-700">
-                    {loadError}{' '}
-                    <button onClick={() => void loadNotifications()} className="underline">
-                      Retry
-                    </button>
-                  </div>
-                ) : filtered.length === 0 ? (
-                  <div className="text-center py-16 space-y-3">
-                    <div className="w-14 h-14 rounded-full bg-page-bg flex items-center justify-center mx-auto text-text-muted">
-                      <Bell className="w-6 h-6" />
-                    </div>
-                    <p className="font-bold text-text-main text-sm">No notifications found</p>
-                    <p className="text-xs text-text-muted max-w-xs mx-auto">
-                      All department announcements, lineage junior assignments, and community posts will appear right here.
-                    </p>
-                  </div>
-                ) : (
-                  filtered.map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => void markAsRead(item.id)}
-                      className={`group relative p-4 rounded-2xl border transition-all duration-200 ${
-                        item.unread
-                          ? 'bg-brand-50/40 border-brand/30 shadow-sm'
-                          : 'bg-white border-border-light hover:border-border-light/80 hover:bg-page-bg/40'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3.5">
-                        <div className="w-8 h-8 rounded-xl bg-white border border-border-light flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                          {getIcon(item.type)}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3
-                              className={`text-xs font-bold truncate ${
-                                item.unread ? 'text-brand' : 'text-text-main'
-                              }`}
-                            >
-                              {item.title}
-                            </h3>
-                            <span className="text-[10px] font-medium text-text-muted shrink-0 flex items-center gap-1">
-                              <Clock className="w-2.5 h-2.5" />
-                              {item.timeAgo}
-                            </span>
-                          </div>
-
-                          <p className="mt-1 text-xs text-text-muted leading-relaxed line-clamp-2">
-                            {item.description}
-                          </p>
-
-                          <div className="mt-3 flex items-center justify-between">
-                            <Link
-                              href={item.link}
-                              onClick={onClose}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand group-hover:translate-x-0.5 transition-transform"
-                            >
-                              {item.actionLabel}
-                              <ArrowRight className="w-3 h-3" />
-                            </Link>
-
-                            {item.unread && (
-                              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="p-5 border-t border-border-light bg-page-bg/40 shrink-0 space-y-2">
-                <Link
-                  href="/alumni/announcements"
-                  onClick={onClose}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white border border-border-light text-xs font-bold text-text-main hover:bg-page-bg transition-colors shadow-sm"
-                >
-                  <Megaphone className="w-3.5 h-3.5 text-brand" />
-                  View Department Notices
-                </Link>
-
-                <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-text-muted">
-                  <span className="flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Live Realtime Sync
-                  </span>
-                  <Link href="/alumni/settings" onClick={onClose} className="hover:underline font-semibold">
-                    Mentorship Settings
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
+    <dialog
+      ref={showDialog}
+      aria-label="Notifications"
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+      className="m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-white p-0 text-text-main shadow-2xl backdrop:bg-black/50"
+    >
+      <div className="flex h-full flex-col">
+        <div className="shrink-0 space-y-3 border-b border-border-light p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl">Notifications</h2>
+              <p className="text-sm text-text-muted">{unreadCount ? `${unreadCount} new` : 'You have read everything.'}</p>
+            </div>
+            <button type="button" aria-label="Close notifications" onClick={onClose} className="-mr-2 -mt-1 flex h-11 w-11 items-center justify-center rounded-xl text-text-muted hover:bg-black/5"><X className="h-5 w-5" /></button>
           </div>
+          <Tabs value={activeTab} onChange={setActiveTab} tabs={[{ id: 'all', label: 'All' }, { id: 'unread', label: 'New' }, { id: 'community', label: 'People' }, { id: 'announcements', label: 'News' }]} />
+          {unreadCount > 0 && <Button variant="secondary" className="w-full" onClick={() => void markAllAsRead()}>Mark all as read</Button>}
         </div>
-      )}
-    </AnimatePresence>
+
+        <div className="custom-scrollbar flex-1 overflow-y-auto p-5">
+          {loading && !notifications.length ? <Loading /> : loadError ? (
+            <div role="alert" className="space-y-3 text-sm font-semibold text-red-700"><p>{loadError}</p><Button variant="secondary" onClick={() => void loadNotifications()}>Try again</Button></div>
+          ) : !filtered.length ? <EmptyState title="Nothing here">News, questions from juniors and new posts appear here.</EmptyState> : (
+            <ul className="space-y-3">
+              {filtered.map((item) => (
+                <li key={item.id}>
+                  <Link href={item.link} onClick={() => { void markAsRead(item.id); onClose() }} className={`block rounded-2xl border p-4 ${item.unread ? 'border-brand-200 bg-brand-50' : 'border-border-light bg-white hover:bg-page-bg'}`}>
+                    <span className="flex items-start justify-between gap-3"><strong className="text-sm">{item.title}</strong>{item.unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand"><span className="sr-only">New</span></span>}</span>
+                    <span className="mt-1 line-clamp-2 text-sm text-text-muted">{item.description}</span>
+                    <span className="mt-2 flex justify-between gap-3 text-xs"><span className="font-bold text-brand-800">{item.actionLabel}</span><span className="text-text-muted">{item.timeAgo}</span></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="flex shrink-0 gap-2 border-t border-border-light p-4">
+          <Link href="/alumni/announcements" onClick={onClose} className={`flex-1 ${buttonClass('secondary')}`}>All news</Link>
+          <Link href="/alumni/settings" onClick={onClose} className={`flex-1 ${buttonClass('secondary')}`}>Settings</Link>
+        </div>
+      </div>
+    </dialog>
   )
 }

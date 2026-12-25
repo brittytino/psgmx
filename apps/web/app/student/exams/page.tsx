@@ -1,267 +1,111 @@
 'use client'
 
-import React from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, ClipboardList, Clock, Loader2, Play, ShieldCheck, Award } from 'lucide-react'
+import { Badge, Button, buttonClass, Card, EmptyState, Field, inputClass, Loading, Notice, PageHeader, Stat, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { formatDate, formatDateTime } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 
-type Exam = {
-  id: string
-  title: string
-  description: string | null
-  duration_minutes: number
-  total_marks: number
-  exam_date: string | null
-}
-
-type Result = { 
-  exam_id: string
-  score: number | null
-  raw_marks: number | null
-  out_of: number | null
-  status: string
-  submitted_at: string | null
-  reflection: string | null
-  reflected_at: string | null 
-}
+interface Exam { id: string; title: string; description: string | null; duration_minutes: number; total_marks: number; exam_date: string | null }
+interface Result { exam_id: string; score: number | null; raw_marks: number | null; out_of: number | null; status: string; submitted_at: string | null; reflection: string | null; reflected_at: string | null }
 
 export default function ExamsPage() {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [exams, setExams] = React.useState<Exam[]>([])
-  const [results, setResults] = React.useState<Map<string, Result>>(new Map())
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState('')
-  const [drafts, setDrafts] = React.useState<Record<string, string>>({})
-  const [savingReflection, setSavingReflection] = React.useState('')
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { notice, success, failure, clear } = useNotice()
+  const [exams, setExams] = useState<Exam[] | null>(null)
+  const [results, setResults] = useState<Map<string, Result>>(new Map())
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState('')
+  const [now] = useState(() => Date.now())
 
-  const load = React.useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const me = await getCurrentProfile(supabase)
-      const isStudent = !me || me.role_label?.toLowerCase() === 'student' || me.role_label?.toLowerCase() === 'student' || me.roles?.isStudent === true
+  const load = useCallback(async () => {
+    const [list, mine] = await Promise.all([
+      supabase.from('mock_exams').select('id, title, description, duration_minutes, total_marks, exam_date').order('exam_date', { ascending: false, nullsFirst: false }),
+      supabase.from('mock_exam_results').select('exam_id, score, raw_marks, out_of, status, submitted_at, reflection, reflected_at').eq('student_id', session.id),
+    ])
+    if (list.error || mine.error) failure('The exams could not be loaded. Check your connection and try again.')
+    setExams(list.data ?? [])
+    setResults(new Map((mine.data ?? []).map((row) => [row.exam_id, row as Result])))
+  }, [supabase, session.id, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-      if (me && !isStudent) {
-        throw new Error('Sign in as a student to view assessments.')
-      }
-
-      const studentId = me?.id ?? null
-      const [{ data: examRows, error: examError }, resultRes] = await Promise.all([
-        supabase
-          .from('mock_exams')
-          .select('id,title,description,duration_minutes,total_marks,exam_date')
-          .order('exam_date', { ascending: false, nullsFirst: false }),
-        studentId
-          ? supabase
-              .from('mock_exam_results')
-              .select('exam_id,score,raw_marks,out_of,status,submitted_at,reflection,reflected_at')
-              .eq('student_id', studentId)
-          : Promise.resolve({ data: [], error: null }),
-      ])
-
-      if (examError) throw examError
-      if (resultRes.error) throw resultRes.error
-
-      const examList = (examRows ?? []) as Exam[]
-      const resultMap = new Map((resultRes.data ?? []).map((row) => [row.exam_id, row as Result]))
-
-      setExams(examList)
-      setResults(resultMap)
-    } catch (cause: any) {
-      const msg = typeof cause === 'string' ? cause : (cause?.message || 'Assessments could not be loaded.')
-      setError(msg)
-      setExams([])
-      setResults(new Map())
-    } finally {
-      setLoading(false)
-    }
-  }, [supabase])
-
-  React.useEffect(() => { void load() }, [load])
-
-  async function saveReflection(examId: string) {
+  async function saveNote(examId: string) {
     const reflection = (drafts[examId] ?? '').trim()
-    if (reflection.length < 10) {
-      return setError('Please enter a brief reflection to capture what you learned.')
-    }
-    setSavingReflection(examId)
-    setError('')
-    try {
-      const response = await fetch('/api/student/exam/reflection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ exam_id: examId, reflection }),
-      })
-      const body = await response.json()
-      if (!response.ok) throw new Error(body.error || 'Reflection could not be saved.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Reflection could not be saved.')
-      setSavingReflection('')
-      return
-    }
-
-    setResults((current) => {
-      const next = new Map(current)
-      const result = next.get(examId)
-      if (result) next.set(examId, { ...result, reflection, reflected_at: new Date().toISOString() })
-      return next
-    })
-    setSavingReflection('')
+    if (reflection.length < 20) return failure('Write a little more, at least 20 letters.')
+    setSaving(examId)
+    const response = await fetch('/api/student/exam/reflection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exam_id: examId, reflection }) }).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    setSaving('')
+    if (!response?.ok) return failure(body?.error ?? 'Your note could not be saved. Check your connection and try again.')
+    success('Your note is saved.')
+    setResults((current) => new Map(current).set(examId, { ...current.get(examId)!, reflection, reflected_at: new Date().toISOString() }))
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-brand"/>
-      </div>
-    )
-  }
-
-  const completed = exams.filter((exam) => ['submitted', 'auto_submitted'].includes(results.get(exam.id)?.status ?? ''))
-  const open = exams.filter((exam) => !completed.includes(exam))
-  const best = completed.reduce((value, exam) => Math.max(value, Number(results.get(exam.id)?.score ?? 0)), 0)
+  if (!exams) return <Loading />
+  const finished = (exam: Exam) => ['submitted', 'auto_submitted'].includes(results.get(exam.id)?.status ?? '')
+  const done = exams.filter(finished)
+  const open = exams.filter((exam) => !finished(exam))
+  const best = Math.max(0, ...done.map((exam) => Number(results.get(exam.id)?.score ?? 0)))
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7 pb-10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
-            <ClipboardList className="h-6 w-6 text-brand"/>
-            Mock Assessments & Proctored Practice
-          </h1>
-          <p className="mt-1 text-sm text-text-muted">
-            Faculty-reviewed, timed practice that turns every result into a clear next step.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 rounded-xl border border-border-light bg-white px-4 py-3 text-xs font-bold text-text-main shadow-sm">
-          <ShieldCheck className="h-4 w-4 text-emerald-600"/>
-          Proctored Environment Active
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['Published Exams', exams.length],
-          ['Completed', completed.length],
-          ['Best Score', completed.length ? `${Math.round(best)}%` : '—'],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-2xl border border-border-light bg-white p-5 shadow-sm">
-            <p className="text-2xl font-black text-text-main">{value}</p>
-            <p className="mt-1 text-xs font-bold text-text-muted uppercase tracking-wider">{label}</p>
-          </div>
-        ))}
-      </div>
-
-      {error && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-bold text-amber-900">
-          {error}
-          <button onClick={load} className="ml-2 text-brand underline">Retry</button>
-        </div>
-      )}
-
-      {!error && exams.length === 0 && (
-        <div className="rounded-3xl border border-dashed border-border-light bg-white p-10 text-center">
-          <ClipboardList className="mx-auto h-10 w-10 text-text-muted" />
-          <h2 className="mt-4 font-black text-text-main">No assessment is open yet</h2>
-          <p className="mt-2 text-sm text-text-muted">Your next faculty-reviewed weekly assessment will appear here when it is published.</p>
-        </div>
-      )}
+    <>
+      <PageHeader title="Mock exams" description="Timed papers, like the real test. Start when you have time to finish." />
+      <Notice notice={notice} onClose={clear} />
+      {notice?.tone === 'error' && !exams.length && <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>}
+      {!exams.length && !notice && <EmptyState title="No exam yet" pose="checklist">Your next mock exam appears here when it is ready.</EmptyState>}
 
       {open.length > 0 && (
-        <section className="space-y-4">
-          <h2 className="font-black text-text-main text-lg">Available & Upcoming Assessments</h2>
-          <div className="space-y-3">
+        <section>
+          <h2 className="mb-3 text-xl">To take</h2>
+          <ul className="space-y-3">
             {open.map((exam) => {
-              const result = results.get(exam.id)
-              const started = result?.status === 'in_progress'
+              const later = exam.exam_date && new Date(exam.exam_date).getTime() > now
               return (
-                <div key={exam.id} className="flex flex-col gap-4 rounded-2xl border border-border-light bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between transition-all hover:border-brand/40">
-                  <div>
-                    <h3 className="font-black text-text-main text-base">{exam.title}</h3>
-                    <p className="mt-1 text-sm text-text-muted leading-relaxed">{exam.description || 'Placement practice assessment'}</p>
-                    <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-text-muted">
-                      <span className="flex items-center gap-1.5 text-text-main">
-                        <Clock className="h-3.5 w-3.5 text-brand"/>
-                        {exam.duration_minutes} minutes
-                      </span>
-                      <span className="flex items-center gap-1.5 text-text-main">
-                        <Award className="h-3.5 w-3.5 text-amber-500"/>
-                        {exam.total_marks} marks
-                      </span>
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-semibold">Open Now</span>
-                    </div>
+                <li key={exam.id} className="flex flex-col gap-4 rounded-2xl border border-border-light bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="text-base">{exam.title}</h3>
+                    {exam.description && <p className="mt-1 text-sm leading-6 text-text-muted">{exam.description}</p>}
+                    <p className="mt-2 text-sm font-semibold text-text-main">{exam.duration_minutes} minutes · {exam.total_marks} marks</p>
                   </div>
-                  <Link 
-                    href={`/exam/${exam.id}`} 
-                    className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 transition-colors"
-                  >
-                    <Play className="h-4 w-4"/>
-                    {started ? 'Continue Exam' : 'Enter Assessment'}
-                  </Link>
-                </div>
+                  {later
+                    ? <p className="shrink-0 text-sm font-semibold text-text-muted">Opens {formatDateTime(exam.exam_date!)}</p>
+                    : <Link href={`/exam/${exam.id}`} className={`${buttonClass()} shrink-0`}>{results.get(exam.id)?.status === 'in_progress' ? 'Continue' : 'Open exam'}</Link>}
+                </li>
               )
             })}
-          </div>
+          </ul>
         </section>
       )}
 
-      {completed.length > 0 && (
-        <section className="space-y-4">
-          <h2 className="font-black text-text-main text-lg">Completed & Reflected</h2>
-          <p className="text-sm text-text-muted">Turn scores into reusable placement evidence with post-assessment reflections.</p>
-          <div className="space-y-3">
-            {completed.map((exam) => {
-              const result = results.get(exam.id)!
-              return (
-                <article key={exam.id} className="rounded-2xl border border-border-light bg-white p-6 shadow-sm">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <h3 className="font-black text-text-main">{exam.title}</h3>
-                      <p className="mt-1 text-xs text-text-muted">
-                        {result.submitted_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(result.submitted_at)) : 'Recorded'} · {result.status.replaceAll('_', ' ')}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 text-lg font-black text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl">
-                      <CheckCircle2 className="h-5 w-5"/>
-                      {result.score !== null ? `${Math.round(Number(result.score))}%` : 'Pending'}
-                    </div>
-                  </div>
-                  {result.reflected_at ? (
-                    <div className="mt-4 rounded-xl bg-emerald-50 p-4 border border-emerald-200/60">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700">Reflection Saved</p>
-                      <p className="mt-1 text-sm leading-relaxed text-emerald-950">{result.reflection}</p>
-                    </div>
-                  ) : (
-                    <div className="mt-4">
-                      <label className="text-xs font-black text-text-muted">
-                        What was your takeaway or mistake analysis?
-                        <textarea 
-                          value={drafts[exam.id] ?? ''} 
-                          onChange={(event) => setDrafts({...drafts, [exam.id]: event.target.value})} 
-                          rows={3} 
-                          maxLength={1000} 
-                          className="mt-2 w-full resize-y rounded-xl border border-border-light bg-page-bg px-4 py-3 text-sm outline-none focus:border-brand"
-                          placeholder="Note down concepts you need to revise..."
-                        />
-                      </label>
-                      <div className="mt-3 flex justify-end">
-                        <button 
-                          disabled={savingReflection === exam.id} 
-                          onClick={() => void saveReflection(exam.id)} 
-                          className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white hover:bg-brand-700 disabled:opacity-50 transition-colors"
-                        >
-                          {savingReflection === exam.id ? 'Saving…' : 'Save Reflection'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </article>
-              )
-            })}
-          </div>
-        </section>
+      {done.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 gap-3"><Stat label="Exams done" value={done.length} /><Stat label="Best score" value={`${Math.round(best)}%`} /></div>
+          <section>
+            <h2 className="mb-3 text-xl">Done</h2>
+            <div className="space-y-3">
+              {done.map((exam) => {
+                const result = results.get(exam.id)!
+                return (
+                  <Card key={exam.id} title={exam.title} description={result.submitted_at ? formatDate(result.submitted_at) : undefined}
+                    actions={<Badge tone={result.score === null ? 'neutral' : 'good'}>{result.score === null ? 'No score yet' : `${Math.round(Number(result.score))}%${result.out_of ? ` · ${result.raw_marks} of ${result.out_of}` : ''}`}</Badge>}>
+                    {result.reflected_at
+                      ? <p className="text-[15px] leading-6 text-text-main"><span className="font-bold">Your note: </span>{result.reflection}</p>
+                      : (
+                        <div className="space-y-3">
+                          <Field label="What will you practise next?"><textarea rows={2} maxLength={1000} value={drafts[exam.id] ?? ''} onChange={(event) => setDrafts({ ...drafts, [exam.id]: event.target.value })} placeholder="I lost marks in joins. I will practise SQL." className={inputClass} /></Field>
+                          <Button variant="secondary" busy={saving === exam.id} onClick={() => void saveNote(exam.id)}>Save note</Button>
+                        </div>
+                      )}
+                  </Card>
+                )
+              })}
+            </div>
+          </section>
+        </>
       )}
-    </div>
+    </>
   )
 }

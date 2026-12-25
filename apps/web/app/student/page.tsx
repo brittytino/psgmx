@@ -1,702 +1,156 @@
-'use client';
+'use client'
 
-import React from 'react';
-import { motion } from 'framer-motion';
-import {
-  Award,
-  BrainCircuit,
-  BookOpen,
-  ClipboardList,
-  Users,
-  ArrowRight,
-  Calendar,
-  Flame,
-  FileText,
-  Route,
-  ShieldCheck,
-  ChevronRight,
-} from 'lucide-react';
-import Link from 'next/link';
-import { useSettings } from '@/components/providers/settings-provider';
-import { TodayTasks } from '@/components/student/TodayTasks';
-import { createClient } from '@/lib/supabase/client';
-import { getCurrentProfile } from '@/lib/current-profile';
-import Avatar from '@/components/basic/Avatar';
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
+import { Badge, Button, buttonClass, Card, Loading, Mascot, Notice, PageHeader, Progress, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { useSettings } from '@/components/providers/settings-provider'
+import { topicName } from '@/components/student/Question'
+import { TodayTasks, type Task } from '@/components/student/TodayTasks'
+import { getCurrentProfile } from '@/lib/current-profile'
+import { formatDate, formatDateTime, localDay } from '@/lib/dates'
+import { createClient } from '@/lib/supabase/client'
 
-const StatCard = ({ title, value, trend, icon: Icon, color, delay }: any) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ delay }}
-    className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-border-light relative overflow-hidden flex flex-col justify-between h-[140px]"
-  >
-    <div className="flex items-center gap-3">
-      <div className={`w-10 h-10 rounded-full ${color} flex items-center justify-center shadow-sm`}>
-        <Icon className="w-5 h-5 text-white" />
-      </div>
-      <p className="text-[12px] font-bold text-text-muted">{title}</p>
-    </div>
-    <div className="flex items-end justify-between mt-auto">
-      <div>
-        <h3 className="text-[32px] font-black text-text-main leading-none mb-1">{value}</h3>
-        <p className="text-[11px] font-bold text-text-muted">{trend}</p>
-      </div>
-    </div>
-  </motion.div>
-);
-
-const COMPONENT_LABELS: Record<string, string> = {
-  daily_five_accuracy_pct: 'Daily Five Accuracy',
-  daily_five_adherence_pct: 'Daily Five Adherence',
-  placement_attendance_pct: 'Session Attendance',
-  task_completion_rate_pct: 'Task Completion',
-  leetcode_momentum_percentile: 'LeetCode Momentum',
-};
-
-interface DashboardData {
-  userName: string;
-  batchId: string | null;
-  batchCode: string;
-  score: number | null;
-  components: Record<string, number | null>;
-  streak: number;
-  articlesCount: number;
-  examsTakenCount: number;
-  recentArticles: { id: string; title: string; tag: string; authorName: string; authorRole: string }[];
-  upcomingExams: { id: string; title: string; examDate: string | null; durationMinutes: number }[];
-  senior: { name: string; quote: string | null } | null;
-  preparationTracks: { id: string; title: string; stage: string; weeks: number }[];
+interface Upcoming { id: string; title: string; at: string | null; detail: string; href?: string }
+interface Today {
+  dailyDone: boolean
+  streak: number
+  tasks: Task[]
+  tasksDone: boolean
+  openExams: Upcoming[]
+  upcoming: Upcoming[]
+  announcements: Array<{ id: string; title: string; is_priority: boolean; created_at: string; unread: boolean }>
+  tracks: Array<{ id: string; title: string; stage: string; estimated_weeks: number }>
+  score: number | null
 }
 
-export default function StudentDashboard() {
-  const settings = useSettings();
-  const [data, setData] = React.useState<DashboardData | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [now] = React.useState(() => Date.now());
+const ROW = 'flex min-h-14 items-center justify-between gap-3 py-3'
+const FINISHED = ['submitted', 'auto_submitted']
 
-  const [aiQuery, setAiQuery] = React.useState('');
-  const [aiResponse, setAiResponse] = React.useState('');
-  const [isAiLoading, setIsAiLoading] = React.useState(false);
+export default function TodayPage() {
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { features } = useSettings()
+  const { notice, failure, clear } = useNotice()
+  const [today, setToday] = useState<Today | null>(null)
 
-  React.useEffect(() => {
-    let cancelled = false;
-    const supabase = createClient();
+  const load = useCallback(async () => {
+    const now = new Date().toISOString()
+    // A session stays on the list for the first hour, for people on their way.
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString()
+    const batch = session.batchId ?? '00000000-0000-0000-0000-000000000000'
+    const [me, daily, streak, tasks, completion, sessions, exams, results, news, reads, tracks, score] = await Promise.all([
+      getCurrentProfile(supabase),
+      supabase.rpc('get_daily_five_completed_review'),
+      supabase.from('daily_five_streaks').select('current_streak, last_completed_date').eq('user_id', session.id).maybeSingle(),
+      supabase.from('daily_tasks').select('id, topic_type, title, subject, reference_link').eq('batch_id', batch).eq('date', localDay()).order('topic_type', { ascending: false }),
+      supabase.from('task_completions').select('completed').eq('user_id', session.id).eq('task_date', localDay()).maybeSingle(),
+      supabase.from('placement_sessions').select('id, topic, location, session_mode, session_datetime, target_team_ids').eq('batch_id', batch).gte('session_datetime', hourAgo).order('session_datetime').limit(10),
+      supabase.from('mock_exams').select('id, title, exam_date, duration_minutes').order('exam_date', { nullsFirst: false }).limit(200),
+      supabase.from('mock_exam_results').select('exam_id, status').eq('student_id', session.id),
+      supabase.from('announcements').select('id, title, is_priority, created_at').or(`expiry_date.is.null,expiry_date.gt.${now}`).order('created_at', { ascending: false }).limit(3),
+      supabase.from('announcement_reads').select('announcement_id').eq('user_id', session.id),
+      supabase.from('preparation_tracks').select('id, title, stage, estimated_weeks').or(`batch_id.is.null,batch_id.eq.${batch}`).eq('is_active', true).order('created_at', { ascending: false }).limit(2),
+      supabase.from('current_readiness_scores').select('score').eq('user_id', session.id).maybeSingle(),
+    ])
+    if ([daily, tasks, sessions, exams, results, news].some((answer) => answer.error)) failure('Some things could not be loaded. Check your connection and try again.')
 
-    async function load() {
-      const me = await getCurrentProfile(supabase);
-      if (!me) {
-        setLoading(false);
-        return;
-      }
+    const finished = new Set((results.data ?? []).filter((row) => FINISHED.includes(row.status)).map((row) => row.exam_id))
+    const papers = features.mock_exams ? (exams.data ?? []).filter((exam) => !finished.has(exam.id)).map((exam) => ({ id: exam.id, title: exam.title, at: exam.exam_date, detail: `Mock exam · ${exam.duration_minutes} minutes` })) : []
+    const isLater = (at: string | null) => at !== null && new Date(at).toISOString() > now
+    const mine = (sessions.data ?? []).filter((row) => !row.target_team_ids?.length || (me?.team_id && row.target_team_ids.includes(me.team_id)))
+    const read = new Set((reads.data ?? []).map((row) => row.announcement_id))
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) // The database counts days in UTC.
+    setToday({
+      dailyDone: Boolean(daily.data) || Boolean(daily.error),
+      streak: (streak.data?.last_completed_date ?? '') >= yesterday ? streak.data?.current_streak ?? 0 : 0,
+      tasks: features.tasks ? tasks.data ?? [] : [],
+      tasksDone: completion.data?.completed ?? false,
+      openExams: papers.filter((exam) => !isLater(exam.at)),
+      upcoming: [
+        ...mine.map((row) => ({ id: row.id, title: row.topic, at: row.session_datetime, detail: row.location || (row.session_mode === 'Online' ? 'Online' : 'Placement session') })),
+        ...papers.filter((exam) => isLater(exam.at)).map((exam) => ({ ...exam, href: '/student/exams' })),
+      ].sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')).slice(0, 4),
+      announcements: features.announcements ? (news.data ?? []).map((row) => ({ ...row, unread: !read.has(row.id) })) : [],
+      tracks: tracks.data ?? [],
+      score: score.data?.score ?? null,
+    })
+  }, [supabase, session.id, session.batchId, features, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-      const batchId = me?.batch_id ?? null;
+  const streak = today?.streak ?? 0
+  const header = <PageHeader title={`Hello, ${session.name.split(' ')[0]}`} pose="wave" description={streak > 1 ? `You practised ${streak} days in a row. Keep it going!` : 'A little practice every day goes a long way.'} />
+  if (!today) return <>{header}<Loading /></>
 
-      let batchCode = '';
-      let scoreRow: any = null;
-      let streakRow: any = null;
-      let articles: any[] = [];
-      let exams: any[] = [];
-      let publishedExams: any[] = [];
-      let seniorInfo: { name: string; quote: string | null } | null = null;
-      let tracks: any[] = [];
-      let articlesCount = 0;
-
-      try {
-        const [
-          batchRes,
-          scoreRes,
-          streakRes,
-          articlesRes,
-          examsRes,
-          lineageRes,
-          tracksRes,
-          articlesCountRes,
-          publishedExamsRes,
-        ] = await Promise.all([
-          batchId
-            ? supabase.from('batches').select('batch_code').eq('id', batchId).maybeSingle()
-            : Promise.resolve({ data: null }),
-          supabase.from('current_readiness_scores').select('score, components_json').eq('user_id', me.id).maybeSingle(),
-          supabase.from('daily_five_streaks').select('current_streak').eq('user_id', me.id).maybeSingle(),
-          supabase
-            .from('knowledge_brain_articles')
-            .select('id, title, tags, created_at, author_id')
-            .eq('approval_status', 'approved')
-            .order('created_at', { ascending: false })
-            .limit(3),
-          supabase
-            .from('mock_exam_results')
-            .select('id, status')
-            .eq('student_id', me.id),
-          supabase
-            .from('lineage_map')
-            .select('senior_user_id, senior_quote')
-            .eq('student_id', me.id)
-            .maybeSingle(),
-          batchId
-            ? supabase
-                .from('preparation_tracks')
-                .select('id, title, stage, estimated_weeks')
-                .or(`batch_id.is.null,batch_id.eq.${batchId}`)
-                .eq('is_active', true)
-                .order('created_at', { ascending: false })
-                .limit(2)
-            : Promise.resolve({ data: [] }),
-          supabase
-            .from('knowledge_brain_articles')
-            .select('id', { count: 'exact', head: true })
-            .eq('approval_status', 'approved'),
-          supabase
-            .from('mock_exams')
-            .select('id, title, exam_date, duration_minutes')
-            .or(`exam_date.is.null,exam_date.gte.${new Date().toISOString()}`)
-            .order('exam_date', { ascending: true, nullsFirst: false })
-            .limit(3),
-        ]);
-
-        if (batchRes?.data?.batch_code) batchCode = batchRes.data.batch_code;
-        scoreRow = scoreRes?.data;
-        streakRow = streakRes?.data;
-        articles = articlesRes?.data ?? [];
-        exams = examsRes?.data ?? [];
-        tracks = tracksRes?.data ?? [];
-        articlesCount = articlesCountRes?.count ?? 0;
-        publishedExams = publishedExamsRes?.data ?? [];
-
-        // Resolve Senior Lineage
-        if (lineageRes?.data?.senior_user_id) {
-          const { data: seniorUser } = await supabase
-            .rpc('get_people', { p_ids: [lineageRes.data.senior_user_id] })
-            .maybeSingle();
-
-          if (seniorUser?.name) {
-            seniorInfo = { name: seniorUser.name, quote: lineageRes.data.senior_quote };
-          }
-        }
-
-        // Resolve Authors for Recent Articles
-        const authorIds = [...new Set(articles.map((a) => a.author_id).filter(Boolean))];
-        const authorMap = new Map<string, { name: string; role: string }>();
-        if (authorIds.length > 0) {
-          const { data: authorUsers } = await supabase
-            .rpc('get_people', { p_ids: authorIds });
-
-          for (const u of authorUsers || []) {
-            authorMap.set(u.id, { name: u.name, role: u.role_label || 'Alumni' });
-          }
-        }
-
-        if (cancelled) return;
-
-        const examResultsList = (exams || []) as any[];
-        const examsTakenCount = examResultsList.filter((e) =>
-          ['submitted', 'auto_submitted', 'completed'].includes(e.status)
-        ).length;
-
-        const upcomingExams = publishedExams.map((exam) => ({
-          id: exam.id,
-          title: exam.title,
-          examDate: exam.exam_date,
-          durationMinutes: exam.duration_minutes,
-        }));
-
-        setData({
-          userName: me.name,
-          batchId,
-          batchCode,
-          score: scoreRow?.score ?? null,
-          components: (scoreRow?.components_json as Record<string, number | null>) ?? {},
-          streak: streakRow?.current_streak ?? 0,
-          articlesCount,
-          examsTakenCount,
-          recentArticles: articles.map((a: any) => {
-            const auth = authorMap.get(a.author_id);
-            return {
-              id: a.id,
-              title: a.title,
-              tag: (a.tags && a.tags[0]) || 'TECH_GUIDE',
-              authorName: auth?.name || 'Verified Senior',
-              authorRole: auth?.role || 'Alumni',
-            };
-          }),
-          upcomingExams,
-          senior: seniorInfo,
-          preparationTracks: tracks.map((track) => ({
-            id: track.id,
-            title: track.title,
-            stage: track.stage,
-            weeks: track.estimated_weeks,
-          })),
-        });
-      } catch (err) {
-        console.warn('Dashboard DB load note:', err);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleAiAsk = async () => {
-    if (!aiQuery.trim()) return;
-    setIsAiLoading(true);
-    try {
-      const res = await fetch('/api/ai-senior', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: aiQuery }),
-      });
-      const resData = await res.json();
-      setAiResponse(resData.success ? resData.answer : resData.error || 'Something went wrong. Please try again.');
-    } catch {
-      setAiResponse('Connection failed. Please try again.');
-    } finally {
-      setIsAiLoading(false);
-    }
-  };
-
-  const getBand = (score: number) => {
-    if (score >= 80) return { label: 'STRONG', color: 'bg-emerald-600 text-white' };
-    if (score >= 60) return { label: 'BUILDING', color: 'bg-gold text-white' };
-    if (score >= 40) return { label: 'NEEDS ATTENTION', color: 'bg-brand text-white' };
-    return { label: 'AT RISK', color: 'bg-brand-strong text-white' };
-  };
-
-  if (loading) {
-    return (
-      <div className="max-w-[1400px] mx-auto space-y-8 pb-8 animate-pulse">
-        <div className="h-10 w-72 bg-border-light rounded-lg" />
-        <div className="h-64 bg-white border border-border-light rounded-[24px]" />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-[140px] bg-white border border-border-light rounded-[20px]" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const hasReadiness = data?.score !== null && data?.score !== undefined;
-  const readinessScore = data?.score ?? 0;
-  const band = hasReadiness ? getBand(readinessScore) : { label: 'NOT MEASURED', color: 'bg-slate-500 text-white' };
-  const componentEntries = Object.entries(data?.components || {}).filter(([, v]) => v !== null) as [string, number][];
+  const exam = today.openExams[0]
+  const next = features.daily_five && !today.dailyDone
+    ? { title: 'Do today’s Daily Five', text: 'Five questions. It takes about five minutes.', href: '/student/train', button: 'Start now' }
+    : today.tasks.length > 0 && !today.tasksDone
+      ? { title: 'Finish today’s tasks', text: today.tasks.map((task) => task.title).join(' and '), href: '#tasks', button: 'See tasks' }
+      : exam
+        ? { title: `Take ${exam.title}`, text: exam.detail, href: '/student/exams', button: 'Go to exams' }
+        : null
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-8 pb-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <motion.h1
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-[26px] font-bold text-text-main tracking-tight mb-1"
-          >
-            Welcome back, {data?.userName?.split(' ')[0] || 'Scholar'} 👋
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.1 }}
-            className="text-[14px] text-text-muted"
-          >
-            Here is your preparation story and the most useful next move for today.
-          </motion.p>
-        </div>
-        <div className="flex items-center gap-3 bg-white border border-border-light rounded-2xl px-5 py-3 shadow-sm shrink-0">
-          <Calendar className="w-5 h-5 text-text-muted" />
-          <div>
-            <p className="text-[13px] font-bold text-text-main">
-              {new Date().toLocaleDateString('en-IN', { month: 'long', day: 'numeric', year: 'numeric' })}
-            </p>
-            <p className="text-[11px] font-semibold text-text-muted">
-              {new Date().toLocaleDateString('en-IN', { weekday: 'long' })}
-            </p>
-          </div>
-        </div>
-      </div>
+    <>
+      {header}
+      <Notice notice={notice} onClose={clear} />
+      {notice && <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>}
 
-      {/* Readiness Score Hero Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.05 }}
-        className="bg-white rounded-[24px] border border-border-light shadow-[0_4px_20px_rgba(0,0,0,0.04)] p-8"
-      >
-        <div className="flex flex-col lg:flex-row gap-8 items-center lg:items-start">
-          {/* Score Circle */}
-          <div className="relative w-48 h-48 shrink-0">
-            <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-              <circle cx="50" cy="50" r="44" fill="none" stroke="#EFE9E0" strokeWidth="8" />
-              <circle
-                cx="50"
-                cy="50"
-                r="44"
-                fill="none"
-                stroke="var(--brand)"
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={`${(readinessScore / 100) * 276.46} 276.46`}
-                strokeDashoffset="0"
-                style={{ transition: 'stroke-dasharray 1s ease-in-out' }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[44px] font-black text-text-main leading-none">
-                {hasReadiness ? Math.round(readinessScore) : '—'}
-              </span>
-              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">/ 100</span>
-              <span className={`mt-2 text-[9px] font-bold px-2.5 py-0.5 rounded-full ${band.color}`}>
-                {band.label}
-              </span>
-            </div>
-          </div>
+      {next ? (
+        <section className="flex flex-col gap-4 rounded-3xl border border-brand-200 bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+          <div className="min-w-0"><h2 className="break-words text-2xl">{next.title}</h2><p className="mt-1.5 line-clamp-2 text-[15px] text-text-muted">{next.text}</p></div>
+          <Link href={next.href} className={`${buttonClass()} h-12 shrink-0 sm:px-8`}>{next.button}</Link>
+        </section>
+      ) : (
+        <section className="flex items-center gap-4 rounded-3xl border border-border-light bg-white p-5 sm:p-7">
+          <Mascot pose="jump" size={72} className="shrink-0" />
+          <div className="min-w-0"><h2 className="text-xl">You are done for today</h2><p className="mt-1 text-[15px] text-text-muted">{features.codebox ? <>Rest, or <Link href="/student/codebox" className="font-bold text-brand-800 underline">solve a coding problem</Link>.</> : 'Rest well. See you tomorrow.'}</p></div>
+        </section>
+      )}
 
-          {/* Components Breakdown */}
-          <div className="flex-1 w-full space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-black text-text-main">Readiness Score Breakdown</h2>
-              <Link
-                href="/student/readiness"
-                className="text-[13px] font-bold text-brand flex items-center gap-1 hover:underline"
-              >
-                Full Analysis <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            {componentEntries.length === 0 ? (
-              <div className="space-y-4 pt-1">
-                {['task_completion_rate_pct', 'leetcode_momentum_percentile'].map((key) => (
-                  <div key={key}>
-                    <div className="flex justify-between items-center mb-1.5">
-                      <span className="text-[13px] font-semibold text-text-muted">{COMPONENT_LABELS[key]}</span>
-                      <span className="text-[13px] font-black text-text-main">0%</span>
-                    </div>
-                    <div className="h-2 bg-border-light rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-brand/40 w-0" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              componentEntries.map(([key, value], i) => (
-                <motion.div
-                  key={key}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.1 + i * 0.1 }}
-                >
-                  <div className="flex justify-between items-center mb-1.5">
-                    <span className="text-[13px] font-semibold text-text-muted">
-                      {COMPONENT_LABELS[key] || key}
-                    </span>
-                    <span className="text-[13px] font-black text-text-main">{Math.round(value)}%</span>
-                  </div>
-                  <div className="h-2 bg-border-light rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(value, 100)}%` }}
-                      transition={{ delay: 0.3 + i * 0.1, duration: 0.8, ease: 'easeOut' }}
-                      className="h-full rounded-full bg-brand"
-                    />
-                  </div>
-                </motion.div>
-              ))
-            )}
-          </div>
-        </div>
-      </motion.div>
+      {today.tasks.length > 0 && <div id="tasks" className="scroll-mt-4"><TodayTasks tasks={today.tasks} done={today.tasksDone} onChange={(tasksDone) => setToday({ ...today, tasksDone })} /></div>}
 
-      {settings.features.tasks && <TodayTasks />}
+      {today.upcoming.length > 0 && (
+        <Card title="Coming up">
+          <ul className="divide-y divide-border-light">
+            {today.upcoming.map((item) => {
+              const text = <span className="min-w-0"><span className="block break-words font-semibold text-text-main">{item.title}</span><span className="block text-sm text-text-muted">{item.at && formatDateTime(item.at)} · {item.detail}</span></span>
+              return <li key={item.id}>{item.href ? <Link href={item.href} className={ROW}>{text}<ChevronRight className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" /></Link> : <div className={ROW}>{text}</div>}</li>
+            })}
+          </ul>
+        </Card>
+      )}
 
-      {/* 4 Stat Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Readiness Score"
-          value={hasReadiness ? Math.round(readinessScore) : '—'}
-          trend={band.label}
-          icon={Award}
-          color="bg-brand"
-          delay={0.1}
-        />
-        <StatCard
-          title="Current Streak"
-          value={data?.streak ?? 0}
-          trend="Days in a row"
-          icon={Flame}
-          color="bg-brand-strong"
-          delay={0.2}
-        />
-        <StatCard
-          title="Exams Taken"
-          value={data?.examsTakenCount ?? 0}
-          trend="Lifetime"
-          icon={ClipboardList}
-          color="bg-gold"
-          delay={0.3}
-        />
-        <StatCard
-          title="Articles Approved"
-          value={data?.articlesCount ?? 0}
-          trend="Across the Knowledge Brain"
-          icon={BookOpen}
-          color="bg-sage"
-          delay={0.4}
-        />
-      </div>
-
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: 2/3 */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Upcoming Mock Exams */}
-          <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col">
-            <div className="p-6 border-b border-page-bg flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <ClipboardList className="w-5 h-5 text-brand" />
-                <h3 className="text-[16px] font-bold text-text-main">Upcoming Mock Exams</h3>
-              </div>
-              <span className="text-[13px] font-bold text-brand">
-                {data?.upcomingExams.length ?? 0} Scheduled
-              </span>
-            </div>
-            <div className="p-6 space-y-4">
-              {(data?.upcomingExams.length ?? 0) === 0 && (
-                <p className="text-[13px] text-text-muted text-center py-4">
-                  No exams scheduled right now — check back soon.
-                </p>
-              )}
-              {data?.upcomingExams.map((exam) => {
-                const daysLeft = Math.max(
-                  0,
-                  Math.ceil((new Date(exam.examDate || now).getTime() - now) / 86400000)
-                );
-                return (
-                  <div
-                    key={exam.id}
-                    className="flex items-center justify-between p-4 rounded-[16px] border border-border-light hover:border-brand/30 transition-colors group"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-[12px] bg-page-bg flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[16px] font-black text-brand leading-none">{daysLeft}</span>
-                        <span className="text-[8px] font-bold text-text-muted uppercase">days</span>
-                      </div>
-                      <div>
-                        <h4 className="text-[14px] font-bold text-text-main mb-0.5">{exam.title}</h4>
-                        <p className="text-[11px] font-semibold text-text-muted">
-                          {exam.examDate
-                            ? new Date(exam.examDate).toLocaleDateString('en-IN', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })
-                            : 'Open now'}{' '}
-                          · {exam.durationMinutes} min
-                        </p>
-                      </div>
-                    </div>
-                    <Link
-                      href="/student/exams"
-                      className="px-4 py-2 bg-brand text-white rounded-[10px] text-[12px] font-bold opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                    >
-                      Details →
-                    </Link>
-                  </div>
-                );
-              })}
-              <Link
-                href="/student/exams"
-                className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors"
-              >
-                View All Exams <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-
-          {/* AI Senior Quick Ask */}
-          <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
-            <div className="flex items-center gap-2 mb-6">
-              <BrainCircuit className="w-5 h-5 text-brand" />
-              <h3 className="text-[16px] font-bold text-text-main">Ask the AI Senior</h3>
-              <span className="text-[10px] font-bold bg-brand text-white px-2 py-0.5 rounded-full ml-auto">
-                RAG-Powered
-              </span>
-            </div>
-            <div className="relative mb-4">
-              <input
-                type="text"
-                value={aiQuery}
-                onChange={(e) => setAiQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAiAsk()}
-                placeholder="E.g. How should I improve arrays this week using approved department guidance?"
-                className="w-full bg-page-bg border border-border-light rounded-xl px-4 py-3 pr-12 text-[14px] text-text-main placeholder-text-muted outline-none focus:border-brand transition-colors"
-              />
-              <button
-                onClick={handleAiAsk}
-                disabled={isAiLoading}
-                className="absolute right-2 top-2 p-1.5 bg-brand hover:bg-brand-strong rounded-lg text-white transition-colors disabled:opacity-50"
-              >
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-            {isAiLoading && (
-              <p className="text-[13px] text-brand animate-pulse">Searching the Knowledge Brain...</p>
-            )}
-            {aiResponse && (
-              <div className="p-4 bg-page-bg border border-border-light rounded-xl">
-                <p className="text-[13px] text-text-main leading-relaxed whitespace-pre-wrap">{aiResponse}</p>
-              </div>
-            )}
-            <Link
-              href="/student/ai-senior"
-              className="mt-4 flex items-center gap-1.5 text-[13px] font-bold text-brand hover:underline"
-            >
-              Open Full AI Senior Chat <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          {/* Recent Knowledge Brain Activity */}
-          <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col">
-            <div className="p-6 border-b border-page-bg flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-brand" />
-                <h3 className="text-[16px] font-bold text-text-main">Knowledge Brain — Recent Articles</h3>
-              </div>
-            </div>
-            <div className="p-6 space-y-4">
-              {(data?.recentArticles.length ?? 0) === 0 && (
-                <p className="text-[13px] text-text-muted text-center py-4">
-                  No approved articles yet — be the first to contribute.
-                </p>
-              )}
-              {data?.recentArticles.map((article) => (
-                <Link
-                  key={article.id}
-                  href={`/student/knowledge-brain?id=${article.id}`}
-                  className="flex items-start gap-4 p-4 rounded-[16px] border border-border-light hover:border-brand/40 hover:bg-page-bg/30 transition-all cursor-pointer group shadow-sm bg-white"
-                >
-                  <div className="w-10 h-10 rounded-[10px] bg-brand-50 flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4 text-brand" />
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[9px] font-bold text-brand uppercase tracking-wider">
-                      {article.tag}
-                    </span>
-                    <h4 className="text-[14px] font-bold text-text-main mt-0.5 mb-1 group-hover:text-brand transition-colors">
-                      {article.title}
-                    </h4>
-                    <p className="text-[11px] font-semibold text-text-muted">
-                      {article.authorRole} · {article.authorName} · Approved ✓
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-brand group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+      {today.announcements.length > 0 && (
+        <Card title="Announcements" actions={<Link href="/student/announcements" className="-my-2 flex min-h-11 items-center text-sm font-bold text-brand-800 hover:underline">See all</Link>}>
+          <ul className="divide-y divide-border-light">
+            {today.announcements.map((row) => (
+              <li key={row.id}>
+                <Link href="/student/announcements" className={ROW}>
+                  <span className="min-w-0"><span className="block break-words font-semibold text-text-main">{row.title}</span><span className="block text-sm text-text-muted">{formatDate(row.created_at)}</span></span>
+                  {row.is_priority ? <Badge tone="warn">Important</Badge> : row.unread && <Badge tone="brand">New</Badge>}
                 </Link>
-              ))}
-              <Link
-                href="/student/knowledge-brain"
-                className="w-full py-3.5 bg-white/40 backdrop-blur-md border border-white/20 text-brand rounded-[12px] text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-page-bg transition-colors"
-              >
-                Browse Knowledge Brain <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: 1/3 */}
-        <div className="space-y-6">
-          {/* Your Senior Lineage Card */}
-          <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
-            <div className="flex items-center gap-2 mb-5">
-              <Users className="w-5 h-5 text-brand" />
-              <h3 className="text-[16px] font-bold text-text-main">Your Senior</h3>
-            </div>
-            {data?.senior ? (
-              <div className="flex flex-col items-center text-center gap-3">
-                <Avatar name={data.senior.name} size={64} className="text-xl shadow-lg" />
-                <div>
-                  <h4 className="text-[15px] font-black text-text-main">{data.senior.name}</h4>
-                </div>
-                {data.senior.quote && (
-                  <p className="text-[12px] text-text-muted text-center italic">
-                    &ldquo;{data.senior.quote}&rdquo;
-                  </p>
-                )}
-                <Link
-                  href="/student/lineage"
-                  className="w-full py-2 bg-page-bg text-brand rounded-[10px] text-[12px] font-bold text-center hover:bg-border-light transition-colors"
-                >
-                  View Lineage Mentors
-                </Link>
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-[13px] text-text-muted mb-3">No senior assigned yet.</p>
-                <Link href="/student/lineage" className="text-[12px] font-bold text-brand hover:underline">
-                  View Lineage Program
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Private readiness summary — peer scores are never exposed. */}
-          <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-brand" />
-                <h3 className="text-[14px] font-bold text-text-main">Your Private Readiness</h3>
-              </div>
-              {data?.batchCode && (
-                <span className="text-[10px] font-bold text-text-muted bg-page-bg px-2 py-1 rounded-lg">
-                  {data.batchCode}
-                </span>
-              )}
-            </div>
-            {data?.score === null || data?.score === undefined ? (
-              <p className="text-[13px] text-text-muted text-center py-4">Complete verified preparation activities to build your first readiness snapshot.</p>
-            ) : (
-              <div className="rounded-2xl border border-brand/15 bg-brand/5 p-4 text-center">
-                <p className="text-3xl font-black text-brand">{Math.round(data.score)}</p>
-                <p className="mt-1 text-[11px] font-bold text-text-muted">Your latest evidence-based score</p>
-              </div>
-            )}
-            <p className="text-[10px] text-text-muted mt-3 text-center">Private by design. You are never ranked against named peers.</p>
-          </div>
-
-          {/* Preparation track teaser */}
-          <div className="bg-white rounded-[20px] border border-border-light shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Route className="w-5 h-5 text-brand" />
-              <h3 className="text-[14px] font-bold text-text-main">Active Preparation Tracks</h3>
-            </div>
-            {(data?.preparationTracks.length ?? 0) === 0 && (
-              <p className="text-[13px] text-text-muted">
-                No batch track is active. Daily Five and skill progress still continue.
-              </p>
-            )}
-            {data?.preparationTracks.map((track) => (
-              <div key={track.id} className="flex items-center gap-3 mb-3 last:mb-0">
-                <div className="w-8 h-8 rounded-lg bg-page-bg flex items-center justify-center text-[13px] font-black text-brand shrink-0">
-                  {track.title[0]}
-                </div>
-                <div>
-                  <p className="text-[13px] font-bold text-text-main">{track.title}</p>
-                  <p className="text-[11px] text-text-muted">
-                    {track.stage.replace('_', ' ')} · {track.weeks} weeks
-                  </p>
-                </div>
-              </div>
+              </li>
             ))}
-            <Link
-              href="/student/interview-patterns"
-              className="mt-3 flex items-center gap-1.5 text-[13px] font-bold text-brand hover:underline"
-            >
-              Explore Interview Patterns <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+          </ul>
+        </Card>
+      )}
+
+      {today.score !== null && (
+        <Card title="Your progress" actions={<Link href="/student/readiness" className="-my-2 flex min-h-11 items-center text-sm font-bold text-brand-800 hover:underline">See details</Link>}>
+          <p className="mb-3 font-heading text-3xl font-bold tabular-nums text-text-main">{Math.round(today.score)}<span className="ml-1.5 text-base text-text-muted">of 100</span></p>
+          <Progress value={today.score} label="Your progress" />
+        </Card>
+      )}
+
+      {today.tracks.length > 0 && (
+        <Card title="Your batch is working on">
+          <ul className="space-y-3">{today.tracks.map((track) => <li key={track.id}><p className="font-semibold text-text-main">{track.title}</p><p className="text-sm text-text-muted">{topicName(track.stage)} · {track.estimated_weeks} weeks</p></li>)}</ul>
+        </Card>
+      )}
+    </>
+  )
 }

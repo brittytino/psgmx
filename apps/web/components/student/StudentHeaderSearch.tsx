@@ -1,407 +1,121 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Search,
-  X,
-  BookOpen,
-  Code2,
-  ClipboardList,
-  Building2,
-  Megaphone,
-  Users,
-  ArrowRight,
-  Loader2,
-  Zap,
-  BrainCircuit,
-} from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { BookOpen, BrainCircuit, Building2, ClipboardList, Code2, Flame, Loader2, Megaphone, Search, type LucideIcon } from 'lucide-react'
+import { inputClass } from '@/components/kit'
+import { useSettings } from '@/components/providers/settings-provider'
 import { normalizeSearchTerm } from '@/lib/search-input'
+import { isPathEnabled } from '@/lib/settings/schema'
+import { createClient } from '@/lib/supabase/client'
 
-interface SearchResultItem {
-  id: string
-  title: string
-  subtitle: string
-  type: 'article' | 'quest' | 'exam' | 'pattern' | 'announcement' | 'person'
-  link: string
-}
+interface Entry { title: string; text: string; href: string; icon: LucideIcon }
+
+const PLACES: Entry[] = [
+  { title: 'Daily Five', text: 'Five questions a day', href: '/student/train', icon: Flame },
+  { title: 'CodeBox', text: 'Coding problems', href: '/student/codebox', icon: Code2 },
+  { title: 'Mock exams', text: 'Timed papers', href: '/student/exams', icon: ClipboardList },
+  { title: 'Knowledge Brain', text: 'Guides from your seniors', href: '/student/knowledge-brain', icon: BookOpen },
+  { title: 'AI Senior', text: 'Ask a question', href: '/student/ai-senior', icon: BrainCircuit },
+]
 
 export function StudentHeaderSearch() {
   const router = useRouter()
+  const settings = useSettings()
   const supabase = useMemo(() => createClient(), [])
   const [query, setQuery] = useState('')
-  const [isOpen, setIsOpen] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [results, setResults] = useState<SearchResultItem[]>([])
-  const [selectedIndex, setSelectedIndex] = useState<number>(-1)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const [found, setFound] = useState<{ term: string; entries: Entry[] } | null>(null)
+  const [selected, setSelected] = useState(-1)
+  const box = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const term = normalizeSearchTerm(query)
 
-  const performSearch = useCallback(
-    async (searchTerm: string) => {
-      const q = normalizeSearchTerm(searchTerm)
-      if (!q) {
-        setResults([])
-        setSelectedIndex(-1)
-        setLoading(false)
-        return
-      }
-
-      setLoading(true)
-      try {
-        const db = supabase as any
-        const [
-          { data: articles },
-          { data: quests },
-          { data: exams },
-          { data: patterns },
-          { data: announcements },
-        ] = await Promise.all([
-          db
-            .from('knowledge_brain_articles')
-            .select('id, title, summary, company_name')
-            .eq('approval_status', 'approved')
-            .or(`title.ilike.%${q}%,summary.ilike.%${q}%,content.ilike.%${q}%`)
-            .limit(3),
-          db
-            .from('quests')
-            .select('id, title, difficulty, type')
-            .eq('status', 'published')
-            .or(`title.ilike.%${q}%,problem_md.ilike.%${q}%`)
-            .limit(3),
-          db
-            .from('mock_exams')
-            .select('id, title, duration_minutes')
-            .or(`title.ilike.%${q}%,description.ilike.%${q}%`)
-            .limit(3),
-          db
-            .from('interview_patterns')
-            .select('id, title, company_name, pattern_type')
-            .eq('approval_status', 'approved')
-            .or(`title.ilike.%${q}%,company_name.ilike.%${q}%,advice.ilike.%${q}%`)
-            .limit(2),
-          db
-            .from('announcements')
-            .select('id, title, is_priority')
-            .or(`title.ilike.%${q}%,message.ilike.%${q}%`)
-            .limit(2),
-        ])
-
-        const searchResults: SearchResultItem[] = [
-          ...((articles || []) as any[]).map((a) => ({
-            id: `article-${a.id}`,
-            title: a.title,
-            subtitle: a.company_name ? `${a.company_name} · Knowledge Brain` : 'Knowledge Brain Article',
-            type: 'article' as const,
-            link: `/student/knowledge-brain?id=${a.id}&q=${encodeURIComponent(q)}`,
-          })),
-          ...((quests || []) as any[]).map((quest) => ({
-            id: `quest-${quest.id}`,
-            title: quest.title,
-            subtitle: `Level ${quest.difficulty ?? 3} · ${quest.type ?? 'CodeBox task'}`,
-            type: 'quest' as const,
-            link: `/student/codebox/${quest.id}`,
-          })),
-          ...((exams || []) as any[]).map((exam) => ({
-            id: `exam-${exam.id}`,
-            title: exam.title,
-            subtitle: `${exam.duration_minutes} min · Mock Assessment`,
-            type: 'exam' as const,
-            link: `/student/exams`,
-          })),
-          ...((patterns || []) as any[]).map((p) => ({
-            id: `pattern-${p.id}`,
-            title: p.title,
-            subtitle: `${p.company_name || 'Alumni Experience'} · Interview Pattern`,
-            type: 'pattern' as const,
-            link: `/student/interview-patterns`,
-          })),
-          ...((announcements || []) as any[]).map((ann) => ({
-            id: `ann-${ann.id}`,
-            title: ann.title,
-            subtitle: ann.is_priority ? 'Priority Notice' : 'Department Notice',
-            type: 'announcement' as const,
-            link: `/student/announcements`,
-          })),
-        ]
-
-        setResults(searchResults)
-        setSelectedIndex(-1)
-      } catch {
-        // Safe fallback
-      } finally {
-        setLoading(false)
-      }
-    },
-    [supabase]
-  )
-
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  // Debounced search on input change
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (query.trim()) {
-        void performSearch(query)
-      } else {
-        setResults([])
-        setSelectedIndex(-1)
-      }
-    }, 150)
-    return () => clearTimeout(timer)
-  }, [query, performSearch])
+    if (!term) return
+    let stale = false
+    const like = (...columns: string[]) => columns.map((column) => `${column}.ilike.%${term}%`).join(',')
+    const timer = setTimeout(async () => {
+      const [articles, quests, exams, patterns, news] = await Promise.all([
+        supabase.from('knowledge_brain_articles').select('id, title, company_name').eq('approval_status', 'approved').or(like('title', 'summary', 'content')).limit(3),
+        supabase.from('quests').select('id, slug, title').eq('status', 'published').or(like('title', 'problem_md')).limit(3),
+        supabase.from('mock_exams').select('id, title, duration_minutes').or(like('title', 'description')).limit(3),
+        supabase.from('interview_patterns').select('id, title, company_name').eq('approval_status', 'approved').or(like('title', 'company_name', 'advice')).limit(2),
+        supabase.from('announcements').select('id, title').or(like('title', 'message')).limit(2),
+      ])
+      if (stale) return
+      setSelected(-1)
+      setFound({ term, entries: [
+        ...(articles.data ?? []).map((row) => ({ title: row.title, text: row.company_name ? `Article · ${row.company_name}` : 'Article', href: `/student/knowledge-brain?id=${row.id}`, icon: BookOpen })),
+        ...(quests.data ?? []).map((row) => ({ title: row.title, text: 'Coding problem', href: `/student/codebox/${row.slug || row.id}`, icon: Code2 })),
+        ...(exams.data ?? []).map((row) => ({ title: row.title, text: `Mock exam · ${row.duration_minutes} minutes`, href: '/student/exams', icon: ClipboardList })),
+        ...(patterns.data ?? []).map((row) => ({ title: row.company_name || row.title, text: 'Interview pattern', href: `/student/interview-patterns?id=${row.id}`, icon: Building2 })),
+        ...(news.data ?? []).map((row) => ({ title: row.title, text: 'Announcement', href: '/student/announcements', icon: Megaphone })),
+      ] })
+    }, 200)
+    return () => { stale = true; clearTimeout(timer) }
+  }, [term, supabase])
 
-  // Global Ctrl+K / Cmd+K and custom event listener
   useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setIsOpen(true)
-        setTimeout(() => inputRef.current?.focus(), 50)
-      }
+    const focus = () => { setOpen(true); setTimeout(() => input.current?.focus(), 50) }
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); focus() }
     }
-    const handleCustomOpen = () => {
-      setIsOpen(true)
-      setTimeout(() => inputRef.current?.focus(), 50)
-    }
-
-    window.addEventListener('keydown', handleGlobalKeyDown)
-    window.addEventListener('open-global-search', handleCustomOpen)
+    const onPress = (event: MouseEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('open-global-search', focus)
+    document.addEventListener('mousedown', onPress)
     return () => {
-      window.removeEventListener('keydown', handleGlobalKeyDown)
-      window.removeEventListener('open-global-search', handleCustomOpen)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('open-global-search', focus)
+      document.removeEventListener('mousedown', onPress)
     }
   }, [])
 
-  // Handle click outside to close dropdown
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  const loading = Boolean(term) && found?.term !== term
+  const entries = (term ? found?.entries ?? [] : PLACES).filter(({ href }) => isPathEnabled(href.split('?')[0], settings))
 
-  // Keyboard navigation
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setIsOpen(false)
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      if (results.length > 0) {
-        setSelectedIndex((prev) => (prev < results.length - 1 ? prev + 1 : 0))
-      }
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      if (results.length > 0) {
-        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : results.length - 1))
-      }
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      if (selectedIndex >= 0 && results[selectedIndex]) {
-        setIsOpen(false)
-        router.push(results[selectedIndex].link)
-      } else if (query.trim()) {
-        setIsOpen(false)
-        router.push(`/student/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
-      }
-    }
+  function submit(event: React.FormEvent) {
+    event.preventDefault()
+    const target = entries[selected]?.href ?? (term && settings.features.knowledge_brain ? `/student/knowledge-brain?q=${encodeURIComponent(query.trim())}` : '')
+    if (!target) return
+    setOpen(false)
+    router.push(target)
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (selectedIndex >= 0 && results[selectedIndex]) {
-      setIsOpen(false)
-      router.push(results[selectedIndex].link)
-    } else if (query.trim()) {
-      setIsOpen(false)
-      router.push(`/student/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
-    }
-  }
-
-  const getIcon = (type: SearchResultItem['type']) => {
-    switch (type) {
-      case 'article':
-        return <BookOpen className="w-3.5 h-3.5 text-brand" />
-      case 'quest':
-        return <Code2 className="w-3.5 h-3.5 text-emerald-600" />
-      case 'exam':
-        return <ClipboardList className="w-3.5 h-3.5 text-sage" />
-      case 'pattern':
-        return <Building2 className="w-3.5 h-3.5 text-gold" />
-      case 'announcement':
-        return <Megaphone className="w-3.5 h-3.5 text-amber-600" />
-      default:
-        return <Zap className="w-3.5 h-3.5 text-brand" />
-    }
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === 'Escape') setOpen(false)
+    if (!entries.length || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+    event.preventDefault()
+    setSelected((current) => event.key === 'ArrowDown' ? (current + 1) % entries.length : (current <= 0 ? entries.length : current) - 1)
   }
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-[380px]">
-      <form
-        onSubmit={handleSubmit}
-        className={`flex items-center bg-white border rounded-full h-11 px-4 shadow-sm transition-all ${
-          isOpen
-            ? 'border-brand ring-2 ring-brand/20'
-            : 'border-border-light hover:border-border-light/80'
-        }`}
-      >
-        <Search className="w-4 h-4 text-text-muted mr-3 shrink-0" />
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onFocus={() => setIsOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setIsOpen(true)
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder="Search Knowledge Brain, quests, exams..."
-          className="bg-transparent border-none outline-none text-[13px] text-text-main placeholder-text-muted w-full font-medium"
-        />
-
-        {loading && <Loader2 className="w-3.5 h-3.5 text-brand animate-spin ml-2 shrink-0" />}
-
-        {query && !loading && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('')
-              setResults([])
-              setSelectedIndex(-1)
-            }}
-            aria-label="Clear search"
-            className="p-1 rounded-full text-text-muted hover:text-text-main hover:bg-page-bg transition ml-1 shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
+    <div ref={box} className="w-full max-w-sm sm:relative">
+      <form onSubmit={submit} role="search" className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+        <input ref={input} type="search" aria-label="Search" placeholder="Search" autoComplete="off" value={query}
+          onFocus={() => setOpen(true)} onChange={(event) => { setQuery(event.target.value); setSelected(-1); setOpen(true) }} onKeyDown={onKeyDown} className={`${inputClass} h-11 pl-10`} />
       </form>
-
-      {/* Floating Dynamic Search Popover */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: 0.15 }}
-            className="absolute top-13 left-0 w-[420px] max-w-[90vw] bg-white rounded-2xl shadow-2xl border border-border-light z-50 overflow-hidden font-sans"
-          >
-            {/* If Query has text */}
-            {query.trim() ? (
-              <div>
-                <div className="p-3 border-b border-border-light bg-page-bg/40 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-                    {loading ? 'Searching Department OS…' : `${results.length} Matches Found`}
-                  </span>
-                  <span className="text-[10px] text-text-muted font-semibold flex items-center gap-1">
-                    Use <kbd className="px-1 py-0.5 rounded bg-white border text-[9px]">↑</kbd><kbd className="px-1 py-0.5 rounded bg-white border text-[9px]">↓</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-white border text-[9px]">↵ Enter</kbd>
-                  </span>
-                </div>
-
-                <div className="max-h-[340px] overflow-y-auto p-2 space-y-1 custom-scrollbar">
-                  {results.length === 0 && !loading && (
-                    <div className="p-6 text-center">
-                      <p className="text-xs font-bold text-text-main">No direct matches for &ldquo;{query}&rdquo;</p>
-                      <p className="text-[11px] text-text-muted mt-1">Try searching another keyword, concept, or topic.</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsOpen(false)
-                          router.push(`/student/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
-                        }}
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
-                      >
-                        Search Knowledge Brain anyway <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
-
-                  {results.map((item, idx) => {
-                    const isSelected = idx === selectedIndex
-                    return (
-                      <Link
-                        key={item.id}
-                        href={item.link}
-                        onClick={() => setIsOpen(false)}
-                        onMouseEnter={() => setSelectedIndex(idx)}
-                        className={`flex items-center gap-3 p-2.5 rounded-xl transition-colors group ${
-                          isSelected
-                            ? 'bg-brand/10 border border-brand/20'
-                            : 'hover:bg-page-bg'
-                        }`}
-                      >
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-border-light/60 transition-colors ${
-                          isSelected ? 'bg-white shadow-sm' : 'bg-page-bg group-hover:bg-white'
-                        }`}>
-                          {getIcon(item.type)}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className={`text-xs font-bold truncate transition-colors ${
-                            isSelected ? 'text-brand' : 'text-text-main group-hover:text-brand'
-                          }`}>
-                            {item.title}
-                          </p>
-                          <p className="text-[10px] font-medium text-text-muted truncate mt-0.5">{item.subtitle}</p>
-                        </div>
-                        <ArrowRight className={`w-3.5 h-3.5 text-text-muted transition-all shrink-0 ${
-                          isSelected ? 'opacity-100 translate-x-0.5 text-brand' : 'opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5'
-                        }`} />
-                      </Link>
-                    )
-                  })}
-                </div>
-
-                <div className="p-2.5 border-t border-border-light bg-page-bg/30">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false)
-                      router.push(`/student/knowledge-brain?q=${encodeURIComponent(query.trim())}`)
-                    }}
-                    className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-brand/10 text-brand text-xs font-bold hover:bg-brand hover:text-white transition-colors"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    Search Knowledge Brain for &ldquo;{query}&rdquo;
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* Quick Suggestions When Empty */
-              <div className="p-3">
-                <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider px-2 py-1">
-                  Quick Navigation
-                </p>
-                <div className="space-y-1 mt-1">
-                  {[
-                    { label: 'Search Knowledge Brain Guides', href: '/student/knowledge-brain', icon: BookOpen },
-                    { label: 'CodeBox Coding Tasks', href: '/student/codebox', icon: Code2 },
-                    { label: 'Mock Assessments & Tests', href: '/student/exams', icon: ClipboardList },
-                    { label: 'Ask AI Senior RAG Mentor', href: '/student/ai-senior', icon: BrainCircuit },
-                    { label: 'Daily Five & Train Gymnasium', href: '/student/train', icon: Zap },
-                  ].map((nav) => (
-                    <Link
-                      key={nav.label}
-                      href={nav.href}
-                      onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-2.5 p-2 rounded-xl text-xs font-semibold text-text-main hover:bg-page-bg hover:text-brand transition-colors"
-                    >
-                      <nav.icon className="w-4 h-4 text-brand" />
-                      <span>{nav.label}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {open && (
+        <div className="absolute inset-x-3 top-full z-50 overflow-hidden rounded-2xl border border-border-light bg-white p-2 shadow-xl sm:inset-x-0 sm:mt-2">
+          {loading && <p role="status" className="flex min-h-11 items-center gap-2 px-3 text-sm text-text-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Searching…</p>}
+          {!loading && !entries.length && <p className="px-3 py-3 text-sm text-text-muted">Nothing found. Try a shorter word.</p>}
+          {!loading && (
+            <ul className="custom-scrollbar max-h-[60dvh] overflow-y-auto">
+              {entries.map(({ title, text, href, icon: Icon }, index) => (
+                <li key={`${href}-${index}`}>
+                  <Link href={href} onClick={() => setOpen(false)} className={`flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 hover:bg-brand-50 ${index === selected ? 'bg-brand-50' : ''}`}>
+                    <Icon className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold text-text-main">{title}</span><span className="block truncate text-xs text-text-muted">{text}</span></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   )
 }

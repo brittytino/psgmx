@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Button, Card, Field, inputClass } from '@/components/kit'
+import { Button, Card, Field, inputClass, PageHeader } from '@/components/kit'
 import { useSettings } from '@/components/providers/settings-provider'
 
 export default function FirstLoginPage() {
@@ -20,16 +20,15 @@ export default function FirstLoginPage() {
     const answer = await response?.json().catch(() => null)
     // A full page load: the router remembers that this address led back here.
     if (response?.ok) return window.location.replace(answer.redirect)
-    setError(answer?.error ?? 'The server could not be reached.')
+    setError(answer?.error ?? 'The server could not be reached. Check your connection and try again.')
     setBusy(false)
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-12">
-      <h1 className="text-3xl">Welcome to {branding.app_name}</h1>
-      <p className="mt-2 text-text-muted">Tell us a little about yourself. Everything here is optional and can be changed in Settings.</p>
-      <form onSubmit={save} className="mt-8 space-y-5">
-        <Card title="Profile">
+    <main className="mx-auto max-w-2xl space-y-5 p-4 py-6 sm:py-10">
+      <PageHeader title={`Welcome to ${branding.app_name}`} pose="wave" description="Tell us a little about yourself. You can leave fields empty and change them later in Settings." />
+      <form onSubmit={save} className="space-y-5">
+        <Card title="About you">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="GitHub">{input('github_url', { type: 'url', placeholder: 'https://github.com/you' })}</Field>
             <Field label="LinkedIn">{input('linkedin_url', { type: 'url', placeholder: 'https://linkedin.com/in/you' })}</Field>
@@ -39,7 +38,7 @@ export default function FirstLoginPage() {
             <Field label="Career goal">{input('career_goal', { maxLength: 500 })}</Field>
           </div>
         </Card>
-        {features.recovery_hub && <Card title="Subjects to clear" description="If you have arrears, list the subjects. The recovery hub then offers help with them."><Field label="Subjects" hint="Separate with commas. Leave empty if you have none.">{input('arrears')}</Field></Card>}
+        {features.recovery_hub && <Card title="Subjects to clear" description="If you have arrears, list the subjects so that your faculty can help you."><Field label="Subjects" hint="Separate with commas. Leave empty if you have none.">{input('arrears')}</Field></Card>}
         {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
         <Button type="submit" busy={busy} className="h-12 w-full">Start</Button>
       </form>

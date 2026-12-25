@@ -1,114 +1,137 @@
 'use client'
 
-import React from 'react'
-import { CalendarCheck, CheckCircle2, HeartHandshake, Plus, Search, ShieldCheck } from 'lucide-react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { Badge, Button, Card, EmptyState, Field, inputClass, Loading, Modal, Notice, PageHeader, SearchInput, Tabs, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { formatDate } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 import type { Database } from '@/../../supabase/types/database.types'
 
 type SupportCase = Database['public']['Tables']['support_cases']['Row']
 type Student = Pick<Database['public']['Tables']['users']['Row'], 'id' | 'name' | 'reg_no'>
+type View = 'open' | 'requested' | 'active' | 'review_due' | 'resolved' | 'all'
 
-const initialForm = { studentId: '', title: '', context: '', goal: '', reviewAt: '' }
+const EMPTY = { studentId: '', title: '', context: '', goal: '', reviewAt: '' }
+const STATUS: Record<string, { label: string; tone: 'neutral' | 'good' | 'warn' | 'brand' }> = {
+  suggested: { label: 'Suggested', tone: 'neutral' }, requested: { label: 'New request', tone: 'warn' }, active: { label: 'In progress', tone: 'brand' },
+  review_due: { label: 'Time to check', tone: 'warn' }, resolved: { label: 'Done', tone: 'good' }, closed: { label: 'Closed', tone: 'neutral' },
+}
+const isOpen = (item: SupportCase) => !['resolved', 'closed'].includes(item.status)
 
 export default function FacultyRecoveryHubPage() {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [cases, setCases] = React.useState<SupportCase[]>([])
-  const [students, setStudents] = React.useState<Student[]>([])
-  const [query, setQuery] = React.useState('')
-  const [status, setStatus] = React.useState('open')
-  const [form, setForm] = React.useState(initialForm)
-  const [showForm, setShowForm] = React.useState(false)
-  const [loading, setLoading] = React.useState(true)
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState('')
-  const [message, setMessage] = React.useState('')
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { notice, success, failure, clear } = useNotice()
+  const [cases, setCases] = useState<SupportCase[] | null>(null)
+  const [students, setStudents] = useState<Student[]>([])
+  const [query, setQuery] = useState('')
+  const [view, setView] = useState<View>('open')
+  const [form, setForm] = useState<typeof EMPTY | null>(null)
+  const [formError, setFormError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const load = React.useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const [caseResult, studentResult] = await Promise.all([
-        supabase.from('support_cases').select('*').order('updated_at', { ascending: false }),
-        supabase.from('users').select('id,name,reg_no').eq('role_label', 'Student').order('name'),
-      ])
-      if (caseResult.error) throw caseResult.error
-      if (studentResult.error) throw studentResult.error
-      setCases(caseResult.data ?? [])
-      setStudents(studentResult.data ?? [])
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Recovery cases could not be loaded.')
-    } finally {
-      setLoading(false)
-    }
-  }, [supabase])
+  const load = useCallback(async () => {
+    const [plans, people] = await Promise.all([
+      supabase.from('support_cases').select('*').order('updated_at', { ascending: false }),
+      supabase.from('users').select('id, name, reg_no').eq('role_label', 'Student').order('name'),
+    ])
+    if (plans.error || people.error) failure('The support plans could not be loaded. Refresh to try again.')
+    setCases(plans.data ?? [])
+    setStudents(people.data ?? [])
+  }, [supabase, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
 
-  React.useEffect(() => { void load() }, [load])
-
-  async function createCase(event: React.FormEvent) {
+  async function create(event: React.FormEvent) {
     event.preventDefault()
+    if (!form) return
     setBusy(true)
-    setError('')
-    setMessage('')
-    try {
-      const me = await getCurrentProfile(supabase)
-      if (!me) throw new Error('Your faculty profile could not be loaded.')
-      const { error: createError } = await supabase.from('support_cases').insert({
-        student_id: form.studentId,
-        case_type: 'evidence_gap',
-        title: form.title.trim(),
-        context: form.context.trim(),
-        status: 'active',
-        owner_id: me.id,
-        goal: form.goal.trim() || null,
-        review_at: form.reviewAt ? new Date(form.reviewAt).toISOString() : null,
-        created_by: me.id,
-      })
-      if (createError) throw createError
-      setForm(initialForm)
-      setShowForm(false)
-      setMessage('Support plan started. The student can now see the goal and review date.')
-      await load()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Support plan could not be created.')
-    } finally {
-      setBusy(false)
-    }
+    setFormError('')
+    const { error } = await supabase.from('support_cases').insert({
+      student_id: form.studentId, case_type: 'evidence_gap', title: form.title.trim(), context: form.context.trim(), status: 'active',
+      owner_id: session.id, created_by: session.id, goal: form.goal.trim() || null, review_at: form.reviewAt ? new Date(form.reviewAt).toISOString() : null,
+    })
+    setBusy(false)
+    if (error) return setFormError('The plan could not be saved. Try again.')
+    setForm(null)
+    success('Plan started. The student can see the goal and the date.')
+    await load()
   }
 
-  async function updateCase(item: SupportCase, nextStatus: SupportCase['status']) {
-    setError('')
-    const { error: updateError } = await supabase.from('support_cases').update({
-      status: nextStatus,
-      resolution: nextStatus === 'resolved' ? 'Recovery goal reviewed with the student.' : item.resolution,
-      updated_at: new Date().toISOString(),
+  async function update(item: SupportCase, status: 'review_due' | 'resolved') {
+    clear()
+    const { error } = await supabase.from('support_cases').update({
+      status, resolution: status === 'resolved' ? 'Recovery goal reviewed with the student.' : item.resolution, updated_at: new Date().toISOString(),
     }).eq('id', item.id)
-    if (updateError) return setError(updateError.message)
-    setCases((current) => current.map((value) => value.id === item.id ? { ...value, status: nextStatus } : value))
+    if (error) return failure('The plan could not be changed. Try again.')
+    setCases((current) => current?.map((entry) => (entry.id === item.id ? { ...entry, status } : entry)) ?? null)
+    success(status === 'resolved' ? 'Marked as done.' : 'Marked as time to check.')
   }
 
-  const studentMap = new Map(students.map((student) => [student.id, student]))
-  const filtered = cases.filter((item) => {
-    const student = studentMap.get(item.student_id)
-    const matchesSearch = `${item.title} ${item.context} ${student?.name ?? ''} ${student?.reg_no ?? ''}`.toLowerCase().includes(query.toLowerCase())
-    const matchesStatus = status === 'all' || (status === 'open'
-      ? !['resolved', 'closed'].includes(item.status)
-      : item.status === status)
-    return matchesSearch && matchesStatus
+  if (!cases) return <Loading />
+
+  const byId = new Map(students.map((student) => [student.id, student]))
+  const shown = cases.filter((item) => {
+    const student = byId.get(item.student_id)
+    return (view === 'all' || (view === 'open' ? isOpen(item) : item.status === view))
+      && `${item.title} ${item.context} ${student?.name ?? ''} ${student?.reg_no ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())
   })
+  const start = <Button onClick={() => { setFormError(''); setForm(EMPTY) }}><Plus className="h-4 w-4" /> Start a plan</Button>
 
-  return <div className="mx-auto max-w-7xl space-y-6">
-    <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-brand"><HeartHandshake className="h-4 w-4"/> Evidence-led support</div><h1 className="text-3xl font-black tracking-tight">Recovery Hub</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">Turn sustained evidence gaps or student requests into a private, time-bound support plan. Automation may suggest; faculty decides.</p></div><button onClick={() => setShowForm((value) => !value)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-black text-white"><Plus className="h-4 w-4"/>{showForm ? 'Close' : 'Start support plan'}</button></header>
-    <div className="flex gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-xs font-semibold leading-5 text-blue-900"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0"/>Recovery is private support, never a public label. PR and peers cannot see faculty notes or individual readiness evidence.</div>
-    {error && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
-    {message && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{message}</div>}
+  return (
+    <>
+      <PageHeader title="Support plans" description="Help a student who has fallen behind. Only faculty and the student can see a plan.">{start}</PageHeader>
+      <Notice notice={notice} onClose={clear} />
+      {!cases.length ? <EmptyState title="No plans yet">When a student asks for help, or you start a plan, it appears here.</EmptyState> : (
+        <>
+          <Tabs<View> value={view} onChange={setView} tabs={[
+            { id: 'open', label: 'Open', count: cases.filter(isOpen).length }, { id: 'requested', label: 'New requests' }, { id: 'active', label: 'In progress' }, { id: 'review_due', label: 'Time to check' }, { id: 'resolved', label: 'Done' }, { id: 'all', label: 'All' },
+          ]} />
+          <SearchInput label="Search student or plan" value={query} onChange={(event) => setQuery(event.target.value)} />
+          {!shown.length && <EmptyState>{query ? 'Nothing matches this search.' : 'Nothing here right now.'}</EmptyState>}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {shown.map((item) => {
+              const student = byId.get(item.student_id)
+              return (
+                <Card key={item.id} className="flex flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><h2 className="text-lg">{item.title}</h2><p className="mt-1 text-sm text-text-muted">{student ? `${student.name}, ${student.reg_no}` : 'Student'}</p></div>
+                    <Badge tone={STATUS[item.status]?.tone}>{STATUS[item.status]?.label ?? item.status}</Badge>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{item.context}</p>
+                  {item.goal && <p className="mt-3 rounded-xl bg-page-bg p-3 text-sm leading-6"><strong>Goal:</strong> {item.goal}</p>}
+                  {item.review_at && <p className="mt-3 text-sm text-text-muted">Check on {formatDate(item.review_at)}</p>}
+                  {isOpen(item) && (
+                    <div className="mt-auto flex flex-wrap justify-end gap-2 pt-4">
+                      {item.status !== 'review_due' && <Button variant="secondary" onClick={() => void update(item, 'review_due')}>Time to check</Button>}
+                      <Button onClick={() => void update(item, 'resolved')}>Mark as done</Button>
+                    </div>
+                  )}
+                </Card>
+              )
+            })}
+          </div>
+        </>
+      )}
 
-    {showForm && <form onSubmit={createCase} className="grid gap-4 rounded-3xl border border-border-light bg-white p-6 shadow-sm md:grid-cols-2"><div className="md:col-span-2"><h2 className="text-lg font-black">New support plan</h2><p className="mt-1 text-xs text-text-muted">Review the student's context before starting a case.</p></div><label className="text-xs font-bold text-text-muted">Student<select required value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm"><option value="">Choose student</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.reg_no}</option>)}</select></label><label className="text-xs font-bold text-text-muted">Review date<input required type="datetime-local" value={form.reviewAt} onChange={(event) => setForm({ ...form, reviewAt: event.target.value })} className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm"/></label><label className="text-xs font-bold text-text-muted md:col-span-2">Support title<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Refresh DBMS evidence with a guided sprint" className="mt-2 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"/></label><label className="text-xs font-bold text-text-muted">Context<textarea required minLength={10} value={form.context} onChange={(event) => setForm({ ...form, context: event.target.value })} placeholder="What evidence or request led to this plan?" className="mt-2 min-h-28 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"/></label><label className="text-xs font-bold text-text-muted">Agreed goal<textarea value={form.goal} onChange={(event) => setForm({ ...form, goal: event.target.value })} placeholder="A small, observable outcome" className="mt-2 min-h-28 w-full rounded-xl border border-border-light px-4 py-3 text-sm outline-none focus:border-brand"/></label><button disabled={busy} className="rounded-xl bg-brand px-5 py-3 text-sm font-black text-white disabled:opacity-50 md:col-span-2">{busy ? 'Starting…' : 'Start private support plan'}</button></form>}
-
-    <div className="flex flex-col gap-3 rounded-2xl border border-border-light bg-white p-3 sm:flex-row"><label className="relative flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-text-muted"/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search student or support context" className="w-full rounded-xl bg-page-bg py-2.5 pl-10 pr-4 text-sm outline-none"/></label><select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-xl border border-border-light px-4 py-2.5 text-sm font-bold"><option value="open">Open work</option><option value="requested">Requested</option><option value="active">Active</option><option value="review_due">Review due</option><option value="resolved">Resolved</option><option value="all">All cases</option></select></div>
-
-    {loading && <div className="h-44 animate-pulse rounded-3xl bg-white"/>}
-    {!loading && filtered.length === 0 && <div className="rounded-3xl border border-dashed border-border-light bg-white p-14 text-center"><CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600"/><h2 className="mt-4 text-lg font-black">No support case needs attention</h2><p className="mt-2 text-sm text-text-muted">Student requests and reviewed evidence gaps will appear here.</p></div>}
-    <div className="grid gap-4 lg:grid-cols-2">{filtered.map((item) => { const student = studentMap.get(item.student_id); return <article key={item.id} className="rounded-3xl border border-border-light bg-white p-6 shadow-sm"><div className="flex items-start justify-between gap-4"><div><span className="text-[10px] font-black uppercase tracking-[.14em] text-brand">{item.status.replace('_', ' ')}</span><h2 className="mt-2 text-lg font-black">{item.title}</h2><p className="mt-1 text-xs font-bold text-text-muted">{student?.name ?? 'Student'} · {student?.reg_no ?? 'Register unavailable'}</p></div><HeartHandshake className="h-6 w-6 text-brand"/></div><p className="mt-4 text-sm leading-6 text-text-muted">{item.context}</p>{item.goal && <div className="mt-4 rounded-2xl bg-page-bg p-4"><p className="text-[10px] font-black uppercase tracking-wider text-text-muted">Agreed goal</p><p className="mt-1 text-sm font-semibold">{item.goal}</p></div>}<div className="mt-5 flex flex-wrap items-center gap-3">{item.review_at && <span className="mr-auto flex items-center gap-1.5 text-xs font-bold text-text-muted"><CalendarCheck className="h-4 w-4"/>{new Date(item.review_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>}{!['resolved','closed'].includes(item.status) && <button onClick={() => void updateCase(item, 'review_due')} className="rounded-xl border border-border-light px-3 py-2 text-xs font-black">Mark review due</button>}{!['resolved','closed'].includes(item.status) && <button onClick={() => void updateCase(item, 'resolved')} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white">Resolve with student</button>}</div></article>})}</div>
-  </div>
+      {form && (
+        <Modal title="Start a support plan" onClose={() => setForm(null)}>
+          <form onSubmit={create} className="space-y-4">
+            <Field label="Student">
+              <select required value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className={inputClass}>
+                <option value="">Choose a student</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}, {student.reg_no}</option>)}
+              </select>
+            </Field>
+            <Field label="Title"><input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Catch up on DBMS" className={inputClass} /></Field>
+            <Field label="Why does the student need help?"><textarea required minLength={10} rows={3} value={form.context} onChange={(event) => setForm({ ...form, context: event.target.value })} className={inputClass} /></Field>
+            <Field label="Goal (optional)" hint="Something small that you can both check."><textarea rows={2} value={form.goal} onChange={(event) => setForm({ ...form, goal: event.target.value })} className={inputClass} /></Field>
+            <Field label="Check progress on"><input required type="datetime-local" value={form.reviewAt} onChange={(event) => setForm({ ...form, reviewAt: event.target.value })} className={inputClass} /></Field>
+            {formError && <p role="alert" className="text-sm font-semibold text-red-700">{formError}</p>}
+            <Button type="submit" busy={busy} className="w-full">Start plan</Button>
+          </form>
+        </Modal>
+      )}
+    </>
+  )
 }

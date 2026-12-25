@@ -145,6 +145,25 @@ test('a student signs in, fills in the profile, and cannot open the console', as
     await page.goto(`/student${path}`, { waitUntil: 'networkidle' })
     if (new URL(page.url()).pathname !== `/student${path}`) problems.push(`/student${path} went to ${page.url()}`)
   }
+
+  // The daily habit, from start to review, on a phone.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const answerAll = async (finish: RegExp) => {
+    for (let last = false; !last;) {
+      await page.locator('fieldset label').first().click()
+      last = await page.getByRole('button', { name: finish }).isVisible()
+      await page.getByRole('button', { name: last ? finish : 'Next' }).click()
+    }
+  }
+  await page.goto('/student/train')
+  await page.getByRole('button', { name: /Start today/ }).click()
+  await answerAll(/^Finish$/)
+  await expect(page.getByRole('heading', { name: /of 5 right/ })).toBeVisible()
+  await expect(page.locator('fieldset')).toHaveCount(5)
+  await page.goto('/student/train/sprint')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerAll(/^Finish$/)
+  await expect(page.getByRole('heading', { name: /of \d+ right/ })).toBeVisible()
   expect(problems).toEqual([])
   await page.context().close()
 })

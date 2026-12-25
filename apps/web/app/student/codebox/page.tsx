@@ -1,84 +1,82 @@
 'use client'
 
-import React from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, Clock, Code2, Loader2, Trophy } from 'lucide-react'
+import { ChevronRight, CircleCheck } from 'lucide-react'
+import { Badge, Button, EmptyState, Loading, Notice, PageHeader, SearchInput, Tabs, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { topicName } from '@/components/student/Question'
+import { formatDate } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
-import { getCurrentProfile } from '@/lib/current-profile'
 
-type Quest = {
-  id: string
-  slug: string | null
-  title: string
-  type: string
-  difficulty: number
-  topic_tags: string[]
-  xp_reward: number
-  due_at: string | null
-}
+interface Quest { id: string; slug: string | null; title: string; type: string; difficulty: number; topic_tags: string[]; xp_reward: number; due_at: string | null }
+type Filter = 'all' | 'easy' | 'medium' | 'hard' | 'solved'
 
-const DIFFICULTY_LABEL = ['', 'Very Easy', 'Easy', 'Medium', 'Hard', 'Very Hard']
+const LEVELS = ['', 'Very easy', 'Easy', 'Medium', 'Hard', 'Very hard']
+const PAGE = 30
 
-export default function CodeBoxIndexPage() {
-  const supabase = React.useMemo(() => createClient(), [])
-  const [quests, setQuests] = React.useState<Quest[]>([])
-  const [solved, setSolved] = React.useState<Set<string>>(new Set())
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState('')
+const matches = (quest: Quest, filter: Filter, solved: Set<string>) =>
+  filter === 'all' || (filter === 'solved' ? solved.has(quest.id) : filter === 'easy' ? quest.difficulty < 3 : filter === 'medium' ? quest.difficulty === 3 : quest.difficulty > 3)
 
-  React.useEffect(() => {
-    (async () => {
-      setLoading(true); setError('')
-      try {
-        const me = await getCurrentProfile(supabase)
-        if (!me?.id) throw new Error('Sign in again to view CodeBox quests.')
-        const db = supabase as any
-        const [{ data: questRows, error: questError }, { data: submissionRows }] = await Promise.all([
-          db.from('quests').select('id,slug,title,type,difficulty,topic_tags,xp_reward,due_at').order('created_at', { ascending: false }).limit(200),
-          db.from('code_submissions').select('quest_id').eq('student_id', me.id).eq('is_verified_complete', true),
-        ])
-        if (questError) throw questError
-        setQuests((questRows ?? []) as Quest[])
-        setSolved(new Set((submissionRows ?? []).map((row: { quest_id: string }) => row.quest_id)))
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'CodeBox quests could not be loaded.')
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [supabase])
+export default function CodeBoxPage() {
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const { notice, failure, clear } = useNotice()
+  const [quests, setQuests] = useState<Quest[] | null>(null)
+  const [solved, setSolved] = useState<Set<string>>(new Set())
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [shown, setShown] = useState(PAGE)
 
-  if (loading) return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
+  useEffect(() => {
+    void Promise.all([
+      supabase.from('quests').select('id, slug, title, type, difficulty, topic_tags, xp_reward, due_at').order('created_at', { ascending: false }).order('difficulty').order('title').limit(1000),
+      supabase.from('code_submissions').select('quest_id').eq('student_id', session.id).eq('is_verified_complete', true),
+    ]).then(([list, submissions]) => {
+      if (list.error) failure('The problems could not be loaded. Check your connection and open this page again.')
+      setQuests(list.data ?? [])
+      setSolved(new Set((submissions.data ?? []).map((row) => row.quest_id)))
+    })
+  }, [supabase, session.id, failure])
+
+  if (!quests) return <Loading />
+
+  const search = query.trim().toLowerCase()
+  const found = quests.filter((quest) => matches(quest, filter, solved)
+    && (!search || `${quest.title} ${quest.type} ${quest.topic_tags.join(' ')}`.replaceAll('_', ' ').toLowerCase().includes(search)))
+  const change = (next: Filter) => { setFilter(next); setShown(PAGE) }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
-      <header>
-        <h1 className="flex items-center gap-2 text-2xl font-black"><Code2 className="h-6 w-6 text-brand" />CodeBox</h1>
-        <p className="mt-1 text-sm text-text-muted">{quests.length} quest{quests.length === 1 ? '' : 's'} open for your batch right now.</p>
-      </header>
-
-      {error && <div className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {quests.map((quest) => {
-          const isSolved = solved.has(quest.id)
-          return (
-            <Link key={quest.id} href={`/student/codebox/${quest.slug || quest.id}`} className="rounded-3xl border border-border-light bg-white p-6 shadow-sm transition hover:border-brand/40">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-brand-50 px-2 py-1 text-[10px] font-black text-brand">{DIFFICULTY_LABEL[quest.difficulty] || `Level ${quest.difficulty}`}</span>
-                <span className="rounded-full bg-page-bg px-2 py-1 text-[10px] font-black capitalize">{quest.type.replace('_', ' ')}</span>
-                {isSolved && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-black text-emerald-700"><CheckCircle2 className="h-3 w-3" />Solved</span>}
-              </div>
-              <h2 className="mt-3 text-base font-black leading-6">{quest.title}</h2>
-              <div className="mt-3 flex items-center gap-4 text-[11px] font-bold text-text-muted">
-                <span className="inline-flex items-center gap-1"><Trophy className="h-3.5 w-3.5" />{quest.xp_reward} XP</span>
-                {quest.due_at && <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />Due {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(quest.due_at))}</span>}
-              </div>
-            </Link>
-          )
-        })}
-        {!quests.length && !error && <div className="col-span-full rounded-3xl border border-dashed border-border-light bg-white p-10 text-center text-sm text-text-muted">No quests are open for your batch yet — check back soon.</div>}
-      </div>
-    </div>
+    <>
+      <PageHeader title="CodeBox" description={solved.size > 0 ? `You have solved ${solved.size} of ${quests.length} problems.` : 'Solve coding problems and check your answer at once.'} />
+      <Notice notice={notice} onClose={clear} />
+      {quests.length === 0 && !notice && <EmptyState title="No problems yet">Coding problems for your batch will appear here.</EmptyState>}
+      {quests.length > 0 && (
+        <div className="space-y-3">
+          <SearchInput label="Search by name or topic" value={query} onChange={(event) => { setQuery(event.target.value); setShown(PAGE) }} />
+          <Tabs value={filter} onChange={change} tabs={[{ id: 'all', label: 'All' }, { id: 'easy', label: 'Easy' }, { id: 'medium', label: 'Medium' }, { id: 'hard', label: 'Hard' }, { id: 'solved', label: 'Solved' }]} />
+        </div>
+      )}
+      {found.length > 0 && (
+        <ul className="divide-y divide-border-light overflow-hidden rounded-2xl border border-border-light bg-white">
+          {found.slice(0, shown).map((quest) => (
+            <li key={quest.id}>
+              <Link href={`/student/codebox/${quest.slug || quest.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-black/[.02] sm:px-5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-text-main">{quest.title}</span>
+                  <span className="block truncate text-sm text-text-muted">{[...quest.topic_tags.slice(0, 2).map(topicName), `${quest.xp_reward} points`, quest.due_at && `Due ${formatDate(quest.due_at)}`].filter(Boolean).join(' · ')}</span>
+                </span>
+                {solved.has(quest.id)
+                  ? <Badge tone="good"><CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />Solved</Badge>
+                  : <Badge tone={quest.difficulty < 3 ? 'neutral' : quest.difficulty === 3 ? 'brand' : 'warn'}>{LEVELS[quest.difficulty] ?? `Level ${quest.difficulty}`}</Badge>}
+                <ChevronRight className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {found.length > shown && <div className="flex justify-center"><Button variant="secondary" onClick={() => setShown(shown + PAGE)}>Show more</Button></div>}
+      {quests.length > 0 && found.length === 0 && <EmptyState title="Nothing found" action={<Button variant="secondary" onClick={() => { setQuery(''); change('all') }}>Show all problems</Button>}>{filter === 'solved' && !search ? 'Problems you solve are listed here.' : 'Try another word or level.'}</EmptyState>}
+    </>
   )
 }
