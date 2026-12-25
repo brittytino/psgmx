@@ -1,232 +1,86 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { AlertTriangle, Bell, Loader2, Megaphone, Search, ChevronDown } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { createClient } from '@/lib/supabase/client'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { Badge, Button, EmptyState, Loading, Notice, SearchInput, Tabs, useNotice } from '@/components/kit'
 import { getCurrentProfile } from '@/lib/current-profile'
+import { formatDateTime } from '@/lib/dates'
+import { createClient } from '@/lib/supabase/client'
 
-type Row = {
-  id: string
-  title: string
-  message: string
-  is_priority: boolean
-  created_at: string
-  batch_id: string | null
+export interface Announcement { id: string; title: string; message: string; is_priority: boolean; created_at: string; batch_id?: string | null }
+
+/** One announcement; the full text opens on a tap. */
+export function AnnouncementItem({ row, unread = false, batch, onOpen }: { row: Announcement; unread?: boolean; batch?: string; onOpen?: () => void }) {
+  return (
+    <li>
+      <details onToggle={(event) => { if (event.currentTarget.open) onOpen?.() }} className={`group rounded-2xl border bg-white ${unread ? 'border-brand-300' : 'border-border-light'}`}>
+        <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 rounded-2xl p-4 focus-visible:outline-2 focus-visible:outline-brand sm:p-5 [&::-webkit-details-marker]:hidden">
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 text-base">{unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand"><span className="sr-only">New</span></span>}<span className="min-w-0 break-words">{row.title}</span></h2>
+            <p className="mt-1 text-sm text-text-muted">{formatDateTime(row.created_at)}</p>
+            <p className="mt-2 line-clamp-2 text-[15px] leading-6 text-text-muted group-open:hidden">{row.message}</p>
+          </div>
+          {row.is_priority && <Badge tone="warn">Important</Badge>}
+          {batch && <Badge>{batch}</Badge>}
+          <ChevronDown className="mt-0.5 h-5 w-5 shrink-0 text-text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <p className="whitespace-pre-wrap break-words px-4 pb-5 text-[15px] leading-7 text-text-main sm:px-5">{row.message}</p>
+      </details>
+    </li>
+  )
 }
 
+/** Current announcements, updated as they are published. */
 export function LiveAnnouncements({ audience = 'my-batch' }: { audience?: 'my-batch' | 'all-visible' }) {
   const supabase = useMemo(() => createClient(), [])
-  const [rows, setRows] = useState<Row[]>([])
-  const [batchNames, setBatchNames] = useState<Map<string, string>>(new Map())
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const { notice, failure, clear } = useNotice()
+  const [rows, setRows] = useState<Announcement[] | null>(null)
+  const [batches, setBatches] = useState<Map<string, string>>(new Map())
   const [query, setQuery] = useState('')
-  const [priorityOnly, setPriorityOnly] = useState(false)
+  const [filter, setFilter] = useState<'all' | 'important'>('all')
 
   const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      let queryBuilder = supabase
-        .from('announcements')
-        .select('id,title,message,is_priority,created_at,batch_id')
-        .or(`expiry_date.is.null,expiry_date.gte.${new Date().toISOString()}`)
-        .order('is_priority', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(100)
-
-      if (audience === 'my-batch') {
-        const me = await getCurrentProfile(supabase)
-        if (me?.batch_id) {
-          queryBuilder = queryBuilder.or(`batch_id.is.null,batch_id.eq.${me.batch_id}`)
-        }
-      }
-
-      const { data, error: queryError } = await queryBuilder
-      if (queryError) throw queryError
-
-      const announcements = (data ?? []) as Row[]
-      setRows(announcements)
-
-      const ids = [...new Set(announcements.map((row) => row.batch_id).filter((id): id is string => Boolean(id)))]
-      if (ids.length) {
-        const { data: batches } = await supabase.from('batches').select('id,batch_code').in('id', ids)
-        setBatchNames(new Map((batches ?? []).map((batch) => [batch.id, batch.batch_code])))
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Updates could not be loaded.')
-    } finally {
-      setLoading(false)
+    let request = supabase.from('announcements').select('id, title, message, is_priority, created_at, batch_id')
+      .or(`expiry_date.is.null,expiry_date.gte.${new Date().toISOString()}`)
+      .order('is_priority', { ascending: false }).order('created_at', { ascending: false }).limit(100)
+    if (audience === 'my-batch') {
+      const me = await getCurrentProfile(supabase)
+      if (me?.batch_id) request = request.or(`batch_id.is.null,batch_id.eq.${me.batch_id}`)
     }
-  }, [audience, supabase])
+    const { data, error } = await request
+    if (error) failure('Announcements could not be loaded. Check your connection and try again.')
+    else clear()
+    setRows(data ?? [])
+    const ids = [...new Set((data ?? []).flatMap((row) => row.batch_id ?? []))]
+    if (ids.length) {
+      const { data: codes } = await supabase.from('batches').select('id, batch_code').in('id', ids)
+      setBatches(new Map((codes ?? []).map((batch) => [batch.id, batch.batch_code])))
+    }
+  }, [audience, supabase, failure, clear])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
     void load()
-  }, [load])
-
-  // Realtime subscription for live updates
-  useEffect(() => {
-    const channel = supabase
-      .channel('announcements-live-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => {
-        void load()
-      })
-      .subscribe()
-
-    return () => {
-      void supabase.removeChannel(channel)
-    }
+    const channel = supabase.channel('announcements-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => void load()).subscribe()
+    return () => { void supabase.removeChannel(channel) }
   }, [supabase, load])
 
-  const filtered = useMemo(() => {
-    return rows.filter((row) => {
-      const matchesText =
-        row.title.toLowerCase().includes(query.toLowerCase()) ||
-        row.message.toLowerCase().includes(query.toLowerCase())
-      const matchesPriority = !priorityOnly || row.is_priority
-      return matchesText && matchesPriority
-    })
-  }, [rows, query, priorityOnly])
-
-  if (loading) {
-    return (
-      <div className="flex min-h-56 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" />
-      </div>
-    )
-  }
-
+  if (!rows) return <Loading />
+  const search = query.trim().toLowerCase()
+  const found = rows.filter((row) => (filter === 'all' || row.is_priority) && `${row.title} ${row.message}`.toLowerCase().includes(search))
   return (
     <div className="space-y-4">
-      {/* Controls: Search & Priority Filter */}
-      <div className="flex flex-col sm:flex-row items-center gap-3">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-text-muted" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search announcements..."
-            className="w-full rounded-xl border border-border-light bg-white py-2.5 pl-10 pr-4 text-xs font-semibold outline-none focus:border-brand shadow-sm"
-          />
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setPriorityOnly(!priorityOnly)}
-            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-colors shadow-sm shrink-0 ${
-              priorityOnly
-                ? 'bg-amber-500 text-white border-amber-500'
-                : 'bg-white text-text-muted border-border-light hover:text-text-main'
-            }`}
-          >
-            {priorityOnly ? '★ Priority Only' : 'Show All'}
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm">
-          <strong>{error}</strong>
-          <button onClick={load} className="ml-2 font-black text-brand">
-            Retry
-          </button>
+      <Notice notice={notice} onClose={clear} />
+      {notice && <Button variant="secondary" onClick={() => void load()}>Try again</Button>}
+      {rows.length > 0 && (
+        <div className="space-y-2">
+          <SearchInput label="Search announcements" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <Tabs tabs={[{ id: 'all', label: 'All' }, { id: 'important', label: 'Important' }]} value={filter} onChange={setFilter} />
         </div>
       )}
-
-      {!error && filtered.length === 0 && (
-        <div className="rounded-3xl border border-dashed border-border-light bg-white p-14 text-center">
-          <Megaphone className="mx-auto h-10 w-10 text-text-muted" />
-          <h2 className="mt-4 font-black text-text-main text-base">No announcements found</h2>
-          <p className="mt-1 text-xs text-text-muted">
-            {query ? 'No notices matched your search query.' : 'New department and placement notices will appear here.'}
-          </p>
-        </div>
-      )}
-
-      <div className="space-y-3">
-        {filtered.map((row) => {
-          const batchCode = row.batch_id ? batchNames.get(row.batch_id) : null
-          const isExp = expanded === row.id
-
-          return (
-            <div
-              key={row.id}
-              className={`rounded-2xl border bg-white shadow-sm transition-all duration-200 overflow-hidden ${
-                row.is_priority
-                  ? 'border-amber-200/80 bg-gradient-to-r from-amber-50/20 to-white'
-                  : 'border-border-light hover:border-brand/40'
-              }`}
-            >
-              <button
-                onClick={() => setExpanded(isExp ? null : row.id)}
-                className="w-full p-5 text-left flex items-start justify-between gap-4"
-              >
-                <div className="flex gap-4 min-w-0">
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${
-                      row.is_priority
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-brand-50 text-brand'
-                    }`}
-                  >
-                    {row.is_priority ? <AlertTriangle className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {row.is_priority && (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-800">
-                          Priority Notice
-                        </span>
-                      )}
-                      {batchCode && (
-                        <span className="rounded-full bg-page-bg px-2.5 py-0.5 text-[10px] font-black text-text-muted">
-                          {batchCode}
-                        </span>
-                      )}
-                      {!batchCode && (
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
-                          Department-wide
-                        </span>
-                      )}
-                    </div>
-
-                    <h2 className="mt-1.5 font-bold text-sm text-text-main leading-snug">{row.title}</h2>
-                    <p className="mt-1 text-[11px] font-medium text-text-muted">
-                      {new Intl.DateTimeFormat('en-IN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(row.created_at))}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 text-text-muted shrink-0 mt-1">
-                  <span className="text-[11px] font-semibold hidden sm:inline">{isExp ? 'Collapse' : 'Expand'}</span>
-                  <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${isExp ? 'rotate-180' : ''}`} />
-                </div>
-              </button>
-
-              <AnimatePresence>
-                {isExp && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="overflow-hidden border-t border-border-light/60 bg-page-bg/40 px-6 py-4"
-                  >
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-text-main">{row.message}</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )
-        })}
-      </div>
+      {found.length > 0 && <ul className="space-y-3">{found.map((row) => <AnnouncementItem key={row.id} row={row} batch={row.batch_id ? batches.get(row.batch_id) : undefined} />)}</ul>}
+      {!found.length && !notice && <EmptyState title={rows.length ? 'Nothing found' : 'No announcements yet'} pose="wave">{rows.length ? 'Try another word or show all.' : 'News from the placement team and department appears here.'}</EmptyState>}
     </div>
   )
 }

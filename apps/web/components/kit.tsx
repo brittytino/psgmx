@@ -2,12 +2,15 @@
 
 import React, { useCallback, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { BUTTON_STYLES, buttonClass, inputClass } from '@/components/styles'
 import { Loader2, Search, X, type LucideIcon } from 'lucide-react'
 import { useSettings } from '@/components/providers/settings-provider'
 
 export type Pose = 'wave' | 'jump' | 'sit' | 'read' | 'work' | 'robot' | 'checklist'
 
 /** The mascot. Superadmins can switch it off under Settings > Branding. */
+export { buttonClass, inputClass }
+
 export function Mascot({ pose = 'wave', size = 120, className = '' }: { pose?: Pose; size?: number; className?: string }) {
   const { branding } = useSettings()
   if (!branding.show_mascot) return null
@@ -50,7 +53,7 @@ export function PageHeader({ title, description, pose, children }: { title: Reac
         <h1 className="text-[1.65rem] sm:text-4xl">{title}</h1>
         {description && <p className="mt-2 max-w-xl text-sm leading-6 text-text-muted sm:text-[15px]">{description}</p>}
       </div>
-      {children && <div className="relative z-10 mt-4 flex max-w-full flex-wrap gap-2 sm:max-w-[calc(100%-11rem)]">{children}</div>}
+      {children && <div className="relative z-10 mt-4 flex max-w-[calc(100%-4.75rem)] flex-wrap gap-2 sm:max-w-[calc(100%-11rem)]">{children}</div>}
       <Mascot pose={pose ?? fallback} size={136} className="absolute -bottom-1 right-2 !h-20 !w-20 sm:right-7 sm:!h-[8.5rem] sm:!w-[8.5rem]" />
     </header>
   )
@@ -82,10 +85,10 @@ export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof BADG
 /** Switches between views of one page. Scrolls sideways on a phone. */
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: Array<{ id: T; label: string; count?: number }>; value: T; onChange: (id: T) => void }) {
   return (
-    <div role="tablist" className="custom-scrollbar-hide -mx-1 flex gap-1.5 overflow-x-auto px-1 py-1">
+    <div role="tablist" className="flex flex-wrap gap-1.5 py-1">
       {tabs.map((tab) => (
         <button key={tab.id} type="button" role="tab" aria-selected={tab.id === value} onClick={() => onChange(tab.id)}
-          className={`h-10 shrink-0 rounded-full px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${tab.id === value ? 'bg-text-main text-white' : 'border border-border-light bg-white text-text-muted hover:text-text-main'}`}>
+          className={`h-10 shrink-0 rounded-full px-4 text-sm font-bold transition-colors sm:px-5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${tab.id === value ? 'bg-text-main text-white' : 'border border-border-light bg-white text-text-muted hover:text-text-main'}`}>
           {tab.label}{tab.count !== undefined && <span className="ml-1.5 opacity-70">{tab.count}</span>}
         </button>
       ))}
@@ -141,15 +144,6 @@ export function Card({ title, description, actions, className = '', children }: 
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger'; busy?: boolean }
 
-const BUTTON_STYLES = {
-  primary: 'bg-brand text-on-brand hover:bg-brand-strong',
-  secondary: 'border border-border-light bg-white text-text-main hover:bg-black/[.03]',
-  danger: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
-}
-
-export const buttonClass = (variant: keyof typeof BUTTON_STYLES = 'primary') =>
-  `inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]}`
-
 export function Button({ variant = 'primary', busy = false, disabled, className = '', children, type = 'button', ...props }: ButtonProps) {
   return (
     <button type={type} disabled={disabled || busy} className={`${buttonClass(variant)} ${className}`} {...props}>
@@ -158,8 +152,6 @@ export function Button({ variant = 'primary', busy = false, disabled, className 
     </button>
   )
 }
-
-export const inputClass = 'w-full rounded-xl border border-border-light bg-white px-3.5 py-2.5 text-sm text-text-main outline-none transition placeholder:text-text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:bg-black/[.03] disabled:text-text-muted'
 
 export function Field({ label, hint, className = '', children }: { label: string; hint?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (

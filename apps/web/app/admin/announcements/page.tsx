@@ -35,7 +35,7 @@ function Announcements({ batch }: { batch: Batch }) {
   const [now] = useState(() => Date.now())
   return (
     <>
-      <PageHeader title="Announcements" description="Shown on the students’ home page, on the web and in the app.">
+      <PageHeader title="Announcements" description="Shown on the students’ home page. Those with notifications switched on also get one.">
         <Button onClick={() => setEditing({ batch_id: batch.id })}><Plus className="h-4 w-4" /> New announcement</Button>
       </PageHeader>
       <Notice notice={notice} onClose={clear} />

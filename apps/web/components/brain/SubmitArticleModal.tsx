@@ -1,125 +1,47 @@
-'use client';
+'use client'
 
-import React, { useState } from 'react';
-import { BrainCircuit, Send, Loader2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { useState } from 'react'
+import { Button, Field, inputClass, Modal } from '@/components/kit'
 
-interface SubmitArticleModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
-}
+const EMPTY = { title: '', content: '', tags: '', category: 'survival_guide' }
 
-export function SubmitArticleModal({ isOpen, onClose, onSuccess }: SubmitArticleModalProps) {
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [tags, setTags] = useState('');
-  const [category, setCategory] = useState('survival_guide');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+export function SubmitArticleModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose: () => void; onSuccess: () => void }) {
+  const [form, setForm] = useState(EMPTY)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (key: keyof typeof EMPTY) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [key]: event.target.value })
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
+  async function send(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const response = await fetch('/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean) }) }).catch(() => null)
+    const data = await response?.json().catch(() => null)
+    setBusy(false)
+    if (!response?.ok) return setError(data?.error ?? 'Your article could not be sent. Check your connection and try again.')
+    setForm(EMPTY)
+    onSuccess()
+  }
 
-    try {
-      const res = await fetch('/api/brain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          content,
-          tags: tags.split(',').map(t => t.trim()).filter(Boolean),
-          category
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit article');
-
-      setTitle('');
-      setContent('');
-      setTags('');
-      setCategory('survival_guide');
-      onSuccess();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  if (!isOpen) return null
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl rounded-3xl p-0 overflow-hidden bg-white border-border-light">
-        <DialogHeader className="flex flex-row items-center gap-3 border-b border-border-light bg-page-bg p-6 m-0 space-y-0">
-          <div className="rounded-xl bg-brand p-2">
-            <BrainCircuit className="w-5 h-5 text-white" />
-          </div>
-          <DialogTitle className="text-xl font-black tracking-tight text-text-main">
-            Contribute to Knowledge Brain
-          </DialogTitle>
-          <DialogDescription className="hidden">Submit a new article to the knowledge brain.</DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p>}
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Title</label>
-            <Input
-              required value={title} onChange={e => setTitle(e.target.value)}
-              className="w-full rounded-xl border-border-light bg-white px-4 py-6 text-sm outline-none focus-visible:ring-brand"
-              placeholder="e.g., Zoho Interview Experience 2026"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Category</label>
-              <select
-                value={category} onChange={e => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-border-light bg-white px-4 py-3 text-sm text-text-main outline-none focus:border-brand shadow-sm transition-colors"
-              >
-                <option value="survival_guide">Arrear Survival Guide</option>
-                <option value="interview_exp">Interview Experience</option>
-                <option value="project_arch">Project Architecture</option>
-                <option value="general">General Knowledge</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Tags (comma separated)</label>
-              <Input
-                value={tags} onChange={e => setTags(e.target.value)}
-                className="w-full rounded-xl border-border-light bg-white px-4 py-6 text-sm outline-none focus-visible:ring-brand"
-                placeholder="zoho, c++, pointers"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-text-muted">Knowledge Content</label>
-            <textarea
-              required value={content} onChange={e => setContent(e.target.value)}
-              className="h-40 w-full resize-none rounded-xl border border-border-light bg-white px-4 py-3 text-sm text-text-main placeholder-text-muted outline-none transition-colors focus:border-brand shadow-sm"
-              placeholder="Write your experience, guide, or tutorial here..."
-            />
-          </div>
-
-          <div className="flex justify-end gap-3 border-t border-border-light pt-4">
-            <Button type="button" variant="ghost" onClick={onClose} className="rounded-xl font-bold">
-              Cancel
-            </Button>
-            <Button disabled={loading} type="submit" className="rounded-xl bg-brand px-5 py-2 text-sm font-bold text-white hover:bg-brand-strong">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
-              {loading ? 'Submitting...' : 'Submit article'}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
+    <Modal title="Write an article" onClose={onClose}>
+      <form onSubmit={send} className="space-y-4">
+        <p className="text-sm leading-6 text-text-muted">Share something that helped you. Your faculty read it first, then everyone can see it.</p>
+        <Field label="Title"><input required value={form.title} onChange={set('title')} placeholder="My first technical interview" className={inputClass} /></Field>
+        <Field label="Kind">
+          <select value={form.category} onChange={set('category')} className={`${inputClass} h-11`}>
+            <option value="survival_guide">Clearing an arrear</option>
+            <option value="interview_exp">Interview experience</option>
+            <option value="project_arch">How a project was built</option>
+            <option value="general">Something else</option>
+          </select>
+        </Field>
+        <Field label="Topics" hint="Separate with commas."><input value={form.tags} onChange={set('tags')} placeholder="java, sql" className={inputClass} /></Field>
+        <Field label="Your article"><textarea required rows={8} value={form.content} onChange={set('content')} className={inputClass} /></Field>
+        {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+        <Button type="submit" busy={busy} className="w-full">Send for review</Button>
+      </form>
+    </Modal>
+  )
 }
