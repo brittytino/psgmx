@@ -130,7 +130,7 @@ backup() {
     trap "rm -rf '$work'" EXIT
     chmod 700 "$work"
     echo "Saving the database"
-    docker compose exec -T db sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_basebackup -h localhost -U supabase_admin -D - -Ft -X fetch -z -c fast' > "$work/database.tar.gz"
+    docker compose exec -T db sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_basebackup -h 127.0.0.1 -U supabase_admin -D - -Ft -X fetch -z -c fast' > "$work/database.tar.gz"
     echo "Saving uploaded files"
     docker compose exec -T storage tar -C /var/lib/storage -czf - . > "$work/files.tar.gz"
     cp .env "$work/env"
