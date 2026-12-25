@@ -76,6 +76,10 @@ SELECT test.ok((SELECT user_id = test.uid('student') FROM public.user_auth_ident
 SELECT test.ok((SELECT senior_user_id = test.uid('student') FROM public.lineage_map WHERE student_id = test.uid('junior')), 'a junior is paired with the senior who has the same roll suffix');
 SELECT test.ok(public.superadmin_exists(), 'the placement representative is a superadmin');
 
+UPDATE public.whitelist SET personal_email = 'student.new@test.invalid' WHERE email = 'student@test.invalid';
+SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.user_auth_identities WHERE email = 'student.alt@test.invalid')
+           AND EXISTS (SELECT 1 FROM public.whitelist_email_aliases WHERE email = 'student.new@test.invalid'), 'a replaced address can no longer sign in');
+
 INSERT INTO public.teams (id, batch_id, team_name, team_code) VALUES
     (test.uid('teamA'), test.uid('A'), 'Team A', 'T01'), (test.uid('teamB'), test.uid('B'), 'Team B', 'T01');
 INSERT INTO public.daily_tasks (id, date, title, topic_type, batch_id) VALUES (test.uid('task'), CURRENT_DATE, 'Test task', 'leetcode', test.uid('A'));

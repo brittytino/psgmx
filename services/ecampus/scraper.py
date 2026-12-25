@@ -1,27 +1,30 @@
-"""Small eCampus adapter derived from the user-provided attendance/timetable script.
+"""Adapter for one family of eCampus portals.
 
-Only academic attendance and the weekly timetable are fetched. The adapter is
-stateless: credentials and portal cookies never leave the current request.
+It signs in with the student's own password and reads two pages: attendance
+percentages and, if configured, the weekly timetable. Addresses come from the
+environment. The form fields and tables below belong to this portal software; a
+college with a different portal needs its own version of this file that returns
+the same AcademicSnapshot.
+
+Nothing is kept: passwords and portal cookies live only as long as one request.
 """
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import requests
 from bs4 import BeautifulSoup
 
+from config import Settings
 
-NEW_PORTAL = "https://ecampus.psgtech.ac.in/studzone"
-OLD_PORTAL = "https://ecampus.psgtech.ac.in/studzone2/"
-ATTENDANCE_URL = f"{NEW_PORTAL}/Attendance/StudentPercentage"
-TIMETABLE_URL = f"{OLD_PORTAL}AttWfStudTimtab.aspx"
+
+log = logging.getLogger("uvicorn.error")
 TIMEOUT = (10, 25)
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; PSGMX-Academic-Sync/1.0)",
-    "Origin": "https://ecampus.psgtech.ac.in",
-}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; PlacementPlatform-eCampusSync/3.0)"}
 
 
 class PortalAuthenticationError(RuntimeError):
@@ -35,7 +38,7 @@ class PortalFormatError(RuntimeError):
 @dataclass(frozen=True)
 class AcademicSnapshot:
     attendance: dict
-    timetable: dict
+    timetable: dict | None  # None: not configured, or could not be read this time
 
 
 def _hidden(soup: BeautifulSoup, selector: str) -> str:
@@ -43,21 +46,26 @@ def _hidden(soup: BeautifulSoup, selector: str) -> str:
     return str(element.get("value", "")) if element else ""
 
 
-def _new_portal_login(rollno: str, password: str) -> requests.Session:
+def _form_headers(portal: str, referer: str) -> dict[str, str]:
+    parts = urlsplit(portal)
+    return {**HEADERS, "Origin": f"{parts.scheme}://{parts.netloc}", "Referer": referer}
+
+
+def _attendance_login(portal: str, rollno: str, password: str) -> requests.Session:
     session = requests.Session()
-    page = session.get(f"{NEW_PORTAL}/", headers=HEADERS, timeout=TIMEOUT)
+    page = session.get(f"{portal}/", headers=HEADERS, timeout=TIMEOUT)
     page.raise_for_status()
     soup = BeautifulSoup(page.text, "html.parser")
     token = soup.find("input", {"name": "__RequestVerificationToken"})
     response = session.post(
-        NEW_PORTAL,
+        portal,
         data={
             "rollno": rollno,
             "password": password,
             "chkterms": "on",
             "__RequestVerificationToken": token.get("value", "") if token else "",
         },
-        headers={**HEADERS, "Referer": f"{NEW_PORTAL}/"},
+        headers=_form_headers(portal, f"{portal}/"),
         timeout=TIMEOUT,
         allow_redirects=True,
     )
@@ -68,13 +76,13 @@ def _new_portal_login(rollno: str, password: str) -> requests.Session:
     return session
 
 
-def _old_portal_login(rollno: str, password: str) -> requests.Session:
+def _timetable_login(portal: str, rollno: str, password: str) -> requests.Session:
     session = requests.Session()
-    page = session.get(OLD_PORTAL, headers=HEADERS, timeout=TIMEOUT)
+    page = session.get(portal, headers=HEADERS, timeout=TIMEOUT)
     page.raise_for_status()
     soup = BeautifulSoup(page.text, "html.parser")
     response = session.post(
-        OLD_PORTAL,
+        portal,
         data={
             "__VIEWSTATE": _hidden(soup, "#__VIEWSTATE"),
             "__VIEWSTATEGENERATOR": _hidden(soup, "#__VIEWSTATEGENERATOR"),
@@ -83,18 +91,23 @@ def _old_portal_login(rollno: str, password: str) -> requests.Session:
             "txtpwdcheck": password,
             "abcd3": "Login",
         },
-        headers=HEADERS,
+        headers=_form_headers(portal, portal),
         timeout=TIMEOUT,
         allow_redirects=True,
     )
     response.raise_for_status()
+    if BeautifulSoup(response.text, "html.parser").find("input", {"name": "txtpwdcheck"}):
+        raise PortalAuthenticationError("the timetable portal rejected the password")
     return session
 
 
-def _course_map(session: requests.Session) -> dict[str, str]:
-    page = session.get(TIMETABLE_URL, headers=HEADERS, timeout=TIMEOUT)
+def _load(session: requests.Session, url: str) -> BeautifulSoup:
+    page = session.get(url, headers=HEADERS, timeout=TIMEOUT)
     page.raise_for_status()
-    soup = BeautifulSoup(page.text, "html.parser")
+    return BeautifulSoup(page.text, "html.parser")
+
+
+def parse_courses(soup: BeautifulSoup) -> dict[str, str]:
     table = soup.find("table", {"id": "TbCourDesc"})
     if not table:
         return {}
@@ -106,10 +119,16 @@ def _course_map(session: requests.Session) -> dict[str, str]:
     return mapping
 
 
-def _attendance(session: requests.Session, courses: dict[str, str]) -> dict:
-    page = session.get(ATTENDANCE_URL, headers=HEADERS, timeout=TIMEOUT)
-    page.raise_for_status()
-    soup = BeautifulSoup(page.text, "html.parser")
+def attendance_margin(present: int, total: int, required: float) -> tuple[int, int]:
+    """Hours to attend in a row to reach the required percentage, and hours that
+    can be missed in a row before falling below it. One of the two is always 0."""
+    target = required * total / 100
+    if present < target:
+        return math.ceil(round((target - present) / (1 - required / 100), 6)), 0
+    return 0, math.floor(round((present - target) / (required / 100), 6))
+
+
+def parse_attendance(soup: BeautifulSoup, courses: dict[str, str], required: float) -> dict:
     table = soup.find("table", {"class": "table"})
     if not table:
         table = next((item for item in soup.find_all("table") if "attendance" in item.get_text(" ", strip=True).lower()), None)
@@ -128,10 +147,9 @@ def _attendance(session: requests.Session, courses: dict[str, str]) -> dict:
             exception = int(values[2] or 0)
             present = int(values[4])
             percentage = float(values[5])
-        except (ValueError, IndexError):
+        except ValueError:
             continue
-        need = math.ceil((0.75 * total - present) / 0.25) if percentage < 75 else 0
-        can_bunk = math.floor((present - 0.75 * total) / 0.75) if percentage >= 75 else 0
+        need, can_miss = attendance_margin(present, total, required)
         subjects.append({
             "course_code": code,
             "course_title": courses.get(code, code),
@@ -139,8 +157,8 @@ def _attendance(session: requests.Session, courses: dict[str, str]) -> dict:
             "exception_hour": exception,
             "total_present": present,
             "percentage": round(percentage, 2),
-            "classes_to_attend": max(0, need),
-            "can_bunk": max(0, can_bunk),
+            "classes_to_attend": need,
+            "can_bunk": can_miss,
             "attendance_from": values[8] if len(values) > 8 else "",
             "attendance_to": values[9] if len(values) > 9 else "",
         })
@@ -149,25 +167,20 @@ def _attendance(session: requests.Session, courses: dict[str, str]) -> dict:
 
     total_hours = sum(item["total_hours"] for item in subjects)
     total_present = sum(item["total_present"] for item in subjects)
-    percentage = round(total_present * 100 / total_hours, 2) if total_hours else 0
-    need = math.ceil((0.75 * total_hours - total_present) / 0.25) if percentage < 75 else 0
-    can_bunk = math.floor((total_present - 0.75 * total_hours) / 0.75) if percentage >= 75 else 0
+    need, can_miss = attendance_margin(total_present, total_hours, required)
     return {
         "subjects": subjects,
         "summary": {
             "total_hours": total_hours,
             "total_present": total_present,
-            "overall_percentage": percentage,
-            "overall_can_bunk": max(0, can_bunk),
-            "overall_need_attend": max(0, need),
+            "overall_percentage": round(total_present * 100 / total_hours, 2) if total_hours else 0,
+            "overall_can_bunk": can_miss,
+            "overall_need_attend": need,
         },
     }
 
 
-def _weekly_timetable(session: requests.Session) -> dict:
-    page = session.get(TIMETABLE_URL, headers=HEADERS, timeout=TIMEOUT)
-    page.raise_for_status()
-    soup = BeautifulSoup(page.text, "html.parser")
+def parse_timetable(soup: BeautifulSoup) -> dict:
     selected = None
     for table in soup.find_all("table"):
         if table.get("id") == "TbCourDesc":
@@ -191,11 +204,23 @@ def _weekly_timetable(session: requests.Session) -> dict:
     return {"headers": headers, "rows": normalized}
 
 
-def fetch_academic_snapshot(rollno: str, password: str) -> AcademicSnapshot:
-    new_session = _new_portal_login(rollno, password)
-    old_session = _old_portal_login(rollno, password)
-    courses = _course_map(old_session)
+def fetch_academic_snapshot(settings: Settings, rollno: str, password: str) -> AcademicSnapshot:
+    attendance_session = _attendance_login(settings.attendance_portal, rollno, password)
+
+    # The timetable also names the courses, but attendance is useful without it.
+    courses: dict[str, str] = {}
+    timetable = None
+    if settings.timetable_portal and settings.timetable_page:
+        try:
+            session = _timetable_login(settings.timetable_portal, rollno, password)
+            page = _load(session, settings.timetable_page)
+            courses, timetable = parse_courses(page), parse_timetable(page)
+        except (PortalAuthenticationError, requests.RequestException) as error:
+            log.warning("Timetable skipped: %s", type(error).__name__)
+
     return AcademicSnapshot(
-        attendance=_attendance(new_session, courses),
-        timetable=_weekly_timetable(old_session),
+        attendance=parse_attendance(
+            _load(attendance_session, settings.attendance_page), courses, settings.required_attendance
+        ),
+        timetable=timetable,
     )

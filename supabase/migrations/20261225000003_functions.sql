@@ -795,9 +795,14 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
     v_domains JSONB := public.org_setting('identity', 'email_domains');
 BEGIN
-    DELETE FROM public.whitelist_email_aliases
-    WHERE whitelist_email = NEW.email
-      AND email NOT IN (lower(NEW.email), COALESCE(lower(NEW.personal_email), ''), COALESCE(lower(NEW.college_email), ''));
+    -- Addresses that were replaced can no longer sign in. Extra addresses that
+    -- were added to the alias table directly are kept.
+    IF TG_OP = 'UPDATE' THEN
+        DELETE FROM public.whitelist_email_aliases
+        WHERE whitelist_email = NEW.email
+          AND email IN (lower(OLD.email), lower(OLD.personal_email), lower(OLD.college_email))
+          AND email NOT IN (lower(NEW.email), COALESCE(lower(NEW.personal_email), ''), COALESCE(lower(NEW.college_email), ''));
+    END IF;
 
     INSERT INTO public.whitelist_email_aliases (email, whitelist_email, email_type)
     SELECT DISTINCT ON (a.email) a.email, NEW.email, a.kind
@@ -810,6 +815,16 @@ BEGIN
     ORDER BY a.email, a.rank
     ON CONFLICT (email) DO NOTHING;
     RETURN NEW;
+END;
+$$;
+
+-- Removing an address, or a whole person, from the roster signs that address out.
+CREATE OR REPLACE FUNCTION public.revoke_removed_address() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+    DELETE FROM auth.sessions s USING auth.users a WHERE a.id = s.user_id AND lower(a.email) = lower(OLD.email);
+    DELETE FROM public.user_auth_identities WHERE lower(email) = lower(OLD.email);
+    RETURN OLD;
 END;
 $$;
 
@@ -2437,6 +2452,8 @@ CREATE OR REPLACE VIEW public.v_ecampus_cgpa_summary WITH (security_invoker='tru
 -- ---------------------------------------------------------------------------
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+DROP TRIGGER IF EXISTS revoke_removed_address ON public.whitelist_email_aliases;
+CREATE TRIGGER revoke_removed_address AFTER DELETE ON public.whitelist_email_aliases FOR EACH ROW EXECUTE FUNCTION public.revoke_removed_address();
 DROP TRIGGER IF EXISTS guard_user_privileges ON public.users;
 CREATE TRIGGER guard_user_privileges BEFORE UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.guard_user_privileges();
 DROP TRIGGER IF EXISTS keep_one_superadmin ON public.users;

@@ -1,74 +1,107 @@
-# PSGMX Supabase Architecture & Database Guide
+# Database
 
-Welcome to the backend architecture documentation for the **PSGMX Platform** (Master of Computer Applications, PSG College of Technology).
+Postgres with [Supabase](https://supabase.com/docs) services around it. The same
+files work on a self-hosted server, on Supabase Cloud and locally.
 
----
+| Path | What it is |
+| --- | --- |
+| `migrations/` | The database, applied in file name order |
+| `tests/` | Role and access checks, run inside a transaction that is rolled back |
+| `scripts/test-migrations.sh` | Applies all migrations to an empty database and runs the tests |
+| `scripts/generate_codebox_seed.py` | Generates the CodeBox problems migration |
+| `types/database.types.ts` | TypeScript types used by the web app |
+| `functions/send-push/` | Optional edge function for phone notifications |
+| `config.toml` | Settings for local development with the Supabase CLI |
 
-## 🏛 Directory Structure
+## Migrations
 
-```text
-supabase/
-├── migrations/                     # Canonical, consolidated public migrations (01 to 11)
-│   ├── 01_schema.sql               # Core relational schema, tables, foreign keys, indexes
-│   ├── 02_views.sql                # Analytical & aggregated views (current_readiness_scores)
-│   ├── 03_functions_and_rpcs.sql   # Canonical business logic, Daily Five & Squad RPCs
-│   ├── 04_triggers.sql             # Real-time event automation & live readiness calculations
-│   ├── 05_rls_policies.sql         # Row Level Security & strict batch boundary policies
-│   ├── 06_grants_security.sql      # Role permissions (authenticated, anon, service_role)
-│   ├── 07_default_configuration.sql# Default batches (23MX-26MX), 21 Squads, App Config
-│   ├── 08_seed_question_bank.sql   # Curated placement aptitude & coding question bank
-│   ├── 09_seed_daily_content.sql   # 365-day DSA & aptitude practice sets
-│   ├── 10_seed_codebox_bank.sql    # CodeBox technical problem bank
-│   └── 11_seed_senior_articles.sql # Curated placement strategy articles
-│
-├── private_seeds/                  # [GIT-IGNORED] Institutional student rosters & history
-│   ├── 13_seed_students_25mx.private.sql
-│   ├── 14_seed_placement_23mx_24mx.private.sql
-│   ├── 16_seed_students_26mx.private.sql
-│   ├── 18_seed_faculty.private.sql
-│   ├── 38_update_26mxg2_profiles.private.sql
-│   ├── 39_seed_alumni_and_lineage.private.sql
-│   ├── 59_seed_26mx_placement_teams.private.sql
-│   └── apply_all_seeds.sql         # Master runner to seed private DB instances
-│
-└── migrations_archive/             # [GIT-IGNORED] Historical patch archive (00 to 59)
-```
+| File | Contents |
+| --- | --- |
+| `…01_baseline_schema.sql` | Tables, constraints and indexes. For empty databases only |
+| `…02_platform.sql` | Settings and secrets tables; brings databases from older releases up to date |
+| `…03_functions.sql` | Functions, views and triggers |
+| `…04_security.sql` | Every row level security policy and privilege. The file to read for "who can do what" |
+| `…05_default_content.sql` | App configuration and communication prompts |
+| `…06_question_bank.sql` | Daily Five questions |
+| `…07_daily_content.sql` | A project idea and an aptitude + DSA exercise for every day of the year |
+| `…08_codebox_bank.sql` | Coding problems with test cases |
+| `…09_starter_articles.sql` | Knowledge base articles |
 
----
+They contain no people, batches or institution. Those are entered in the setup
+wizard and can be changed later under **Admin**.
 
-## 🚀 Getting Started for Future Contributors
+### Apply them
 
-### 1. Local Development Setup
-Ensure you have the [Supabase CLI](https://supabase.com/docs/guides/cli) installed.
+- **Self-hosted server:** the stack applies new migrations on start. See the
+  self-hosting guide in `docs/`.
+- **Local development:** `supabase start`, then `supabase db reset` (this erases
+  the local database).
+- **Supabase Cloud, new project:** `supabase link --project-ref <ref>`, then
+  `supabase db push`.
+- **A database from an older release** (one that already has a `public.users`
+  table): take a backup first. Do not run the baseline file. Mark it as applied,
+  then apply the rest:
+
+  ```bash
+  supabase migration repair --status applied 20261225000001
+  supabase db push
+  ```
+
+  If `db push` stops because the project lists migrations that no longer exist
+  here, mark each of those with `supabase migration repair --status reverted <version>`.
+
+Run the migrations as the `postgres` role. The functions must belong to the
+owner of the tables.
+
+### Add one
+
+Never edit a migration that has been released; servers have already applied it.
+
+1. Create `migrations/<UTC time as YYYYMMDDHHMMSS>_<name>.sql`, or use
+   `supabase migration new <name>`.
+2. For a new table, enable row level security and write policies and grants for
+   it. Nothing is granted by default. The same holds for functions: grant
+   `EXECUTE` to `authenticated` only if a client calls it.
+3. For a new setting, add it to `default_org_settings()` with a neutral default.
+4. Add checks to `tests/roles_and_access.sql` for what each role may and may not do.
+5. Run `supabase/scripts/test-migrations.sh`.
+6. If tables or function signatures changed, regenerate the types:
+   `supabase gen types typescript --local > supabase/types/database.types.ts`.
+
+## Tests
 
 ```bash
-# Start local Supabase emulation (Docker required)
-supabase start
-
-# Apply all canonical migrations from 01 to 11
-supabase db reset
+supabase/scripts/test-migrations.sh
 ```
 
-### 2. Migration Order & Organization
-All migrations are strictly numbered and ordered to execute sequentially:
-1. **`01_schema.sql`**: All 32 normalized tables with proper foreign key cascades and indexes.
-2. **`02_views.sql`**: Consolidated views like `current_readiness_scores`.
-3. **`03_functions_and_rpcs.sql`**: Fault-tolerant RPCs (`get_daily_five_questions`, `submit_daily_five_answers`, `get_batch_placement_teams`, `get_my_squad`).
-4. **`04_triggers.sql`**: Event-driven automation including live readiness dimension recalculation.
-5. **`05_rls_policies.sql`**: Security boundaries ensuring student privacy and role governance.
-6. **`06_grants_security.sql`**: Table and sequence permissions for backend roles.
-7. **`07_default_configuration.sql`**: Seed data for batches, placement squads, tier targets, and remote config.
-8. **`08`-`11_seed_*.sql`**: Curated, open educational content (questions, CodeBox challenges, guides).
+This needs only Docker and takes under a minute once the images are downloaded.
+It starts its own database and removes it afterwards; `--keep` leaves it running.
 
----
+To test a database you already have, such as a restored backup after an upgrade:
 
-## 🔒 Security & Institutional Privacy Guardrails
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/roles_and_access.sql
+```
 
-- **Zero Student PII in Git**: Real student roll numbers, placement CTCs, phone numbers, and faculty contacts are strictly restricted to `private_seeds/` and suffixed with `.private.sql`.
-- **Git Ignore Protection**: `.gitignore` is configured to prevent accidental commits of private records:
-  ```gitignore
-  *.private.sql
-  supabase/private_seeds/
-  supabase/migrations_archive/
-  ```
-- **Dynamic Frontend Architecture**: The mobile application (`apps/mobile/lib/data/placement_teams_repository.dart`) contains zero hardcoded student rosters. All squad directories, team leaders, and stats are fetched dynamically from the database.
+The script changes data inside one transaction and rolls it back. Use a copy, not
+the live server: it takes locks while it runs.
+
+## Edge functions
+
+**You do not need any.** A self-hosted server does not run edge functions, and all
+scheduled work is done by the web server under `/api/cron/*`.
+
+`send-push` is for colleges that publish their own mobile app with Firebase. It
+sends a phone notification for a priority announcement. Without it, people see
+announcements inside the app. On Supabase Cloud:
+
+```bash
+supabase secrets set FCM_SERVICE_ACCOUNT_JSON="$(cat service-account.json)"
+supabase functions deploy send-push
+```
+
+Projects that deployed earlier releases can delete the functions that are no
+longer used, for example `supabase functions delete sync-leetcode`: `batch-graduation`,
+`batch-lifecycle-check`, `compute-readiness-score`, `freshness-daemon`,
+`generate-embedding`, `keepalive`, `knowledge-ingest`, `knowledge-review-reminder`
+and `sync-leetcode`.

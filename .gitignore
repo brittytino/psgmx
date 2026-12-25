@@ -1,154 +1,63 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
+# Never commit people's data: rosters, exports, dumps and backups
+*.xlsx
+*.xls
+*.csv
+*.dump
+*.private.sql
+backups/
+exports/
+outputs/
+private_seeds/
+/data/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+.firebase/
+.firebaserc
+
+# Self-hosting state
+/volumes/
+
+# Node
+node_modules/
+.next/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.vercel/
+
+# Python
 __pycache__/
-.atom/
-.buildlog/
-.history
-.svn/
+*.pyc
+.venv/
+.pytest_cache/
 
-# IntelliJ
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# Visual Studio Code
-.vscode/
-
-# Flutter/Dart
+# Flutter
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
-.packages
-.pub-cache/
-.pub/
 build/
 
-# Android
-.gradle/
-android/.gradle/
-android/app/build/
-android/app/.cxx/
-android/app/release/
-android/local.properties
-android/key.properties
-android/*.jks
-android/*.keystore
-android/keystore.base64.txt
-android/app/*.jks
-android/app/*.keystore
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
 
-
-# iOS
-ios/Runner/GoogleService-Info.plist
-ios/Flutter/App.framework
-ios/Flutter/Flutter.framework
-ios/Flutter/Generated.xcconfig
-ios/Flutter/app.flx
-ios/Flutter/app.zip
-ios/Flutter/flutter_assets/
-ios/ServiceDefinitions.json
-ios/Runner/GeneratedPluginRegistrant.*
-
-# Firebase
-firebase-debug.log
-firestore-debug.log
-functions/node_modules/
-functions/.firebase/
-functions/firebase-debug.log
-functions/firebase-debug.log.*
-lib/firebase_options.dart
-
-# Node.js / npm
-node_modules/
-
-yarn.lock
-npm-debug.log
-.npm
-dist/
-
-# Environment files
-.env
-.env.local
-.env.*.local
-.env.flutter
-.env.vercel
-
-# IDE & Editor
-*.swp
-*.swo
-*~
-.project
-.classpath
-*.c9/
-*.el
-*.iml
-*.ipr
-*.iws
-*.sublime-workspace
-
-# OS files
-Thumbs.db
-.thumbs.db
-
-# Build outputs
-*.dart
-!pubspec.lock
-!lib/**/*.dart
-
-# Scripts & Secrets
-scripts/node_modules/
-scripts/service-account.json
-
-# Block all instances of these across the repo
-**/google-services.json
-**/GoogleService-Info.plist
-**/service-account.json
-
-# Dependencies
-**/.pub/
-.packages
-
-# Generated files
-**/.generated/
-**/*.g.dart
-
-# Misc
+# Editors and systems
 .DS_Store
-.AppleDouble
-.LSOverride
-*.zip
-*.tar.gz
-*.rar
-
-# Private Seed Data & Institutional Records (Never commit to public Git)
-*.private.sql
-*.seed.private.sql
-supabase/private_seeds/
-**/private_seeds/
-supabase/seeds_private/
-supabase/migrations_archive/
-**/migrations_archive/
-data/historical/
-**/data/historical/
-*.xlsx
-
-# Generated outputs (student rosters, exports, reports) — never commit publicly
-outputs/
-**/outputs/
-*.pdf
-*.py
-scripts/
-docs/full_report.md
-
-
-
-
-
-
-.vercel
-.env*
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.log
+*.swp

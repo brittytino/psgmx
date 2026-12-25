@@ -1,24 +1,13 @@
-## Pull Request Template
+## What and why
 
-### Description
-Please include a summary of the change and which issue is fixed. Please also include relevant motivation and context.
+<!-- What changes for users, and why. Link the issue if there is one: Fixes #123 -->
 
-Fixes # (issue)
+## How it was tested
 
-### Type of change
-- [ ] Bug fix (non-breaking change which fixes an issue)
-- [ ] New feature (non-breaking change which adds functionality)
-- [ ] Breaking change (fix or feature that would cause existing functionality to not work as expected)
-- [ ] This change requires a documentation update
+<!-- Commands you ran, or steps to try it. Screenshots for visible changes. -->
 
-### How Has This Been Tested?
-Please describe the tests that you ran to verify your changes.
+## Checklist
 
-### Checklist:
-- [ ] My code follows the style guidelines of this project
-- [ ] I have performed a self-review of my own code
-- [ ] I have commented my code, particularly in hard-to-understand areas
-- [ ] I have made corresponding changes to the documentation
-- [ ] My changes generate no new warnings
-- [ ] I have added tests that prove my fix is effective or that my feature works
-- [ ] New and existing unit tests pass locally with my changes
+- [ ] No personal data, college names or keys in code, tests or screenshots
+- [ ] Database changes are in a new migration, and `supabase/scripts/test-migrations.sh` passes
+- [ ] New settings have a neutral default and are documented

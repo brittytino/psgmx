@@ -1,7 +1,11 @@
-# ============================================================
-# Supabase Local Development Configuration — PSGMX
-# https://supabase.com/docs/guides/cli/config
-# ============================================================
+# Local development with the Supabase CLI (`supabase start`).
+# Reference: https://supabase.com/docs/guides/local-development/cli/config
+#
+# This file does not configure a self-hosted server or a Supabase Cloud project.
+# `supabase config push` would copy it to a linked cloud project: check the auth
+# section first.
+
+project_id = "placement-platform"
 
 [api]
 enabled = true
@@ -10,114 +14,65 @@ schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
-[api.tls]
-enabled = false
-
 [db]
 port = 54322
 shadow_port = 54320
 major_version = 15
 
-[db.pooler]
+[db.migrations]
+enabled = true
+
+[db.seed]
 enabled = false
-port = 54329
-pool_mode = "transaction"
-default_pool_size = 20
-max_client_conn = 100
 
 [realtime]
 enabled = true
-ip_version = "IPv4"
-max_header_length = 4096
 
 [studio]
 enabled = true
 port = 54323
 api_url = "http://127.0.0.1"
-openai_api_key = "env(OPENAI_API_KEY)"
 
-[inbucket]
+# Catches email sent by the auth service. The app sends sign-in codes itself.
+[local_smtp]
 enabled = true
 port = 54324
-smtp_port = 54325
-pop3_port = 54326
 
 [storage]
 enabled = true
 file_size_limit = "50MiB"
 
-[storage.image_transformation]
-enabled = true
-
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = ["https://psgmx.tech", "https://app.psgmx.tech"]
+additional_redirect_urls = ["http://localhost:3000"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
-enable_signup = true
+# Nobody can register directly with the auth service. The web server creates the
+# account when someone on the roster asks for a code (POST /api/auth/request-otp).
+enable_signup = false
 enable_anonymous_sign_ins = false
 enable_manual_linking = false
-minimum_password_length = 8
-password_requirements = ""
+minimum_password_length = 12
 
 [auth.email]
-enable_signup = true
+# Email sign-in as such. New accounts are still refused, see enable_signup above.
+enabled = true
 double_confirm_changes = true
-enable_confirmations = false
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 600
 
 [auth.sms]
-enable_signup = false
-enable_confirmations = false
-template = "Your code is {{ .Code }}"
-
-[auth.mfa]
-max_enrolled_factors = 10
-
-[auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
-
-[auth.mfa.phone]
-enroll_enabled = false
-verify_enabled = false
-
-[auth.external.anonymous_users]
 enabled = false
 
-# ──────────────────────────────────────────────────────────────
-# Edge Functions Configuration
-# ──────────────────────────────────────────────────────────────
+[edge_runtime]
+enabled = true
 
-[functions.compute-readiness-score]
+[functions.send-push]
 enabled = true
 verify_jwt = true
-
-[functions.knowledge-ingest]
-enabled = true
-verify_jwt = true
-
-[functions.generate-embedding]
-enabled = true
-verify_jwt = true   # called by Next.js with service role key
-
-[functions.batch-graduation]
-enabled = true
-verify_jwt = false  # called by CRON, not user-initiated
-
-# ──────────────────────────────────────────────────────────────
-# CRON Schedules
-# ──────────────────────────────────────────────────────────────
-
-[functions.batch-graduation.cron]
-schedule = "0 0 1 6 *"  # midnight on June 1st
-
-# ──────────────────────────────────────────────────────────────
-# Analytics
-# ──────────────────────────────────────────────────────────────
 
 [analytics]
 enabled = false
-port = 54327
-backend = "postgres"

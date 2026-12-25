@@ -1,0 +1,46 @@
+name: Set up the Flutter app
+description: Installs Flutter and dependencies, generates code and, if given, writes the build configuration.
+
+inputs:
+  supabase-url:
+    description: Address of the Supabase gateway the app connects to
+    default: ''
+  supabase-anon-key:
+    description: Public anon key
+    default: ''
+  app-url:
+    description: Address of the web server, without a trailing slash
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        cache: true
+
+    - name: Install dependencies and generate code
+      shell: bash
+      working-directory: apps/mobile
+      run: |
+        flutter pub get
+        dart run build_runner build --delete-conflicting-outputs
+
+    # Only public values belong here: anyone can read them out of the finished app.
+    - name: Write the build configuration
+      if: inputs.app-url != ''
+      shell: bash
+      working-directory: apps/mobile
+      env:
+        SUPABASE_URL: ${{ inputs.supabase-url }}
+        SUPABASE_ANON_KEY: ${{ inputs.supabase-anon-key }}
+        APP_API_URL: ${{ inputs.app-url }}
+      run: |
+        missing=0
+        for name in SUPABASE_URL SUPABASE_ANON_KEY; do
+          if [ -z "${!name}" ]; then echo "::error::The repository secret $name is not set"; missing=1; fi
+        done
+        [ "$missing" = 0 ]
+        printf '%s=%s\n' SUPABASE_URL "$SUPABASE_URL" SUPABASE_ANON_KEY "$SUPABASE_ANON_KEY" \
+          APP_API_URL "${APP_API_URL%/}" > .env.flutter

@@ -1,175 +1,214 @@
-// PSGMX — send-push Edge Function
-// Delivers a real FCM push for a notification row (PRD Ch. 13.1) instead of
-// the mobile app's previous foreground-only delivery (a Realtime
-// subscription that did nothing for a backgrounded/killed app).
+// Sends a phone notification (Firebase Cloud Messaging) for a row that already
+// exists in `notifications`. The mobile app calls it right after publishing a
+// priority announcement.
 //
-// Called by an authenticated client right after it inserts a row into
-// `notifications` (e.g. AnnouncementProvider.createAnnouncement on mobile,
-// or the equivalent web path) with { notification_id }. Recipients and
-// message content are always re-derived server-side from that row — the
-// caller cannot push arbitrary text to arbitrary users.
+// The caller only names the row. Text and recipients come from the database, and
+// only the person who created the notification, or the server, may send it. Each
+// notification is sent once.
 //
-// Needs one Edge Function secret, FCM_SERVICE_ACCOUNT_JSON: the full JSON
-// key for a Firebase service account with the "Firebase Cloud Messaging
-// API" role, downloaded from Firebase Console -> Project Settings -> Service
-// Accounts -> Generate new private key. Until that secret is set, this
-// function returns a clear 501 instead of silently no-op'ing.
+// Secret: FCM_SERVICE_ACCOUNT_JSON, the key file of a Firebase service account
+// that may use the Firebase Cloud Messaging API. Without it the function answers
+// 501 and people still see the notification inside the app.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const fcmServiceAccountJson = Deno.env.get('FCM_SERVICE_ACCOUNT_JSON')
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+interface Notification {
+  id: string
+  title: string
+  message: string
+  notification_type: string
+  target_audience: string
+  target_user_id: string | null
+  batch_id: string | null
+  created_by: string | null
+  is_active: boolean
+  valid_until: string | null
 }
 
-function base64UrlEncode(bytes: Uint8Array): string {
-  let str = ''
-  for (const b of bytes) str += String.fromCharCode(b)
-  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+interface ServiceAccount {
+  client_email: string
+  private_key: string
+  project_id: string
 }
 
-function pemToArrayBuffer(pem: string): ArrayBuffer {
-  const b64 = pem
-    .replace('-----BEGIN PRIVATE KEY-----', '')
-    .replace('-----END PRIVATE KEY-----', '')
-    .replace(/\s+/g, '')
-  const binary = atob(b64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes.buffer
+const PAGE = 500
+const PARALLEL = 20
+
+const json = (body: unknown, status = 200) => Response.json(body, { status })
+
+function sameSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a)
+  const y = new TextEncoder().encode(b)
+  let difference = x.length ^ y.length
+  for (let i = 0; i < x.length; i++) difference |= x[i] ^ (y[i] ?? 0)
+  return difference === 0
 }
 
-async function getAccessToken(): Promise<string> {
-  const account = JSON.parse(fcmServiceAccountJson!) as {
-    client_email: string
-    private_key: string
-    project_id: string
-  }
+function base64Url(data: Uint8Array | string): string {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
 
-  const header = { alg: 'RS256', typ: 'JWT' }
+async function fcmAccessToken(account: ServiceAccount): Promise<string> {
+  const der = atob(account.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''))
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    Uint8Array.from(der, (c) => c.charCodeAt(0)),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
   const now = Math.floor(Date.now() / 1000)
-  const claims = {
+  const unsigned = `${base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64Url(JSON.stringify({
     iss: account.client_email,
     scope: 'https://www.googleapis.com/auth/firebase.messaging',
     aud: 'https://oauth2.googleapis.com/token',
     iat: now,
     exp: now + 3600,
-  }
-  const encoder = new TextEncoder()
-  const unsigned = `${base64UrlEncode(encoder.encode(JSON.stringify(header)))}.${base64UrlEncode(encoder.encode(JSON.stringify(claims)))}`
+  }))}`
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned))
 
-  const key = await crypto.subtle.importKey(
-    'pkcs8',
-    pemToArrayBuffer(account.private_key),
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-    false,
-    ['sign']
-  )
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, encoder.encode(unsigned))
-  const jwt = `${unsigned}.${base64UrlEncode(new Uint8Array(signature))}`
-
-  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: jwt,
+      assertion: `${unsigned}.${base64Url(new Uint8Array(signature))}`,
     }),
   })
-  if (!tokenResponse.ok) {
-    throw new Error(`OAuth2 token exchange failed: ${await tokenResponse.text()}`)
-  }
-  const tokenBody = await tokenResponse.json()
-  return tokenBody.access_token as string
+  if (!response.ok) throw new Error(`Google sign-in answered ${response.status}`)
+  return (await response.json()).access_token
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST') return json({ error: 'Method Not Allowed' }, 405)
-  if (!fcmServiceAccountJson) {
-    return json({ error: 'FCM_SERVICE_ACCOUNT_JSON secret is not configured yet.' }, 501)
-  }
+// The same audience rules as the notifications_read policy, so that nobody gets
+// a push for something they cannot open.
+async function deviceTokens(db: SupabaseClient, notification: Notification): Promise<string[] | null> {
+  const tokens: string[] = []
+  for (let from = 0; ; from += PAGE) {
+    let query = db.from('device_tokens').select('token, users!inner(id)').order('id').range(from, from + PAGE - 1)
 
-  const authHeader = req.headers.get('authorization')
-  if (!authHeader?.startsWith('Bearer ')) return json({ error: 'Unauthorized' }, 401)
-
-  let notificationId: string
-  try {
-    const body = await req.json()
-    notificationId = body.notification_id
-    if (typeof notificationId !== 'string' || notificationId.length === 0) {
-      throw new Error('Missing notification_id')
+    if (notification.target_user_id) {
+      query = query.eq('user_id', notification.target_user_id)
+    } else {
+      switch (notification.target_audience) {
+        case 'all': break
+        case 'students': query = query.eq('users.role_label', 'Student'); break
+        case 'team_leaders': query = query.eq('users.roles->>isTeamLeader', 'true'); break
+        case 'coordinators': query = query.eq('users.roles->>isCoordinator', 'true'); break
+        case 'placement_reps': query = query.eq('users.roles->>isPlacementRep', 'true'); break
+        default: return []
+      }
+      if (notification.batch_id) query = query.eq('users.batch_id', notification.batch_id)
     }
-  } catch (error) {
-    return json({ error: 'Invalid request body', detail: String(error) }, 400)
+    if (notification.notification_type === 'announcement') query = query.eq('users.announcements_enabled', true)
+
+    const { data, error } = await query
+    if (error) {
+      console.error(JSON.stringify({ event: 'device_tokens_failed', message: error.message }))
+      return null
+    }
+    tokens.push(...data.map((row) => row.token as string))
+    if (data.length < PAGE) return tokens
+  }
+}
+
+Deno.serve(async (request) => {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } })
+
+  const bearer = request.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+  if (!bearer) return json({ error: 'Unauthorized' }, 401)
+  const fromServer = sameSecret(bearer, serviceKey)
+  let caller: string | null = null
+  if (!fromServer) {
+    const { data: { user } } = await db.auth.getUser(bearer)
+    if (!user) return json({ error: 'Unauthorized' }, 401)
+    // One person can have several sign-in addresses, all linked to one profile.
+    const { data: identity } = await db.from('user_auth_identities').select('user_id').eq('auth_user_id', user.id).maybeSingle()
+    caller = identity?.user_id ?? user.id
   }
 
-  const supabase = createClient(supabaseUrl, serviceRoleKey)
-  const token = authHeader.slice(7)
-  if (token !== serviceRoleKey) {
-    const { data: { user }, error } = await supabase.auth.getUser(token)
-    if (error || !user) return json({ error: 'Unauthorized' }, 401)
+  const body = await request.json().catch(() => null)
+  const id = body?.notification_id
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    return json({ error: 'notification_id must be a notification id' }, 400)
   }
 
-  const { data: notification, error: notifError } = await supabase
+  const { data: notification, error } = await db
     .from('notifications')
-    .select('id, title, message, target_audience, notification_type')
-    .eq('id', notificationId)
-    .maybeSingle()
-  if (notifError || !notification) return json({ error: 'Notification not found' }, 404)
-
-  // Resolve recipients: 'all' targets every user with a registered device;
-  // anything else is treated as a specific user id (matches the audience
-  // check already used client-side in notification_service.dart).
-  let tokenQuery = supabase.from('device_tokens').select('token, platform')
-  if (notification.target_audience && notification.target_audience !== 'all') {
-    tokenQuery = tokenQuery.eq('user_id', notification.target_audience)
+    .select('id, title, message, notification_type, target_audience, target_user_id, batch_id, created_by, is_active, valid_until')
+    .eq('id', id)
+    .maybeSingle<Notification>()
+  if (error) return json({ error: 'The notification could not be loaded' }, 500)
+  if (!notification || (!fromServer && notification.created_by !== caller)) {
+    return json({ error: 'Notification not found' }, 404)
   }
-  const { data: tokens, error: tokensError } = await tokenQuery
-  if (tokensError) return json({ error: 'Could not load device tokens' }, 500)
-  if (!tokens || tokens.length === 0) return json({ success: true, sent: 0, reason: 'No registered devices' })
+  if (!notification.is_active || (notification.valid_until && new Date(notification.valid_until) < new Date())) {
+    return json({ error: 'This notification is no longer active' }, 409)
+  }
 
+  const accountJson = Deno.env.get('FCM_SERVICE_ACCOUNT_JSON')
+  if (!accountJson) return json({ error: 'Push notifications are not configured' }, 501)
+
+  const { count } = await db
+    .from('audit_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('action', 'PUSH_SENT')
+    .eq('entity_id', notification.id)
+  if (count) return json({ success: true, sent: 0, reason: 'Already sent' })
+
+  const tokens = await deviceTokens(db, notification)
+  if (!tokens) return json({ error: 'The recipients could not be loaded' }, 500)
+  if (tokens.length === 0) return json({ success: true, sent: 0, reason: 'No registered devices' })
+
+  let account: ServiceAccount
   let accessToken: string
   try {
-    accessToken = await getAccessToken()
-  } catch (error) {
-    console.error(JSON.stringify({ event: 'fcm_oauth_failed', message: String(error) }))
-    return json({ error: 'Could not authenticate with FCM' }, 502)
+    account = JSON.parse(accountJson)
+    accessToken = await fcmAccessToken(account)
+  } catch (cause) {
+    console.error(JSON.stringify({ event: 'fcm_sign_in_failed', message: cause instanceof Error ? cause.message : 'unknown' }))
+    return json({ error: 'Could not sign in to Firebase' }, 502)
   }
 
-  const projectId = JSON.parse(fcmServiceAccountJson).project_id as string
+  await db.from('audit_logs').insert({
+    actor_id: caller,
+    action: 'PUSH_SENT',
+    entity_type: 'notifications',
+    entity_id: notification.id,
+    batch_id: notification.batch_id,
+    metadata: { devices: tokens.length },
+  })
+
   let sent = 0
-  let failed = 0
-  for (const row of tokens) {
+  const expired: string[] = []
+  const send = async (token: string) => {
     try {
-      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: {
-            token: row.token,
+            token,
             notification: { title: notification.title, body: notification.message },
-            data: { notification_id: notification.id, notification_type: notification.notification_type ?? 'announcement' },
+            data: { notification_id: notification.id, notification_type: notification.notification_type },
           },
         }),
       })
-      if (response.ok) {
-        sent++
-      } else {
-        failed++
-        const detail = await response.text()
-        // An invalid/expired token is expected over time (uninstalled app,
-        // reinstalled app, etc.) — prune it instead of retrying forever.
-        if (detail.includes('UNREGISTERED') || detail.includes('NOT_FOUND')) {
-          await supabase.from('device_tokens').delete().eq('token', row.token)
-        }
-      }
+      await response.body?.cancel()
+      if (response.ok) sent++
+      else if (response.status === 404) expired.push(token) // the app was uninstalled
     } catch {
-      failed++
+      // Counted as failed below.
     }
   }
+  for (let i = 0; i < tokens.length; i += PARALLEL) {
+    await Promise.all(tokens.slice(i, i + PARALLEL).map(send))
+  }
+  for (let i = 0; i < expired.length; i += PARALLEL) {
+    await db.from('device_tokens').delete().in('token', expired.slice(i, i + PARALLEL))
+  }
 
-  return json({ success: true, sent, failed, total: tokens.length })
+  return json({ success: true, sent, failed: tokens.length - sent, total: tokens.length })
 })
