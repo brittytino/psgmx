@@ -210,18 +210,18 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="w-screen max-w-md h-full bg-white shadow-2xl flex flex-col border-l border-[#EFE9E0] overflow-hidden"
+              className="w-screen max-w-md h-full bg-white shadow-2xl flex flex-col border-l border-border-light overflow-hidden"
             >
               {/* Drawer Header */}
-              <div className="p-5 border-b border-[#EFE9E0] bg-[#FAF6F0] shrink-0">
+              <div className="p-5 border-b border-border-light bg-page-bg shrink-0">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-brand/10 flex items-center justify-center text-brand shadow-2xs">
                       <Bell className="w-5 h-5" />
                     </div>
                     <div>
-                      <h2 className="text-base font-black text-[#1A1A1A] leading-tight">Notifications</h2>
-                      <p className="text-xs font-semibold text-[#8C877E]">
+                      <h2 className="text-base font-black text-text-main leading-tight">Notifications</h2>
+                      <p className="text-xs font-semibold text-text-muted">
                         {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
                       </p>
                     </div>
@@ -231,7 +231,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                     type="button"
                     aria-label="Close notifications"
                     onClick={onClose}
-                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-[#F5EFE6] text-[#8C877E] hover:text-[#1A1A1A] transition-colors cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-border-light text-text-muted hover:text-text-main transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -239,14 +239,14 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
 
                 {/* Filter Tabs & Mark as read */}
                 <div className="mt-4 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#EFE9E0] shadow-2xs">
+                  <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-border-light shadow-2xs">
                     <button
                       type="button"
                       onClick={() => setActiveTab('all')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                         activeTab === 'all'
                           ? 'bg-brand text-white shadow-2xs'
-                          : 'text-[#706E6B] hover:text-[#1A1A1A]'
+                          : 'text-text-muted hover:text-text-main'
                       }`}
                     >
                       All
@@ -257,7 +257,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                         activeTab === 'announcement'
                           ? 'bg-brand text-white shadow-2xs'
-                          : 'text-[#706E6B] hover:text-[#1A1A1A]'
+                          : 'text-text-muted hover:text-text-main'
                       }`}
                     >
                       Notices
@@ -268,7 +268,7 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                         activeTab === 'quest'
                           ? 'bg-brand text-white shadow-2xs'
-                          : 'text-[#706E6B] hover:text-[#1A1A1A]'
+                          : 'text-text-muted hover:text-text-main'
                       }`}
                     >
                       Quests
@@ -297,11 +297,11 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                   </div>
                 ) : filtered.length === 0 ? (
                   <div className="text-center py-16 space-y-3">
-                    <div className="w-14 h-14 rounded-full bg-[#FAF6F0] border border-[#EFE9E0] flex items-center justify-center mx-auto text-[#8C877E] shadow-2xs">
+                    <div className="w-14 h-14 rounded-full bg-page-bg border border-border-light flex items-center justify-center mx-auto text-text-muted shadow-2xs">
                       <Bell className="w-6 h-6" />
                     </div>
-                    <p className="font-bold text-[#1A1A1A] text-sm">No notifications found</p>
-                    <p className="text-xs text-[#8C877E] max-w-xs mx-auto">
+                    <p className="font-bold text-text-main text-sm">No notifications found</p>
+                    <p className="text-xs text-text-muted max-w-xs mx-auto">
                       All new department broadcasts, mock tests, and daily streaks will appear right here.
                     </p>
                   </div>
@@ -313,27 +313,27 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
                       onClick={() => { void markAsRead(item.id); onClose(); }}
                       className={`group relative block p-3.5 rounded-2xl border transition-all cursor-pointer ${
                         item.unread
-                          ? 'bg-[#FFF9F6] border-brand/30 border-l-4 border-l-brand shadow-2xs'
-                          : 'bg-white border-[#EFE9E0] hover:border-[#E2D8C9] hover:bg-[#FAF6F0]'
+                          ? 'bg-brand-50 border-brand/30 border-l-4 border-l-brand shadow-2xs'
+                          : 'bg-white border-border-light hover:border-border-light hover:bg-page-bg'
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-white border border-[#EFE9E0] flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                        <div className="w-8 h-8 rounded-xl bg-white border border-border-light flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
                           {getIcon(item.type)}
                         </div>
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className={`text-xs font-bold truncate ${item.unread ? 'text-brand' : 'text-[#1A1A1A]'}`}>
+                            <h3 className={`text-xs font-bold truncate ${item.unread ? 'text-brand' : 'text-text-main'}`}>
                               {item.title}
                             </h3>
-                            <span className="text-[10px] font-medium text-[#8C877E] shrink-0 flex items-center gap-1">
+                            <span className="text-[10px] font-medium text-text-muted shrink-0 flex items-center gap-1">
                               <Clock className="w-2.5 h-2.5" />
                               {item.timeAgo}
                             </span>
                           </div>
 
-                          <p className="mt-1 text-xs text-[#706E6B] leading-relaxed line-clamp-2">
+                          <p className="mt-1 text-xs text-text-muted leading-relaxed line-clamp-2">
                             {item.description}
                           </p>
 
@@ -355,24 +355,24 @@ export function NotificationDrawer({ isOpen, onClose, onUnreadCountChange }: Not
               </div>
 
               {/* Drawer Footer Actions */}
-              <div className="p-4 border-t border-[#EFE9E0] bg-[#FAF6F0] shrink-0 space-y-2">
+              <div className="p-4 border-t border-border-light bg-page-bg shrink-0 space-y-2">
                 <Link
                   href="/student/announcements"
                   onClick={onClose}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white hover:bg-[#F5EFE6] border border-[#EFE9E0] text-xs font-bold text-[#1A1A1A] transition-colors shadow-2xs cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white hover:bg-border-light border border-border-light text-xs font-bold text-text-main transition-colors shadow-2xs cursor-pointer"
                 >
                   <Megaphone className="w-3.5 h-3.5 text-brand" />
                   View Full Department Announcements
                 </Link>
 
-                <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-[#8C877E]">
+                <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-text-muted">
                   <span className="flex items-center gap-1.5 font-medium">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Real-Time Live Feed
                   </span>
                   <Link
                     href="/student/settings"
                     onClick={onClose}
-                    className="hover:underline font-semibold hover:text-[#1A1A1A]"
+                    className="hover:underline font-semibold hover:text-text-main"
                   >
                     Manage Alerts
                   </Link>

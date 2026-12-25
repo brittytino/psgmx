@@ -30,6 +30,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'favicon_url', label: 'Browser icon', type: 'image', hint: 'The logo is used if this is empty.' },
       { key: 'support_email', label: 'Contact address', type: 'email', hint: 'Shown to people who cannot sign in.' },
       { key: 'footer_text', label: 'Footer text' },
+      { key: 'show_mascot', label: 'Show the mascot', hint: 'The little orange helper on every page.', type: 'toggle' },
     ],
   },
   {
@@ -90,7 +91,6 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'faculty_portal', label: 'Faculty portal', type: 'toggle' },
       { key: 'alumni_portal', label: 'Alumni portal', type: 'toggle' },
       { key: 'birthdays', label: 'Birthday wishes', type: 'toggle' },
-      { key: 'mobile_app', label: 'Mobile app', hint: 'Shows the download page and the rollout controls.', type: 'toggle' },
       { key: 'ecampus', label: 'Academic portal sync', hint: 'Needs the eCampus service.', type: 'toggle' },
     ],
   },
@@ -102,8 +102,6 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'headline', label: 'Headline' },
       { key: 'subheadline', label: 'Introduction', type: 'textarea' },
       { key: 'cta_label', label: 'Button text' },
-      { key: 'android_url', label: 'Android app link', type: 'url' },
-      { key: 'ios_url', label: 'iPhone app link', type: 'url' },
     ],
   },
   {

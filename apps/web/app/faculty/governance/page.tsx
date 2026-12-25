@@ -1,4 +1,4 @@
-import { ShieldCheck, AlertTriangle, GraduationCap, Users } from 'lucide-react';
+import { AlertTriangle, GraduationCap, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,6 @@ export default async function FacultyGovernancePage() {
     { count: graduatingStudents },
     { count: pendingArticles },
     { count: totalStudents },
-    healthCheck,
   ] = await Promise.all([
     supabase.from('users').select('id, batches!inner(status)', { count: 'exact', head: true })
       .eq('batches.status', 'active_senior')
@@ -18,10 +17,7 @@ export default async function FacultyGovernancePage() {
     supabase.from('knowledge_brain_articles').select('id', { count: 'exact', head: true })
       .eq('approval_status', 'pending'),
     supabase.from('users').select('id', { count: 'exact', head: true }).eq('role_label', 'Student'),
-    supabase.from('app_config').select('rollout_stage').limit(1).maybeSingle(),
   ]);
-
-  const systemHealthy = !healthCheck.error && !!healthCheck.data?.rollout_stage;
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-8 pb-8">
@@ -30,7 +26,7 @@ export default async function FacultyGovernancePage() {
         <p className="text-[14px] text-text-muted">Department-wide health and pending reviews.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div className="bg-white rounded-[20px] border border-border-light p-6">
           <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Total Students</p>
           <div className="flex items-center gap-4 mt-4">
@@ -44,14 +40,6 @@ export default async function FacultyGovernancePage() {
           <div className="flex items-center gap-4 mt-4">
             <p className="text-[32px] font-black text-text-main">{pendingArticles ?? 0}</p>
             <AlertTriangle className={`w-7 h-7 ${(pendingArticles ?? 0) > 0 ? 'text-gold' : 'text-sage'}`} />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-[20px] border border-border-light p-6">
-          <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider">System Health</p>
-          <div className="flex items-center gap-4 mt-4">
-            <p className="text-[32px] font-black text-text-main">{systemHealthy ? 'Good' : 'Degraded'}</p>
-            <ShieldCheck className={`w-7 h-7 ${systemHealthy ? 'text-sage' : 'text-red-500'}`} />
           </div>
         </div>
 

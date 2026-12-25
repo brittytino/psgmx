@@ -254,7 +254,24 @@ SELECT test.ok((SELECT role_label = 'Alumni' AND public.is_superadmin(id) FROM p
 SELECT test.ok(public.run_daily_maintenance() ? 'readiness_scores_computed', 'daily maintenance runs');
 SELECT test.ok(public.grant_superadmin_by_email('student@test.invalid') = 'active', 'the server can recover a superadmin');
 SELECT test.ok(public.grant_superadmin_by_email('first@test.invalid', 'First Person') = 'pending_first_sign_in', 'or appoint someone who has not signed in');
+INSERT INTO public.push_subscriptions (endpoint, user_id, p256dh, auth)
+SELECT 'https://push.test.invalid/' || person, test.uid(person), 'key', 'auth' FROM unnest(ARRAY['student', 'senior', 'faculty']) AS person
+WHERE EXISTS (SELECT 1 FROM public.users WHERE id = test.uid(person));
+SELECT count(*) FROM public.take_push_queue();
+INSERT INTO public.notifications (title, message, notification_type, target_audience, target_user_id) VALUES ('Only you', 'x', 'alert', 'user', test.uid('student'));
+SELECT test.ok((SELECT array_agg(endpoint) = ARRAY['https://push.test.invalid/student'] FROM public.take_push_queue()), 'a personal notification goes to that person''s device only');
+SELECT test.ok((SELECT count(*) = 0 FROM public.take_push_queue()), 'and only once');
+INSERT INTO public.announcements (title, message, batch_id) VALUES ('Batch news', 'x', (SELECT batch_id FROM public.users WHERE id = test.uid('student')));
+SELECT test.ok((SELECT count(*) = 1 FROM public.take_push_queue() WHERE endpoint LIKE '%/student') , 'an announcement reaches the devices of its batch');
+UPDATE public.batches SET status = 'active_senior' WHERE id = (SELECT batch_id FROM public.users WHERE id = test.uid('student'));
+DELETE FROM public.daily_five_streaks WHERE user_id = test.uid('student');
+SELECT test.ok((SELECT count(*) = 1 FROM public.daily_five_reminder_devices() WHERE endpoint LIKE '%/student'), 'students who still have questions to do are reminded');
 RESET ROLE;
+SELECT test.login('student');
+SELECT test.denied($$SELECT * FROM public.push_subscriptions$$, 'a member reading people''s devices');
+SELECT test.denied($$SELECT * FROM public.take_push_queue()$$, 'a member taking the notification queue');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"role": "service_role"}', true);
 DELETE FROM public.users WHERE id = test.uid('coord');
 SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.users WHERE id = test.uid('coord')), 'a member can be deleted without orphaning content');
 SELECT test.ok(EXISTS (SELECT 1 FROM public.announcements WHERE title = 'Hi' AND created_by IS NULL), 'and what they published stays');

@@ -76,7 +76,7 @@ export function BatchSelect() {
   const { batch, batches, select } = useActiveBatch()
   if (!batches.length) return null
   return (
-    <label className="flex h-10 shrink-0 items-center gap-2 rounded-xl border border-[#EFE9E0] bg-white pl-3 pr-2 text-[13px] font-bold">
+    <label className="flex h-10 shrink-0 items-center gap-2 rounded-xl border border-border-light bg-white pl-3 pr-2 text-[13px] font-bold">
       <Layers className="h-4 w-4 text-brand" aria-hidden="true" />
       <span className="sr-only">Batch</span>
       <select value={batch?.id ?? ''} onChange={(event) => select(event.target.value)} className="h-full max-w-32 cursor-pointer bg-transparent pr-1 outline-none">

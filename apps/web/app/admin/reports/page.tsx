@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { ArrowUpDown, Download } from 'lucide-react'
 import type { ReportRow } from '@/app/api/admin/report/route'
 import { WithBatch, type Batch } from '@/components/admin/active-batch'
-import { Button, Card, EmptyState, inputClass, PageHeader } from '@/components/admin/ui'
+import { Button, Card, EmptyState, inputClass, PageHeader } from '@/components/kit'
 import { useSettings } from '@/components/providers/settings-provider'
 import { downloadCsv } from '@/lib/csv'
 

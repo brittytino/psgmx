@@ -176,7 +176,7 @@ export default function CommunicationPracticePage() {
       <div className="flex items-center gap-2">
         <Link
           href="/student/train"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8C877E] hover:text-brand transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-text-muted hover:text-brand transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           Train Gymnasium & Daily Five
@@ -189,9 +189,9 @@ export default function CommunicationPracticePage() {
           <span className="p-2 rounded-xl bg-brand/10 text-brand">
             <BrainCircuit className="w-5 h-5" />
           </span>
-          <h1 className="text-2xl font-black text-[#1A1A1A]">Communication Practice</h1>
+          <h1 className="text-2xl font-black text-text-main">Communication Practice</h1>
         </div>
-        <p className="text-xs sm:text-sm text-[#706E6B] pl-10">
+        <p className="text-xs sm:text-sm text-text-muted pl-10">
           Record a spoken response to an interview prompt and receive instant, transcript-grounded coaching from AI Senior.
         </p>
       </header>
@@ -218,12 +218,12 @@ export default function CommunicationPracticePage() {
       )}
 
       {/* Prompt Selection & Display Card */}
-      <div className="bg-white rounded-3xl border border-[#EFE9E0] p-6 sm:p-8 shadow-xs space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-[#F5EFE6] pb-3">
+      <div className="bg-white rounded-3xl border border-border-light p-6 sm:p-8 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-2 border-b border-border-light pb-3">
           <span className="text-[11px] font-black uppercase tracking-wider text-brand">
             Interview Practice Prompt
           </span>
-          <span className="text-[11px] font-bold text-[#8C877E]">
+          <span className="text-[11px] font-bold text-text-muted">
             Audio only • Max 2 minutes
           </span>
         </div>
@@ -238,7 +238,7 @@ export default function CommunicationPracticePage() {
                 setSelectedPromptId(e.target.value);
                 resetRecording();
               }}
-              className="w-full rounded-xl border border-[#EFE9E0] bg-[#FAF6F0] px-4 py-2.5 text-xs font-bold text-[#1A1A1A] outline-none focus:border-brand"
+              className="w-full rounded-xl border border-border-light bg-page-bg px-4 py-2.5 text-xs font-bold text-text-main outline-none focus:border-brand"
             >
               {prompts.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -247,12 +247,12 @@ export default function CommunicationPracticePage() {
               ))}
             </select>
 
-            <p className="text-base sm:text-lg font-bold text-[#1A1A1A] leading-relaxed pt-1">
+            <p className="text-base sm:text-lg font-bold text-text-main leading-relaxed pt-1">
               {selectedPrompt?.prompt_text || 'Loading a verified prompt…'}
             </p>
 
             {selectedPrompt?.evaluation_focus?.length ? (
-              <p className="text-xs font-semibold text-[#8C877E] flex items-center gap-1.5 pt-1">
+              <p className="text-xs font-semibold text-text-muted flex items-center gap-1.5 pt-1">
                 <Sparkles className="w-3.5 h-3.5 text-brand" />
                 Evaluation Focus: {selectedPrompt.evaluation_focus.join(' · ')}
               </p>
@@ -262,12 +262,12 @@ export default function CommunicationPracticePage() {
       </div>
 
       {/* Recording Interface Card */}
-      <div className="bg-white rounded-3xl border border-[#EFE9E0] p-8 sm:p-10 shadow-xs flex flex-col items-center justify-center min-h-[300px]">
+      <div className="bg-white rounded-3xl border border-border-light p-8 sm:p-10 shadow-xs flex flex-col items-center justify-center min-h-[300px]">
         {!audioUrl && (
           <div className="flex flex-col items-center">
-            <div className="text-5xl font-mono font-bold text-[#1A1A1A] mb-8 tabular-nums tracking-tight">
+            <div className="text-5xl font-mono font-bold text-text-main mb-8 tabular-nums tracking-tight">
               {formatTime(time)}{' '}
-              <span className="text-[#A39E94] text-2xl font-normal">/ 2:00</span>
+              <span className="text-text-muted text-2xl font-normal">/ 2:00</span>
             </div>
 
             {isRecording ? (
@@ -291,7 +291,7 @@ export default function CommunicationPracticePage() {
               </button>
             )}
 
-            <p className="mt-6 text-xs sm:text-sm text-[#706E6B] font-semibold">
+            <p className="mt-6 text-xs sm:text-sm text-text-muted font-semibold">
               {isRecording ? 'Recording in progress… Speak clearly' : 'Tap microphone to start speaking'}
             </p>
           </div>
@@ -307,7 +307,7 @@ export default function CommunicationPracticePage() {
                 type="button"
                 onClick={resetRecording}
                 disabled={isUploading}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-[#706E6B] hover:text-[#1A1A1A] bg-[#FAF6F0] hover:bg-[#F5EFE6] border border-[#EFE9E0] transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-text-muted hover:text-text-main bg-page-bg hover:bg-border-light border border-border-light transition-colors disabled:opacity-50"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Retake
@@ -332,7 +332,7 @@ export default function CommunicationPracticePage() {
               </button>
             </div>
             {isUploading && (
-              <p className="text-xs text-[#8C877E] animate-pulse">
+              <p className="text-xs text-text-muted animate-pulse">
                 This can take up to a minute…
               </p>
             )}
@@ -342,13 +342,13 @@ export default function CommunicationPracticePage() {
         {/* Results Card */}
         {result && (
           <div className="w-full max-w-xl space-y-6 animate-in fade-in duration-300">
-            <div className="flex items-center gap-3 justify-center border-b border-[#F5EFE6] pb-4">
+            <div className="flex items-center gap-3 justify-center border-b border-border-light pb-4">
               <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-black text-[#1A1A1A]">{result.scores ? 'Your result' : 'Recording saved'}</h3>
-                <p className="text-[11px] font-semibold text-[#8C877E]">
+                <h3 className="text-lg font-black text-text-main">{result.scores ? 'Your result' : 'Recording saved'}</h3>
+                <p className="text-[11px] font-semibold text-text-muted">
                   {result.scores ? `Scored by ${result.model_used}. Take it as a hint, not a grade.` : result.message}
                 </p>
               </div>
@@ -357,20 +357,20 @@ export default function CommunicationPracticePage() {
             {result.scores && <>
             {/* Score Metrics Grid */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="bg-[#FAF6F0] p-4 rounded-2xl border border-[#EFE9E0] text-center">
-                <p className="text-[10px] font-black uppercase text-[#8C877E]">Clarity</p>
-                <p className="text-2xl font-black text-[#1A1A1A] mt-1">
+              <div className="bg-page-bg p-4 rounded-2xl border border-border-light text-center">
+                <p className="text-[10px] font-black uppercase text-text-muted">Clarity</p>
+                <p className="text-2xl font-black text-text-main mt-1">
                   {result.scores.clarity_score}/10
                 </p>
               </div>
-              <div className="bg-[#FAF6F0] p-4 rounded-2xl border border-[#EFE9E0] text-center">
-                <p className="text-[10px] font-black uppercase text-[#8C877E]">Structure</p>
-                <p className="text-2xl font-black text-[#1A1A1A] mt-1">
+              <div className="bg-page-bg p-4 rounded-2xl border border-border-light text-center">
+                <p className="text-[10px] font-black uppercase text-text-muted">Structure</p>
+                <p className="text-2xl font-black text-text-main mt-1">
                   {result.scores.structure_score}/10
                 </p>
               </div>
-              <div className="bg-[#FAF6F0] p-4 rounded-2xl border border-[#EFE9E0] text-center">
-                <p className="text-[10px] font-black uppercase text-[#8C877E]">Filler Words</p>
+              <div className="bg-page-bg p-4 rounded-2xl border border-border-light text-center">
+                <p className="text-[10px] font-black uppercase text-text-muted">Filler Words</p>
                 <p className="text-2xl font-black text-brand mt-1">
                   {result.scores.filler_word_count ?? '—'}
                 </p>
@@ -378,32 +378,32 @@ export default function CommunicationPracticePage() {
             </div>
 
             {/* Feedback Callout */}
-            <div className="bg-[#FFF8F0] p-5 rounded-2xl border border-[#FFE2BE] space-y-3">
+            <div className="bg-brand-50 p-5 rounded-2xl border border-brand-200 space-y-3">
               <h4 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-brand">
                 <BrainCircuit className="w-4 h-4" /> Senior Feedback
               </h4>
-              <p className="text-xs sm:text-sm text-[#1A1A1A] leading-relaxed">
+              <p className="text-xs sm:text-sm text-text-main leading-relaxed">
                 {result.scores.brief_feedback}
               </p>
-              <div className="bg-white p-3.5 rounded-xl border border-[#FFE2BE] mt-2">
+              <div className="bg-white p-3.5 rounded-xl border border-brand-200 mt-2">
                 <p className="text-[10px] font-black uppercase tracking-wider text-brand mb-1">
                   Next Step Advice
                 </p>
-                <p className="text-xs text-[#55514B]">
+                <p className="text-xs text-text-main">
                   {result.scores.suggested_improvement}
                 </p>
               </div>
             </div>
 
             </>}
-            {result.transcript && <details className="rounded-2xl border border-[#EFE9E0] p-4 text-sm"><summary className="cursor-pointer font-bold">What you said</summary><p className="mt-2 whitespace-pre-wrap leading-6">{result.transcript}</p></details>}
+            {result.transcript && <details className="rounded-2xl border border-border-light p-4 text-sm"><summary className="cursor-pointer font-bold">What you said</summary><p className="mt-2 whitespace-pre-wrap leading-6">{result.transcript}</p></details>}
 
             {/* Actions */}
             <div className="flex justify-center pt-2">
               <button
                 type="button"
                 onClick={resetRecording}
-                className="px-6 py-2.5 text-xs font-bold rounded-xl bg-[#FAF6F0] hover:bg-[#F5EFE6] text-[#1A1A1A] border border-[#EFE9E0] transition-colors"
+                className="px-6 py-2.5 text-xs font-bold rounded-xl bg-page-bg hover:bg-border-light text-text-main border border-border-light transition-colors"
               >
                 Practice Another Prompt
               </button>
@@ -414,23 +414,23 @@ export default function CommunicationPracticePage() {
 
       {/* Prior Attempts List */}
       {attempts.length > 0 && (
-        <section className="bg-white rounded-3xl border border-[#EFE9E0] p-6 shadow-xs space-y-3">
-          <h2 className="text-xs font-black uppercase tracking-wider text-[#8C877E]">
+        <section className="bg-white rounded-3xl border border-border-light p-6 shadow-xs space-y-3">
+          <h2 className="text-xs font-black uppercase tracking-wider text-text-muted">
             Recent Practice Sessions
           </h2>
           <div className="space-y-2.5">
             {attempts.slice(0, 5).map((attempt) => (
               <div
                 key={attempt.id}
-                className="flex items-start justify-between gap-4 p-3.5 rounded-2xl bg-[#FAF6F0] border border-[#EFE9E0]"
+                className="flex items-start justify-between gap-4 p-3.5 rounded-2xl bg-page-bg border border-border-light"
               >
                 <div>
-                  <p className="text-xs font-bold text-[#1A1A1A]">{attempt.prompt_text}</p>
-                  <p className="text-[11px] text-[#8C877E] mt-1">
+                  <p className="text-xs font-bold text-text-main">{attempt.prompt_text}</p>
+                  <p className="text-[11px] text-text-muted mt-1">
                     {attempt.ai_scores_json ? `Clarity ${attempt.ai_scores_json.clarity_score}/10 · Structure ${attempt.ai_scores_json.structure_score}/10` : 'Not scored'} · {attempt.duration_seconds}s
                   </p>
                 </div>
-                <span className="shrink-0 text-[10px] font-bold text-[#8C877E]">
+                <span className="shrink-0 text-[10px] font-bold text-text-muted">
                   {new Date(attempt.created_at).toLocaleDateString('en-IN')}
                 </span>
               </div>

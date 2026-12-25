@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Button, Field, inputClass } from '@/components/admin/ui'
+import { Button, Field, Hills, inputClass, Mascot } from '@/components/kit'
 import Logo from '@/components/basic/Logo'
 import { useSettings } from '@/components/providers/settings-provider'
 
@@ -51,15 +51,16 @@ export default function LoginClient() {
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-brand-50 p-12 lg:flex">
-        <Link href="/" className="flex items-center gap-2.5 text-lg font-black"><Logo size={36} /> {branding.app_name}</Link>
-        { }
-        <img src="/hero.webp" alt="" width={1200} height={800} className="rounded-3xl" />
-        <p className="text-2xl font-black">{branding.tagline}</p>
+      <section className="relative isolate hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-50 via-brand-50 to-gold/30 p-12 lg:flex">
+        <Link href="/" className="flex items-center gap-2.5 font-heading text-lg font-bold"><Logo size={36} /> {branding.app_name}</Link>
+        <p className="max-w-md font-heading text-5xl font-bold leading-[1.05] tracking-tight">{branding.tagline}</p>
+        <Hills className="absolute inset-x-0 bottom-0 -z-10 h-1/2 w-full" />
+        <Mascot pose={sent ? 'jump' : 'wave'} size={320} className="mx-auto" />
       </section>
       <section className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-sm">
-          <Link href="/" className="mb-8 flex items-center gap-2.5 font-black lg:hidden"><Logo size={34} /> {branding.app_name}</Link>
+          <Link href="/" className="mb-6 flex items-center gap-2.5 font-heading text-lg font-bold lg:hidden"><Logo size={34} /> {branding.app_name}</Link>
+          <Mascot pose={sent ? 'jump' : 'wave'} size={120} className="mb-5 lg:hidden" />
           <h1 className="text-3xl">{sent ? 'Check your email' : 'Sign in'}</h1>
           <p className="mt-2 text-sm leading-6 text-text-muted">{sent ? <>Enter the six-digit code for <strong className="text-text-main">{email}</strong>.</> : `Use an email address that ${institution.name} has on record. You get a code instead of needing a password.`}</p>
           <form onSubmit={(event) => { event.preventDefault(); void (sent ? verify() : requestCode()) }} className="mt-7 space-y-4">

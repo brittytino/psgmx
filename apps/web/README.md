@@ -18,7 +18,7 @@ npm run dev
 | --- | --- |
 | `app/admin`, `app/student`, `app/faculty`, `app/alumni` | One portal each |
 | `app/api` | Work that needs the server's own rights or keys |
-| `components/admin/ui.tsx` | Buttons, cards, fields and dialogs to reuse |
+| `components/kit.tsx`, `DESIGN.md` | The parts every page is made of, and how to use them |
 | `lib/settings`, `lib/integrations`, `lib/access.ts` | Settings, connected services, roles |
 | `proxy.ts` | Runs before every page: session, role and feature checks |
 

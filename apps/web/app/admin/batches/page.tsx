@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useActiveBatch, type Batch } from '@/components/admin/active-batch'
 import { HandoverCard } from '@/components/admin/HandoverCard'
-import { Button, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, useNotice } from '@/components/admin/ui'
+import { Button, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, useNotice } from '@/components/kit'
 import { createClient } from '@/lib/supabase/client'
 
 const STATUS: Record<string, string> = {

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
+import AppStart from '@/components/app/AppStart'
 import { SettingsProvider } from '@/components/providers/settings-provider'
 import { UIProvider } from '@/components/providers/ui-provider'
 import { appUrl, publicEnv } from '@/lib/env'
@@ -28,9 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export async function generateViewport(): Promise<Viewport> {
-  const { branding } = await getSettings()
-  return { themeColor: branding.primary_color, width: 'device-width', initialScale: 1 }
+export function generateViewport(): Viewport {
+  return { themeColor: '#FBF6EE', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -45,6 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="bg-page-bg font-sans text-text-main antialiased">
         <SettingsProvider settings={settings}>
           <UIProvider>{children}</UIProvider>
+          <AppStart />
         </SettingsProvider>
       </body>
     </html>

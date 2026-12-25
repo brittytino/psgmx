@@ -28,7 +28,8 @@ const nextConfig: NextConfig = {
       ...Object.entries(renamed).map(([from, to]) => ({ source: `/placement-rep/${from}`, destination: `/admin/${to}`, permanent: false })),
       { source: '/placement-rep/:path*', destination: '/admin/:path*', permanent: false },
       { source: '/join-alumni', destination: '/login', permanent: false },
-      { source: '/api/download/android', destination: '/download', permanent: false },
+      { source: '/api/download/android', destination: '/install', permanent: false },
+      { source: '/download', destination: '/install', permanent: false },
     ]
   },
 

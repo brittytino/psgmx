@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { CheckCircle2, CircleDashed, FlaskConical, RotateCcw } from 'lucide-react'
-import { Button, Card, Field, inputClass, Notice, PageHeader, useNotice } from '@/components/admin/ui'
+import { Button, Card, Field, inputClass, Notice, PageHeader, useNotice } from '@/components/kit'
 import { INTEGRATIONS, type IntegrationField, type IntegrationGroup } from '@/lib/integrations/fields'
 import type { FieldStatus } from '@/lib/integrations/server'
 

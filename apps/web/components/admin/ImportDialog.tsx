@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { FileDown, FileUp } from 'lucide-react'
 import type { Batch } from '@/components/admin/active-batch'
-import { Button, Modal } from '@/components/admin/ui'
+import { Button, Modal } from '@/components/kit'
 import { useSettings } from '@/components/providers/settings-provider'
 import { normalizeEmail, normalizeRosterStudent } from '@/lib/auth-input'
 import { downloadCsv, parseCsv } from '@/lib/csv'

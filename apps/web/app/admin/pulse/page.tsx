@@ -3,7 +3,7 @@
 import React from 'react'
 import { Award, BookOpen, Brain, Code2, FolderKanban, MessageSquare, RefreshCw, type LucideIcon } from 'lucide-react'
 import { WithBatch } from '@/components/admin/active-batch'
-import { Button, Card, PageHeader } from '@/components/admin/ui'
+import { Button, Card, PageHeader } from '@/components/kit'
 import { usePulse } from '@/components/admin/use-pulse'
 import { formatDateTime } from '@/lib/dates'
 

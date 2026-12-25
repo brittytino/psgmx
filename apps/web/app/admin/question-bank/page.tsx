@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { FileUp, Pencil, Plus, Search } from 'lucide-react'
-import { Button, buttonClass, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, useNotice } from '@/components/admin/ui'
+import { Button, buttonClass, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, useNotice } from '@/components/kit'
 import { useSession } from '@/components/portal/session-context'
 import { downloadCsv, parseCsv } from '@/lib/csv'
 import { createClient } from '@/lib/supabase/client'

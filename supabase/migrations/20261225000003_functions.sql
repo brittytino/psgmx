@@ -63,7 +63,8 @@ SELECT '{
     "favicon_url": "",
     "primary_color": "#FF5A1F",
     "support_email": "",
-    "footer_text": ""
+    "footer_text": "",
+    "show_mascot": true
   },
   "institution": {
     "name": "Your Institution",
@@ -112,7 +113,6 @@ SELECT '{
     "faculty_portal": true,
     "alumni_portal": true,
     "birthdays": true,
-    "mobile_app": false,
     "ecampus": false
   },
   "landing": {
@@ -120,9 +120,7 @@ SELECT '{
     "badge": "",
     "headline": "Placement preparation, together.",
     "subheadline": "Daily practice, mock tests, squads and senior guidance in one place, run by your own placement team.",
-    "cta_label": "Sign in",
-    "android_url": "",
-    "ios_url": ""
+    "cta_label": "Sign in"
   },
   "legal": {
     "privacy_policy": "",
@@ -2184,6 +2182,7 @@ DECLARE
   v_medium_correct INTEGER := 0; v_medium_total INTEGER := 0;
   v_hard_correct INTEGER := 0; v_hard_total INTEGER := 0;
   v_resolved_count INTEGER := 0;
+  v_updated INTEGER;
   v_accuracy NUMERIC;
 BEGIN
   IF public.current_user_id() IS NULL OR public.current_user_id() != p_user_id THEN
@@ -2214,7 +2213,8 @@ BEGIN
       UPDATE public.sprint_revisit_queue
       SET resolved_at = now()
       WHERE user_id = p_user_id AND question_id = v_question.id AND resolved_at IS NULL;
-      GET DIAGNOSTICS v_resolved_count = ROW_COUNT;
+      GET DIAGNOSTICS v_updated = ROW_COUNT;
+      v_resolved_count := v_resolved_count + v_updated;
     ELSE
       -- Wrong (or skipped) — enters the revisit queue if not already open.
       INSERT INTO public.sprint_revisit_queue (user_id, question_id, topic)

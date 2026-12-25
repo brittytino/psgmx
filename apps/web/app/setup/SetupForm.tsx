@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Button, Card, Field, inputClass } from '@/components/admin/ui'
+import { Button, Card, Field, inputClass } from '@/components/kit'
 
 export default function SetupForm({ emailReady, canStore }: { emailReady: boolean; canStore: boolean }) {
   const year = new Date().getFullYear()

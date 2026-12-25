@@ -4,18 +4,18 @@ import { getSettings } from '@/lib/settings/server'
 
 /** Header and footer of the pages anyone can open. */
 export default async function SitePage({ children }: { children: React.ReactNode }) {
-  const { branding, institution, features } = await getSettings()
+  const { branding, institution } = await getSettings()
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
-        <Link href="/" className="flex items-center gap-2.5 font-black"><Logo size={34} /> {branding.app_name}</Link>
-        <Link href="/login" className="rounded-xl border border-border-light bg-white px-4 py-2 text-sm font-bold hover:bg-black/[.03]">Sign in</Link>
+        <Link href="/" className="flex items-center gap-2.5 font-heading text-lg font-bold"><Logo size={34} /> {branding.app_name}</Link>
+        <Link href="/login" className="rounded-xl border border-border-light bg-white px-4 py-2.5 text-sm font-bold hover:bg-black/[.03]">Sign in</Link>
       </header>
       <main className="flex-1">{children}</main>
       <footer className="mx-auto flex w-full max-w-6xl flex-col gap-3 border-t border-border-light px-5 py-6 text-[13px] text-text-muted sm:flex-row sm:justify-between">
         <p>{branding.footer_text || [institution.department, institution.name].filter(Boolean).join(', ')}</p>
         <nav className="flex flex-wrap gap-x-5 gap-y-2">
-          {features.mobile_app && <Link href="/download" className="hover:text-text-main">Mobile app</Link>}
+          <Link href="/install" className="hover:text-text-main">Get the app</Link>
           <Link href="/privacy" className="hover:text-text-main">Privacy</Link>
           <Link href="/terms" className="hover:text-text-main">Terms</Link>
           {branding.support_email && <a href={`mailto:${branding.support_email}`} className="hover:text-text-main">Contact</a>}

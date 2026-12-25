@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Button, Card, Field, inputClass, Notice, PageHeader, Toggle, useNotice } from '@/components/admin/ui'
+import { Button, Card, Field, inputClass, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
+import PushCard from '@/components/app/PushCard'
 import Avatar from '@/components/basic/Avatar'
 import { useSettings } from '@/components/providers/settings-provider'
 import { getCurrentProfile, type Profile } from '@/lib/current-profile'
@@ -41,7 +42,7 @@ export default function StudentSettingsPage() {
     setBusy(false)
   }
 
-  if (!profile || !form) return <div className="space-y-6"><PageHeader title="Settings" /><Notice notice={notice} onClose={clear} /></div>
+  if (!profile || !form) return <div className="space-y-6"><PageHeader title="Settings" description="Your details, reminders and notifications." /><Notice notice={notice} onClose={clear} /></div>
   const text = (key: 'linkedin_url' | 'github_url' | 'leetcode_username' | 'skills', label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
     <Field label={label}><input value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className={inputClass} {...props} /></Field>
   const toggle = (key: keyof Form, label: string, hint?: string) =>
@@ -49,7 +50,7 @@ export default function StudentSettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" description="Your details, reminders and notifications." />
       <Card>
         <div className="flex items-center gap-4">
           <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={56} />
@@ -78,6 +79,7 @@ export default function StudentSettingsPage() {
         <Notice notice={notice} onClose={clear} />
         <div className="flex justify-end"><Button type="submit" busy={busy}>Save</Button></div>
       </form>
+      <PushCard />
     </div>
   )
 }

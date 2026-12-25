@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ImageUp, Trash2 } from 'lucide-react'
-import { Button, buttonClass, Card, Field, inputClass, Notice, PageHeader, Toggle, useNotice } from '@/components/admin/ui'
+import { Button, buttonClass, Card, Field, inputClass, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
 import { SETTING_GROUPS, type SettingField, type SettingGroup } from '@/lib/settings/form'
 import { DEFAULT_SETTINGS } from '@/lib/settings/schema'
 import { createClient } from '@/lib/supabase/client'
@@ -31,7 +31,7 @@ export default function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-[210px_1fr]">
         <nav aria-label="Settings sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
           {SETTING_GROUPS.map((entry) => (
-            <button key={entry.section} type="button" aria-current={entry.section === active} onClick={() => setActive(entry.section)} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-bold ${entry.section === active ? 'bg-white text-text-main shadow-sm' : 'text-[#6B665E] hover:bg-black/[.035]'}`}>
+            <button key={entry.section} type="button" aria-current={entry.section === active} onClick={() => setActive(entry.section)} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-bold ${entry.section === active ? 'bg-white text-text-main shadow-sm' : 'text-text-muted hover:bg-black/[.035]'}`}>
               {entry.title}
             </button>
           ))}

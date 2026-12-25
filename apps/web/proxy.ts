@@ -6,7 +6,7 @@ import { isPathEnabled } from '@/lib/settings/schema'
 import { getSettings } from '@/lib/settings/server'
 import { createSessionClient } from '@/lib/supabase/server'
 
-const PUBLIC_PAGES = ['/', '/login', '/setup', '/download', '/privacy', '/terms']
+const PUBLIC_PAGES = ['/', '/login', '/setup', '/install', '/privacy', '/terms']
 
 const isPublic = (pathname: string) =>
   PUBLIC_PAGES.some((page) => pathname === page || (page !== '/' && pathname.startsWith(`${page}/`)))
@@ -14,7 +14,7 @@ const isPublic = (pathname: string) =>
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // API routes check the caller themselves; the mobile app uses bearer tokens.
+  // API routes check the caller themselves.
   if (pathname.startsWith('/api/')) {
     return request.method === 'OPTIONS' ? new NextResponse(null, { status: 204 }) : NextResponse.next()
   }
@@ -63,5 +63,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|monaco/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|webmanifest)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|monaco/|sw\\.js$|offline\\.html$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|webmanifest)$).*)'],
 }

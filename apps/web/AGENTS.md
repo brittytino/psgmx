@@ -9,7 +9,7 @@ In short:
   `getSettings()`). Never write a college's name or a role's name into code.
 - People may read only their own row in `users`. For others' names use `rpc('get_people')`.
 - A route that uses `supabaseAdmin` must check the caller itself.
-- Reuse `components/admin/ui.tsx` and the colour tokens (`brand`, `text-muted`, ...).
+- Follow [DESIGN.md](DESIGN.md) and use the pieces in `components/kit.tsx`.
 - Before finishing: `npm run typecheck && npm run lint && npm test`.
 
 <!-- BEGIN:nextjs-agent-rules -->

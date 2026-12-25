@@ -13,6 +13,7 @@ export interface OrgSettings {
     primary_color: string
     support_email: string
     footer_text: string
+    show_mascot: boolean
   }
   institution: {
     name: string
@@ -61,7 +62,6 @@ export interface OrgSettings {
     faculty_portal: boolean
     alumni_portal: boolean
     birthdays: boolean
-    mobile_app: boolean
     ecampus: boolean
   }
   landing: {
@@ -70,8 +70,6 @@ export interface OrgSettings {
     headline: string
     subheadline: string
     cta_label: string
-    android_url: string
-    ios_url: string
   }
   legal: {
     privacy_policy: string
@@ -115,6 +113,7 @@ export const DEFAULT_SETTINGS: OrgSettings = {
     primary_color: '#FF5A1F',
     support_email: '',
     footer_text: '',
+    show_mascot: true,
   },
   institution: {
     name: 'Your Institution',
@@ -163,7 +162,6 @@ export const DEFAULT_SETTINGS: OrgSettings = {
     faculty_portal: true,
     alumni_portal: true,
     birthdays: true,
-    mobile_app: false,
     ecampus: false,
   },
   landing: {
@@ -172,8 +170,6 @@ export const DEFAULT_SETTINGS: OrgSettings = {
     headline: 'Placement preparation, together.',
     subheadline: 'Daily practice, mock tests, squads and senior guidance in one place, run by your own placement team.',
     cta_label: 'Sign in',
-    android_url: '',
-    ios_url: '',
   },
   legal: {
     privacy_policy: '',
@@ -203,6 +199,9 @@ export function withDefaults(stored: unknown): OrgSettings {
 /** Which features a page belongs to. A page under two prefixes needs both. */
 const FEATURE_ROUTES: Array<[prefix: string, feature: Feature]> = [
   ['/student/train/communication', 'communication'],
+  ['/student/train/sprint', 'daily_five'],
+  ['/student/campus', 'ecampus'],
+  ['/student/community-board', 'community'],
   ['/student/codebox', 'codebox'],
   ['/student/exams', 'mock_exams'],
   ['/exam', 'mock_exams'],
@@ -228,8 +227,6 @@ const FEATURE_ROUTES: Array<[prefix: string, feature: Feature]> = [
   ['/admin/tasks', 'tasks'],
   ['/admin/squads', 'squads'],
   ['/admin/announcements', 'announcements'],
-  ['/admin/rollout', 'mobile_app'],
-  ['/download', 'mobile_app'],
 ]
 
 export function featuresForPath(pathname: string): Feature[] {

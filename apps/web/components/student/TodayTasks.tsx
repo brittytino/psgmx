@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { Check, ExternalLink } from 'lucide-react'
-import { Button } from '@/components/admin/ui'
+import { Button } from '@/components/kit'
 import { useSession } from '@/components/portal/session-context'
 import { useUI } from '@/components/providers/ui-provider'
 import { localDay } from '@/lib/dates'

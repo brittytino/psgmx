@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRightLeft, Search, ShieldCheck, UserMinus, UserPlus } from 'lucide-react'
 import Avatar from '@/components/basic/Avatar'
-import { Button, Card, EmptyState, inputClass, Modal, Notice, PageHeader, Toggle, useNotice } from '@/components/admin/ui'
+import { Button, Card, EmptyState, inputClass, Modal, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
 import { useSession } from '@/components/portal/session-context'
 import { useSettings } from '@/components/providers/settings-provider'
 import type { RoleFlags } from '@/lib/access'

@@ -52,11 +52,11 @@ export default function AnnouncementsPage() {
   return <div className="mx-auto max-w-4xl space-y-7 pb-10 font-sans">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-black text-[#1A1A1A]">
+        <h1 className="flex items-center gap-2 text-2xl font-black text-text-main">
           <Megaphone className="h-6 w-6 text-brand" />
           Department Announcements
         </h1>
-        <p className="mt-1 text-sm text-[#706E6B]">{unread ? `${unread} unread update${unread === 1 ? '' : 's'}` : 'You are all caught up.'}</p>
+        <p className="mt-1 text-sm text-text-muted">{unread ? `${unread} unread update${unread === 1 ? '' : 's'}` : 'You are all caught up.'}</p>
       </div>
       {unread > 0 && <button onClick={() => void remember(rows.map((row) => row.id))} className="text-xs font-black text-brand hover:underline cursor-pointer">Mark all as read</button>}
     </header>
@@ -67,7 +67,7 @@ export default function AnnouncementsPage() {
           key={value}
           onClick={() => setFilter(value)}
           className={`rounded-xl px-4 py-2 text-xs font-bold capitalize transition-all cursor-pointer ${
-            filter === value ? 'bg-brand text-white shadow-2xs' : 'border border-[#EFE9E0] bg-white text-[#706E6B] hover:text-[#1A1A1A] hover:bg-[#FAF6F0]'
+            filter === value ? 'bg-brand text-white shadow-2xs' : 'border border-border-light bg-white text-text-muted hover:text-text-main hover:bg-page-bg'
           }`}
         >
           {value}
@@ -83,7 +83,7 @@ export default function AnnouncementsPage() {
             key={row.id}
             onClick={() => { setExpanded(open ? null : row.id); void remember([row.id]) }}
             className={`w-full rounded-2xl border bg-white p-5 text-left transition-all cursor-pointer ${
-              read ? 'border-[#EFE9E0] hover:border-[#E2D8C9]' : 'border-brand/40 bg-[#FFF9F6] shadow-2xs'
+              read ? 'border-border-light hover:border-border-light' : 'border-brand/40 bg-brand-50 shadow-2xs'
             }`}
           >
             <div className="flex items-start gap-4">
@@ -95,15 +95,15 @@ export default function AnnouncementsPage() {
                   {row.is_priority && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">Priority</span>}
                   {read && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="h-3 w-3" />Read</span>}
                 </div>
-                <h2 className="mt-1 font-black text-[#1A1A1A] text-base">{row.title}</h2>
-                <p className="mt-1 text-xs text-[#8C877E]">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(row.created_at))}</p>
-                <p className={`mt-3 text-sm leading-6 text-[#706E6B] ${open ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}>{row.message}</p>
+                <h2 className="mt-1 font-black text-text-main text-base">{row.title}</h2>
+                <p className="mt-1 text-xs text-text-muted">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(row.created_at))}</p>
+                <p className={`mt-3 text-sm leading-6 text-text-muted ${open ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}>{row.message}</p>
               </div>
             </div>
           </button>
         )
       })}
-      {!filtered.length && <div className="rounded-3xl border border-dashed border-[#EFE9E0] bg-white p-10 text-center text-sm text-[#8C877E]">No announcements in this view.</div>}
+      {!filtered.length && <div className="rounded-3xl border border-dashed border-border-light bg-white p-10 text-center text-sm text-text-muted">No announcements in this view.</div>}
     </div>
   </div>
 }

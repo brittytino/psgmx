@@ -262,6 +262,7 @@ export type Database = {
           id: string
           is_priority: boolean
           message: string
+          pushed_at: string | null
           title: string
         }
         Insert: {
@@ -272,6 +273,7 @@ export type Database = {
           id?: string
           is_priority?: boolean
           message: string
+          pushed_at?: string | null
           title: string
         }
         Update: {
@@ -282,6 +284,7 @@ export type Database = {
           id?: string
           is_priority?: boolean
           message?: string
+          pushed_at?: string | null
           title?: string
         }
         Relationships: [
@@ -316,99 +319,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      app_config: {
-        Row: {
-          android_download_url: string | null
-          created_at: string
-          emergency_block: boolean
-          emergency_message: string | null
-          enabled_batch_ids: string[]
-          force_update: boolean
-          github_release_url: string | null
-          id: string
-          ios_download_url: string | null
-          latest_version: string
-          min_required_version: string
-          pilot_user_ids: string[]
-          rollout_stage: string
-          update_message: string | null
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          android_download_url?: string | null
-          created_at?: string
-          emergency_block?: boolean
-          emergency_message?: string | null
-          enabled_batch_ids?: string[]
-          force_update?: boolean
-          github_release_url?: string | null
-          id?: string
-          ios_download_url?: string | null
-          latest_version?: string
-          min_required_version?: string
-          pilot_user_ids?: string[]
-          rollout_stage?: string
-          update_message?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          android_download_url?: string | null
-          created_at?: string
-          emergency_block?: boolean
-          emergency_message?: string | null
-          enabled_batch_ids?: string[]
-          force_update?: boolean
-          github_release_url?: string | null
-          id?: string
-          ios_download_url?: string | null
-          latest_version?: string
-          min_required_version?: string
-          pilot_user_ids?: string[]
-          rollout_stage?: string
-          update_message?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
-      app_release_notes: {
-        Row: {
-          created_at: string
-          description: string | null
-          highlights: string[]
-          id: string
-          is_published: boolean
-          platform: string
-          release_date: string
-          title: string
-          version: string
-        }
-        Insert: {
-          created_at?: string
-          description?: string | null
-          highlights?: string[]
-          id?: string
-          is_published?: boolean
-          platform?: string
-          release_date?: string
-          title: string
-          version: string
-        }
-        Update: {
-          created_at?: string
-          description?: string | null
-          highlights?: string[]
-          id?: string
-          is_published?: boolean
-          platform?: string
-          release_date?: string
-          title?: string
-          version?: string
-        }
-        Relationships: []
       }
       apti_dsa_daily_bank: {
         Row: {
@@ -1448,58 +1358,6 @@ export type Database = {
           },
           {
             foreignKeyName: "defaulter_flags_user_id_fkey"
-            columns: ["user_id"]
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      device_tokens: {
-        Row: {
-          created_at: string
-          id: string
-          platform: string
-          token: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          platform: string
-          token: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          platform?: string
-          token?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "device_tokens_user_id_fkey"
-            columns: ["user_id"]
-            referencedRelation: "placement_attendance_summary"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "device_tokens_user_id_fkey"
-            columns: ["user_id"]
-            referencedRelation: "student_attendance_summary"
-            referencedColumns: ["student_id"]
-          },
-          {
-            foreignKeyName: "device_tokens_user_id_fkey"
-            columns: ["user_id"]
-            referencedRelation: "student_attendance_summary"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "device_tokens_user_id_fkey"
             columns: ["user_id"]
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -3118,6 +2976,7 @@ export type Database = {
           is_active: boolean
           message: string
           notification_type: string
+          pushed_at: string | null
           target_audience: string
           target_user_id: string | null
           title: string
@@ -3134,6 +2993,7 @@ export type Database = {
           is_active?: boolean
           message: string
           notification_type: string
+          pushed_at?: string | null
           target_audience: string
           target_user_id?: string | null
           title: string
@@ -3150,6 +3010,7 @@ export type Database = {
           is_active?: boolean
           message?: string
           notification_type?: string
+          pushed_at?: string | null
           target_audience?: string
           target_user_id?: string | null
           title?: string
@@ -3716,6 +3577,55 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          p256dh: string
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "placement_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "student_attendance_summary"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quest_test_cases: {
         Row: {
@@ -5318,6 +5228,15 @@ export type Database = {
       }
       compute_readiness_score: { Args: { p_user_id: string }; Returns: number }
       current_user_id: { Args: never; Returns: string }
+      daily_five_reminder_devices: {
+        Args: never
+        Returns: {
+          auth: string
+          endpoint: string
+          p256dh: string
+          streak: number
+        }[]
+      }
       default_org_settings: { Args: never; Returns: Json }
       feature_enabled: { Args: { p_feature: string }; Returns: boolean }
       generate_weekly_mock_exams: {
@@ -5645,6 +5564,17 @@ export type Database = {
         Returns: Json
       }
       superadmin_exists: { Args: never; Returns: boolean }
+      take_push_queue: {
+        Args: never
+        Returns: {
+          auth: string
+          body: string
+          endpoint: string
+          p256dh: string
+          path: string
+          title: string
+        }[]
+      }
       transfer_superadmin: {
         Args: { p_stay_as_admin?: boolean; p_to_user_id: string }
         Returns: undefined
@@ -5827,3 +5757,4 @@ export const Constants = {
     },
   },
 } as const
+

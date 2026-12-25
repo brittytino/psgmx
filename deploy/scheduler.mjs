@@ -2,6 +2,8 @@
 const { WEB_URL = 'http://web:3000', CRON_SECRET, TZ = 'UTC' } = process.env
 
 const JOBS = [
+  { name: 'push', due: () => true, quiet: true },
+  { name: 'daily-reminder', due: (t) => t.hour === 18 && t.minute === 45 },
   { name: 'daily-maintenance', due: (t) => t.hour === 0 && t.minute === 5 },
   { name: 'sync-leetcode', due: (t) => t.hour % 6 === 2 && t.minute === 20 },
   { name: 'knowledge-review', due: (t) => t.weekday === 'Mon' && t.hour === 9 && t.minute === 0 },
@@ -15,7 +17,7 @@ const now = () => {
   return { weekday: parts.weekday, hour: Number(parts.hour), minute: Number(parts.minute) }
 }
 
-async function run(name) {
+async function run(name, quiet = false) {
   const started = Date.now()
   try {
     const response = await fetch(`${WEB_URL}/api/cron/${name}`, {
@@ -24,7 +26,7 @@ async function run(name) {
       signal: AbortSignal.timeout(280_000),
     })
     const body = (await response.text()).slice(0, 500)
-    console.log(`${new Date().toISOString()} ${name}: HTTP ${response.status} after ${Date.now() - started} ms ${body}`)
+    if (!quiet || !response.ok) console.log(`${new Date().toISOString()} ${name}: HTTP ${response.status} after ${Date.now() - started} ms ${body}`)
     return response.ok
   } catch (error) {
     console.error(`${new Date().toISOString()} ${name}: ${error.cause?.message ?? error.message}`)
@@ -49,5 +51,5 @@ setInterval(() => {
   const minute = `${time.weekday} ${time.hour}:${time.minute}`
   if (minute === last) return
   last = minute
-  for (const job of JOBS) if (job.due(time)) void run(job.name)
+  for (const job of JOBS) if (job.due(time)) void run(job.name, job.quiet)
 }, 15_000)

@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Button, Card, Field, inputClass } from '@/components/admin/ui'
+import { Button, Card, Field, inputClass } from '@/components/kit'
 import { useSettings } from '@/components/providers/settings-provider'
 
 export default function FirstLoginPage() {

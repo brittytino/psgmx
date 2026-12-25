@@ -1,85 +1,167 @@
 'use client'
 
-import React from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, ArrowRight, Award, Brain, CheckCircle2, Code2, Flame, Loader2, Maximize2, Zap } from 'lucide-react'
+import { ChevronRight, ClipboardList, Code2, Flame, Mic, Snowflake, Timer } from 'lucide-react'
+import { Button, Card, Loading, Mascot, Notice, PageHeader, Progress, Stat, useNotice } from '@/components/kit'
+import { useSession } from '@/components/portal/session-context'
+import { useSettings } from '@/components/providers/settings-provider'
+import { Question, type PracticeQuestion } from '@/components/student/Question'
+import { isPathEnabled } from '@/lib/settings/schema'
+import { createClient } from '@/lib/supabase/client'
 
-type Question = { id: string; question_text: string; options: string[]; topic: string; difficulty: string }
-type Submission = { correct_count: number; total_questions: number; accuracy_rate: number; flagged: boolean }
-
-export default function StudentTrainHubPage() {
-  const [questions, setQuestions] = React.useState<Question[]>([])
-  const [answers, setAnswers] = React.useState<Record<string, number>>({})
-  const [index, setIndex] = React.useState(0)
-  const [streak, setStreak] = React.useState(0)
-  const [active, setActive] = React.useState(false)
-  const [completed, setCompleted] = React.useState(false)
-  const [result, setResult] = React.useState<Submission | null>(null)
-  const [busy, setBusy] = React.useState(true)
-  const [error, setError] = React.useState('')
-  const [fullscreenWarning, setFullscreenWarning] = React.useState('')
-
-  const load = React.useCallback(async () => {
-    setBusy(true); setError('')
-    try {
-      const response = await fetch('/api/student/daily-five', { cache: 'no-store' })
-      const body = await response.json()
-      if (!response.ok) throw new Error(body.error || 'Daily Five could not be loaded.')
-      setStreak(Number(body.streak?.current_streak ?? 0))
-      setCompleted(Boolean(body.completed))
-      setQuestions((body.questions ?? []) as Question[])
-      if (body.result) setResult({ correct_count: Number(body.result.correct_count ?? 0), total_questions: 5, accuracy_rate: Number(body.result.accuracy_rate ?? 0), flagged: Boolean(body.result.flagged) })
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Daily Five could not be loaded.') }
-    finally { setBusy(false) }
-  }, [])
-
-  React.useEffect(() => { void load() }, [load])
-  React.useEffect(() => {
-    const listener = () => {
-      if (active && !completed && !document.fullscreenElement) setFullscreenWarning('Fullscreen was exited. This integrity signal remains visible in your session.')
-      else setFullscreenWarning('')
-    }
-    document.addEventListener('fullscreenchange', listener)
-    return () => document.removeEventListener('fullscreenchange', listener)
-  }, [active, completed])
-
-  async function begin() {
-    if (!questions.length) return setError('No reviewed questions are available today.')
-    setActive(true); setError('')
-    await document.documentElement.requestFullscreen().catch(() => setFullscreenWarning('Fullscreen permission was not granted. You can still complete the practice.'))
-  }
-
-  async function next() {
-    if (answers[questions[index].id] === undefined) return
-    if (index < questions.length - 1) return setIndex((value) => value + 1)
-    setBusy(true); setError('')
-    try {
-      const response = await fetch('/api/student/daily-five', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) })
-      const body = await response.json()
-      if (!response.ok) throw new Error(body.error || 'Daily Five could not be submitted.')
-      setResult(body.result as Submission); setCompleted(true); setActive(false)
-      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {})
-      await load()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Daily Five could not be submitted.') }
-    finally { setBusy(false) }
-  }
-
-  if (busy && !active && !completed) return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
-  const question = questions[index]
-
-  return <div className="mx-auto max-w-5xl space-y-8 pb-12">
-    <header><h1 className="flex items-center gap-2 text-2xl font-black"><Zap className="h-6 w-6 text-brand" />Train Gymnasium & Daily Five</h1><p className="mt-1 text-sm text-text-muted">Five server-selected questions adapt to your latest readiness evidence and become today’s verified practice.</p></header>
-    {error && <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700"><span>{error}</span><button onClick={() => void load()} className="underline">Retry</button></div>}
-
-    {!active && !completed && <section className="rounded-3xl border border-border-light bg-white p-6 shadow-sm sm:p-8"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div><span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-black text-brand"><Flame className="h-4 w-4 text-amber-500" />Daily habit · {questions.length || 5} questions</span><h2 className="mt-3 text-2xl font-black">Today’s preparation loop</h2><p className="mt-2 max-w-xl text-sm leading-6 text-text-muted">The question set is fixed for you for the day, graded on the server, and contributes evidence only after submission.</p></div><div className="flex flex-col gap-3 sm:flex-row sm:items-center"><Metric label="Current streak" value={`${streak} days`} /><button onClick={() => void begin()} disabled={!questions.length} className="flex items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-4 text-sm font-black text-white disabled:opacity-40"><Maximize2 className="h-4 w-4" />Start Daily Five</button></div></div></section>}
-
-    {active && question && <section className="space-y-4">{fullscreenWarning && <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-4 text-xs font-bold text-amber-800"><AlertTriangle className="h-4 w-4" />{fullscreenWarning}</div>}<div className="rounded-3xl border border-border-light bg-white p-6 shadow-sm sm:p-8"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light pb-4"><span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-black text-brand">{question.topic} · {question.difficulty}</span><span className="text-xs font-bold text-text-muted">Question {index + 1} of {questions.length}</span></div><h2 className="mt-6 text-lg font-black leading-7">{question.question_text}</h2><div className="mt-6 grid gap-3">{question.options.map((option, optionIndex) => <button key={optionIndex} onClick={() => setAnswers((current) => ({ ...current, [question.id]: optionIndex }))} className={`flex items-center gap-4 rounded-2xl border p-4 text-left text-sm font-semibold ${answers[question.id] === optionIndex ? 'border-brand bg-brand-50' : 'border-border-light bg-page-bg/40'}`}><span className={`grid h-8 w-8 place-items-center rounded-xl text-xs font-black ${answers[question.id] === optionIndex ? 'bg-brand text-white' : 'bg-white'}`}>{String.fromCharCode(65 + optionIndex)}</span>{option}</button>)}</div><div className="mt-6 flex justify-end"><button onClick={() => void next()} disabled={answers[question.id] === undefined || busy} className="rounded-xl bg-brand px-6 py-3 text-xs font-black text-white disabled:opacity-40">{index === questions.length - 1 ? (busy ? 'Submitting…' : 'Submit Daily Five') : 'Next question'}</button></div></div></section>}
-
-    {completed && <section className="rounded-3xl border border-border-light bg-white p-8 text-center shadow-sm"><CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" /><p className="mt-4 text-xs font-black uppercase tracking-wider text-brand">Today’s loop complete</p><h2 className="mt-1 text-2xl font-black">Evidence recorded</h2><p className="mt-2 text-sm text-text-muted">Return tomorrow for a new adaptive set. Today’s score is never reconstructed in the browser.</p><div className="mx-auto mt-6 grid max-w-md grid-cols-2 gap-3"><Metric label="Score" value={result ? `${result.correct_count}/${result.total_questions}` : 'Recorded'} /><Metric label="Current streak" value={`${streak} days`} /></div></section>}
-
-    <div className="grid gap-4 sm:grid-cols-3"><Feature icon={<Code2 />} title="CodeBox quests" body="Run original challenges against private server tests." href="/student/codebox" cta="Open CodeBox" /><Feature icon={<Brain />} title="Communication practice" body="Record an answer and receive transcript-grounded coaching." href="/student/train/communication" cta="Start speaking" /><Feature icon={<Award />} title="Mock assessments" body="Take faculty-reviewed, timed preparation assessments." href="/student/exams" cta="View assessments" /></div>
-  </div>
+interface Today {
+  completed: boolean
+  questions?: PracticeQuestion[]
+  result?: { correct_count: number; total_questions: number } | null
 }
+interface Streak { current_streak: number; longest_streak: number; freezes_remaining: number; last_completed_date: string | null }
+interface Reviewed extends PracticeQuestion { correct_option: number; selected_option: number | null }
 
-function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl border border-border-light bg-page-bg px-5 py-3 text-center"><p className="font-black text-text-main">{value}</p><p className="mt-1 text-[10px] font-black uppercase tracking-wider text-text-muted">{label}</p></div> }
-function Feature({ icon, title, body, href, cta }: { icon: React.ReactNode; title: string; body: string; href: string; cta: string }) { return <article className="rounded-3xl border border-border-light bg-white p-6 shadow-sm"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-50 text-brand">{icon}</div><h3 className="mt-4 font-black">{title}</h3><p className="mt-1 min-h-10 text-xs leading-5 text-text-muted">{body}</p><Link href={href} className="mt-4 inline-flex items-center gap-1 text-xs font-black text-brand">{cta}<ArrowRight className="h-3.5 w-3.5" /></Link></article> }
+const MORE = [
+  { href: '/student/train/sprint', icon: Timer, title: 'Quick sprint', text: '5, 10 or 20 minutes on one topic' },
+  { href: '/student/codebox', icon: Code2, title: 'CodeBox', text: 'Solve a coding problem' },
+  { href: '/student/train/communication', icon: Mic, title: 'Speaking', text: 'Record an interview answer' },
+  { href: '/student/exams', icon: ClipboardList, title: 'Mock exams', text: 'Take a timed paper' },
+]
+
+const isoDay = (daysAgo: number) => {
+  const day = new Date()
+  day.setDate(day.getDate() - daysAgo)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+}
+const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`
+
+export default function DailyFivePage() {
+  const supabase = useMemo(() => createClient(), [])
+  const session = useSession()
+  const settings = useSettings()
+  const { notice, success, failure, clear } = useNotice()
+  const [today, setToday] = useState<Today | null>(null)
+  const [streak, setStreak] = useState<Streak | null>(null)
+  const [review, setReview] = useState<Reviewed[]>([])
+  const [answers, setAnswers] = useState<Record<string, number>>({})
+  const [index, setIndex] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(async () => {
+    const [response, { data: progress }] = await Promise.all([
+      fetch('/api/student/daily-five', { cache: 'no-store' }).catch(() => null),
+      supabase.from('daily_five_streaks').select('current_streak, longest_streak, freezes_remaining, last_completed_date').eq('user_id', session.id).maybeSingle(),
+    ])
+    const body = await response?.json().catch(() => null)
+    setStreak(progress)
+    setFailed(!response?.ok)
+    if (!response?.ok) return failure(body?.error ?? 'Today’s questions could not be loaded. Check your connection.')
+    setToday(body)
+    if (body.completed) {
+      const { data } = await supabase.rpc('get_daily_five_completed_review')
+      setReview((data as unknown as { questions?: Reviewed[] } | null)?.questions ?? [])
+    }
+  }, [supabase, session.id, failure])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request answers
+  useEffect(() => { void load() }, [load])
+
+  async function submit() {
+    setBusy(true)
+    clear()
+    const response = await fetch('/api/student/daily-five', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) }).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    if (response?.ok) {
+      setIndex(null)
+      await load()
+    } else failure(body?.error ?? 'Your answers could not be sent. Check your connection and try again.')
+    setBusy(false)
+  }
+
+  async function freeze() {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('apply_streak_freeze', { p_user_id: session.id })
+    if (error || data !== 'ok') failure('The streak freeze could not be used.')
+    else success('Your streak is safe. Now do today’s five.')
+    await load()
+    setBusy(false)
+  }
+
+  if (!today && !failed) return <Loading />
+
+  const questions = today?.questions ?? []
+  const question = index === null ? null : questions[index]
+  if (question && index !== null) {
+    const last = index === questions.length - 1
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div>
+          <p className="mb-2 flex justify-between text-sm font-semibold text-text-muted"><span>Question {index + 1} of {questions.length}</span><span>Daily Five</span></p>
+          <Progress value={((index + 1) / questions.length) * 100} label="Questions seen" />
+        </div>
+        <Notice notice={notice} onClose={clear} />
+        <Card><Question key={question.id} question={question} selected={answers[question.id]} onSelect={(option) => setAnswers({ ...answers, [question.id]: option })} /></Card>
+        <div className="flex gap-3">
+          {index > 0 && <Button variant="secondary" onClick={() => setIndex(index - 1)} className="h-12">Back</Button>}
+          <Button busy={busy} disabled={answers[question.id] === undefined} onClick={() => (last ? void submit() : setIndex(index + 1))} className="h-12 flex-1">{last ? 'Finish' : 'Next'}</Button>
+        </div>
+      </div>
+    )
+  }
+
+  const current = streak?.current_streak ?? 0
+  const missed = !today?.completed && current > 0 && streak?.last_completed_date !== null && (streak?.last_completed_date ?? '') < isoDay(1)
+  const more = MORE.filter(({ href }) => isPathEnabled(href, settings))
+  const result = today?.result
+
+  return (
+    <>
+      <PageHeader title="Daily Five" description="Five questions a day, picked for your level. It takes about five minutes.">
+        {questions.length > 0 && <Button onClick={() => { clear(); setIndex(0) }} className="h-12 px-6">Start today’s five</Button>}
+        {failed && <Button variant="secondary" onClick={() => { clear(); void load() }}>Try again</Button>}
+      </PageHeader>
+      <Notice notice={notice} onClose={clear} />
+
+      {missed && (streak?.freezes_remaining ?? 0) > 0 && (
+        <Card title={`Keep your ${current}-day streak`} description={`You missed a day. A streak freeze covers it; you have ${streak?.freezes_remaining} left this month.`} actions={<Button variant="secondary" busy={busy} onClick={() => void freeze()}><Snowflake className="h-4 w-4" /> Use a freeze</Button>}>{null}</Card>
+      )}
+
+      {today?.completed && (
+        <Card className="flex flex-col items-center text-center">
+          <Mascot pose="jump" size={128} />
+          <h2 className="mt-4 text-3xl">{result ? `${result.correct_count} of ${result.total_questions} right` : 'Done for today'}</h2>
+          <p className="mt-2 text-[15px] text-text-muted">{current > 1 ? `${days(current)} in a row. ` : ''}New questions are here tomorrow.</p>
+        </Card>
+      )}
+
+      {current > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          <Stat icon={Flame} label="Current streak" value={days(missed ? 0 : current)} />
+          <Stat label="Best streak" value={days(streak?.longest_streak ?? 0)} />
+        </div>
+      )}
+
+      {review.length > 0 && (
+        <Card title="Today’s answers">
+          <div className="space-y-8">
+            {review.map((entry) => <Question key={entry.id} question={entry} selected={entry.selected_option} correct={entry.correct_option} />)}
+          </div>
+        </Card>
+      )}
+
+      {more.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl">More practice</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {more.map(({ href, icon: Icon, title, text }) => (
+              <li key={href}>
+                <Link href={href} className="flex min-h-[76px] items-center gap-4 rounded-2xl border border-border-light bg-white p-4 hover:border-brand-300">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-800"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1"><span className="block font-heading text-base font-bold text-text-main">{title}</span><span className="block text-sm text-text-muted">{text}</span></span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  )
+}

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Card, EmptyState, PageHeader } from '@/components/admin/ui'
+import { Card, EmptyState, PageHeader } from '@/components/kit'
 import { getSettings } from '@/lib/settings/server'
 import { createClient } from '@/lib/supabase/server'
 

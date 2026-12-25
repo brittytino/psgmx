@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
-import { Button, Card, EmptyState, PageHeader } from '@/components/admin/ui'
+import { Button, Card, EmptyState, PageHeader } from '@/components/kit'
 import { downloadCsv } from '@/lib/csv'
 import { formatDateTime } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'

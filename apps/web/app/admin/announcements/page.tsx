@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Megaphone, Pencil, Plus, Trash2 } from 'lucide-react'
 import { WithBatch, type Batch } from '@/components/admin/active-batch'
-import { Button, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, Toggle, useNotice } from '@/components/admin/ui'
+import { Button, Card, EmptyState, Field, inputClass, Modal, Notice, PageHeader, Toggle, useNotice } from '@/components/kit'
 import { useSession } from '@/components/portal/session-context'
 import { formatDateTime, toDateTimeInput } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/client'
